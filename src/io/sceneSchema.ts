@@ -1,0 +1,192 @@
+import { ELEMENT_CATALOG } from '../catalog/elements.ts';
+import { PORTS, type GadgetKind, type LogicGraph } from '../logic/logicTypes.ts';
+import { BRICK_SIZE, primitiveExtent } from '../sdf/bounds.ts';
+import { SCAN_ENCODING } from '../splats/layout.ts';
+import {
+  SCENE_SPLATS, SPLAT_STRIDE, type AtmosphereSettings, type Genealogy, type PlacedCloneInstance,
+  type ScanSource, type ScenePreset,
+} from '../types.ts';
+import type { ScanAsset } from './scanCollision.ts';
+
+export const SCENE_VERSION = 4;
+export const SCENE_APP = 'SplatShaper — Phase 5';
+export { SCAN_ENCODING };
+
+/** The editable document contains scan sources without their derived collision data. */
+export interface SceneDocument extends ScenePreset {
+  version: typeof SCENE_VERSION;
+  app: string;
+  genealogy: Genealogy;
+  logic: LogicGraph;
+  atmosphere: AtmosphereSettings;
+  clones: PlacedCloneInstance[];
+  spawnPoint: [number, number, number];
+  scans: ScanSource[];
+}
+
+export interface LoadedScene extends SceneDocument {
+  scans: ScanAsset[];
+}
+
+export interface StoredScan extends Omit<ScanSource, 'data'> {
+  encoding: typeof SCAN_ENCODING;
+  data: string;
+}
+
+export interface StoredScene extends Omit<SceneDocument, 'scans'> {
+  scans: StoredScan[];
+}
+
+type Fields = Record<string, unknown>;
+
+export function check(ok: unknown, field: string): asserts ok {
+  if (!ok) throw new Error('Scène invalide (' + field + ').');
+}
+
+export const isObject = (v: unknown): v is Fields => v !== null && typeof v === 'object' && !Array.isArray(v);
+const objects = (v: unknown): v is Fields[] => Array.isArray(v) && v.every(isObject);
+const text = (s: unknown): s is string => typeof s === 'string' && s.length <= 1024;
+const id = (s: unknown): s is string => text(s) && s.length > 0;
+const number = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 1e12;
+const positive = (n: unknown) => number(n) && n > 0;
+const vector = (v: unknown, n = 3): v is number[] => Array.isArray(v) && v.length === n && v.every(number);
+const hex = (v: unknown) => text(v) && /^#[0-9a-f]{6}$/i.test(v);
+const oneOf = (v: unknown, choices: string[]) => text(v) && choices.includes(v);
+const gadgetKind = (v: unknown): v is GadgetKind => text(v) && Object.hasOwn(PORTS, v);
+
+function validateSky(sky: unknown, partial = false): void {
+  check(isObject(sky), 'ciel');
+  if (!partial || sky.theme !== undefined) check(oneOf(sky.theme, ['dusk', 'dawn', 'daylight', 'biolum']), 'ambiance');
+  for (const key of ['sunAzimuth', 'sunElevation', 'sunIntensity', 'windStrength', 'fogDensity']) {
+    if (!partial || sky[key] !== undefined) check(number(sky[key]), key);
+  }
+}
+
+function validateGraph(graph: unknown, clones: Set<string>): void {
+  check(isObject(graph) && objects(graph.gadgets) && objects(graph.wires), 'graphe');
+  const gadgets = new Map<string, GadgetKind>();
+  for (const g of graph.gadgets) {
+    check(id(g.id) && gadgetKind(g.kind) && vector(g.position) &&
+      oneOf(g.combine, ['overwrite', 'blend', 'modulate']), 'gadget');
+    check(!gadgets.has(g.id), 'gadgets en double');
+    gadgets.set(g.id, g.kind);
+    if (g.kind === 'mover' || g.kind === 'keyframe') check(g.cloneId === '' || id(g.cloneId) && clones.has(g.cloneId), 'cible');
+    switch (g.kind) {
+      case 'trigger':
+        check(oneOf(g.shape, ['sphere', 'box']) && vector(g.radii) && g.radii.every(positive)
+          && number(g.falloff) && g.falloff >= 0 && text(g.tag), 'zone');
+        break;
+      case 'timer':
+        check(oneOf(g.mode, ['up', 'down', 'loop', 'pingpong']) && positive(g.seconds), 'horloge');
+        break;
+      case 'mover':
+        check(vector(g.offset) && number(g.degrees) && typeof g.continuous === 'boolean', 'moteur');
+        break;
+      case 'keyframe': {
+        validateSky(g.sky, true);
+        const p = g.pose;
+        check(isObject(p) && Object.keys(p).every(k =>
+          ['position', 'scale', 'rotationY', 'tintAmount', 'tintHex'].includes(k)) &&
+          (p.position === undefined || vector(p.position)) && (p.scale === undefined || positive(p.scale)) &&
+          (p.rotationY === undefined || number(p.rotationY)) && (p.tintAmount === undefined || number(p.tintAmount)) &&
+          (p.tintHex === undefined || hex(p.tintHex)) && typeof g.ease === 'boolean' && typeof g.keepChanges === 'boolean', 'pose');
+        break;
+      }
+      case 'prize': case 'checkpoint':
+        check(positive(g.radius), 'rayon');
+        break;
+      case 'sound':
+        check(oneOf(g.preset, ['chime', 'pad', 'bass', 'jump', 'collect', 'wind', 'water'])
+          && oneOf(g.scale, ['major', 'dorian', 'pentatonic']) && number(g.degree) && Number.isInteger(g.degree)
+          && g.degree >= 0 && g.degree <= 13 && number(g.volume) && g.volume >= 0 && g.volume <= 1, 'son');
+        break;
+      default: {
+        // New gadget kinds must have their durable fields validated before opening.
+        const unsupported: never = g.kind;
+        throw new Error('Gadget inconnu (' + unsupported + ').');
+      }
+    }
+  }
+  const seen = new Set<string>();
+  for (const w of graph.wires) {
+    check(id(w.from) && id(w.to), 'fil');
+    const from = gadgets.get(w.from), to = gadgets.get(w.to);
+    const pair = JSON.stringify([w.from, w.to]);
+    check(from && to && !seen.has(pair) && PORTS[from].level < PORTS[to].level &&
+      w.input === 'power' && (w.output === 'signal' || w.output === 'all' && from === 'prize') &&
+      number(w.weight) && w.weight >= 0, 'fil');
+    seen.add(pair);
+  }
+}
+
+function validateMaterial(p: Fields): void {
+  check(id(p.id) && number(p.profile) && Number.isInteger(p.profile) && p.profile >= 0 && p.profile <= 4 &&
+    [p.looseness, p.ruffle, p.roughness, p.glow, p.waxMetal ?? 0, p.effect ?? 0, p.effectAmount ?? 0, p.hueCycle ?? 0].every(number), 'matériau');
+}
+
+function validateSculpture(edits: Fields[]): void {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  for (const p of edits) {
+    validateMaterial(p);
+    check(oneOf(p.type, ['sphere', 'box', 'torus', 'capsule', 'cylinder']) && oneOf(p.op, ['add', 'sub']) &&
+      vector(p.position) && vector(p.quaternion, 4) && vector(p.scale) && p.scale.every(positive) &&
+      vector(p.color) && number(p.blend) && p.blend >= 0, 'sculpture');
+    if (p.op === 'sub') continue;
+    const range = primitiveExtent({ scale: p.scale, blend: p.blend });
+    for (let k = 0; k < 3; k++) {
+      min[k] = Math.min(min[k], p.position[k] - range);
+      max[k] = Math.max(max[k], p.position[k] + range);
+    }
+  }
+  // Bound the worst-case sampling volume and operation count before loading.
+  if (Number.isFinite(min[0])) {
+    const bricks = max.reduce((n, v, k) => n * (1 + Math.ceil((v - min[k]) / BRICK_SIZE)), 1);
+    check(bricks <= 100000 && bricks * edits.length <= 5000000, 'volume SDF trop grand');
+  }
+}
+
+function validatePaint(strokes: Fields[]): void {
+  for (const s of strokes) {
+    validateMaterial(s);
+    check(number(s.anisotropy) && objects(s.samples), 'ruban');
+    for (const pt of s.samples) {
+      check(vector(pt.position) && vector(pt.normal) && vector(pt.tangent) && vector(pt.color)
+        && positive(pt.radius) && number(pt.opacity), 'échantillon de peinture');
+    }
+  }
+}
+
+function validateClones(scans: Fields[], clones: Fields[]): Set<string> {
+  const catalog = new Set<string>(ELEMENT_CATALOG.map(bp => bp.id));
+  const maxEncodedLength = Math.ceil(SCENE_SPLATS * SPLAT_STRIDE * Float32Array.BYTES_PER_ELEMENT / 3) * 4;
+  for (const scan of scans) {
+    check(id(scan.id) && /^scan-[\w-]+$/.test(scan.id) && text(scan.name) && scan.encoding === SCAN_ENCODING, 'scan');
+    check(typeof scan.data === 'string' && scan.data.length <= maxEncodedLength, 'taille du scan');
+    check(Number.isSafeInteger(scan.sourceCount), 'nombre de splats');
+    check(!catalog.has(scan.id), 'scan en double');
+    catalog.add(scan.id);
+  }
+  const placed = new Set<string>();
+  for (const c of clones) {
+    check(id(c.id) && !placed.has(c.id) && id(c.blueprintId) && catalog.has(c.blueprintId) && vector(c.position) &&
+      positive(c.scale) && number(c.rotationY) && number(c.tintAmount) &&
+      hex(c.tintHex) && (c.tag === undefined || text(c.tag)), 'clone');
+    placed.add(c.id);
+  }
+  return placed;
+}
+
+/** Reject malformed objects and broken references before decoding scan buffers or building grids. */
+export function validateScene(value: unknown): asserts value is StoredScene {
+  check(isObject(value) && value.version === SCENE_VERSION && text(value.app), 'version');
+  const { genealogy, sculptEdits, paintStrokes, scans, clones } = value;
+  check(text(value.name) && typeof value.description === 'string' && isObject(genealogy) && id(genealogy.id)
+    && value.id === genealogy.id && text(genealogy.author) && Array.isArray(genealogy.ancestors)
+    && genealogy.ancestors.every(id) && Array.isArray(genealogy.elements) && genealogy.elements.every(id), 'généalogie');
+  check(positive(value.sculptureDetail) && vector(value.spawnPoint), 'départ');
+  validateSky(value.atmosphere);
+  check(objects(sculptEdits) && objects(paintStrokes) && objects(clones) && objects(scans), 'objets');
+  validateSculpture(sculptEdits);
+  validatePaint(paintStrokes);
+  validateGraph(value.logic, validateClones(scans, clones));
+}

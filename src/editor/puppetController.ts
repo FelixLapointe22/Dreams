@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SPLAT_STRIDE } from '../types';
+import { writePuppetSplats } from '../splats/puppetSplats.ts';
 
 export type WorldDistanceFn = (x: number, y: number, z: number) => number;
 
@@ -16,7 +16,7 @@ interface DustPuff {
 
 /**
  * Dreams-style "Possess" Splat Puppet Controller:
- * - Renders an expressive little character composed 100% of live 3D Gaussian Splats & Flecks!
+ * - Updates the pose, scarf and particles consumed by the splat renderer.
  * - Resolves sub-stepped capsule/multi-sphere collisions directly against the sculpted CSG SDF + Multi-Clones!
  * - Supports WASD / ZQSD / Arrows + Space (Jump & Double Jump) + Shift (Sprint) + Mouse 3rd-person orbit + Gamepad API!
  */
@@ -46,6 +46,7 @@ export class PuppetController {
   private prevGamepadExit = false;
 
   private onUnpossessCallback?: () => void;
+  public onSound?: (effect: 'step' | 'jump') => void;
 
   constructor() {
     for (let i = 0; i < 6; i++) {
@@ -78,6 +79,7 @@ export class PuppetController {
   public exitPossession(): void {
     this.isPossessed = false;
     this.keys.clear();
+    this.puffs.length = 0;
   }
 
   public respawn(): void {
@@ -85,6 +87,7 @@ export class PuppetController {
     this.position.y += 0.55;
     this.velocity.set(0, 0, 0);
     this.isGrounded = false;
+    this.coyoteTimer = 0;
     this.jumpsRemaining = 2;
     this.squashStretch = 1.18;
     for (const pt of this.scarfTrail) {
@@ -100,7 +103,7 @@ export class PuppetController {
 
     if (code === 'Space') {
       e.preventDefault();
-      this.triggerJump();
+      if (!e.repeat) this.triggerJump();
       return true;
     }
     if (code === 'KeyR') {
@@ -133,6 +136,7 @@ export class PuppetController {
 
   private triggerJump(): void {
     if (this.isGrounded || this.coyoteTimer > 0) {
+      this.onSound?.('jump');
       this.velocity.y = 6.9;
       this.isGrounded = false;
       this.coyoteTimer = 0;
@@ -140,6 +144,7 @@ export class PuppetController {
       this.squashStretch = 1.32;
       this.spawnBurst(this.position.x, this.position.y + 0.05, this.position.z, [0.88, 0.84, 0.76], 7);
     } else if (this.jumpsRemaining > 0) {
+      this.onSound?.('jump');
       // Double Jump with glowing golden Imp burst!
       this.velocity.y = 6.3;
       this.jumpsRemaining = 0;
@@ -148,7 +153,7 @@ export class PuppetController {
     }
   }
 
-  private spawnBurst(
+  public spawnBurst(
     x: number,
     y: number,
     z: number,
@@ -186,7 +191,10 @@ export class PuppetController {
     return out.set(nx / len, ny / len, nz / len);
   }
 
-  public update(dt: number, distFn: WorldDistanceFn, camera: THREE.PerspectiveCamera): void {
+  public update(
+    dt: number, distFn: WorldDistanceFn, camera: THREE.PerspectiveCamera,
+    movePlatforms?: (fraction: number, grounded: boolean) => void
+  ): void {
     if (!this.isPossessed) return;
     const clampedDt = Math.min(0.05, dt);
 
@@ -224,6 +232,7 @@ export class PuppetController {
       const exitPressed = Boolean(pad.buttons[1]?.pressed);
       if (exitPressed && !this.prevGamepadExit) {
         this.onUnpossessCallback?.();
+        return;
       }
       this.prevGamepadExit = exitPressed;
 
@@ -268,7 +277,7 @@ export class PuppetController {
     const subDt = clampedDt / subSteps;
     const nVec = new THREE.Vector3();
     const wasGrounded = this.isGrounded;
-    let touchedGround = false;
+    let touchedGround = wasGrounded;
 
     const spheres = [
       { yOff: 0.21, r: 0.21, isFoot: true },
@@ -277,6 +286,8 @@ export class PuppetController {
     ];
 
     for (let s = 0; s < subSteps; s++) {
+      movePlatforms?.(1 / (subSteps - s), touchedGround);
+      touchedGround = false;
       this.velocity.y -= 18.2 * subDt;
       this.position.x += this.velocity.x * subDt;
       this.position.y += this.velocity.y * subDt;
@@ -330,7 +341,9 @@ export class PuppetController {
     // Update procedural animation states
     const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
     if (this.isGrounded && horizSpeed > 0.15) {
+      const step = Math.floor(this.walkPhase / Math.PI);
       this.walkPhase += horizSpeed * clampedDt * 3.6;
+      if (Math.floor(this.walkPhase / Math.PI) !== step) this.onSound?.('step');
     }
     this.squashStretch += (1.0 - this.squashStretch) * Math.min(1, 14.0 * clampedDt);
 
@@ -380,302 +393,21 @@ export class PuppetController {
     camera.lookAt(lookTarget);
   }
 
-  /**
-   * Emits the Splat Puppet (or in Edit Mode, the glowing Spawn Pad indicator) directly into the splat buffer!
-   */
   public writePuppetSplatsToBuffer(
     buf: Float32Array,
     startCursor: number,
     maxSplats: number
   ): number {
-    let cursor = startCursor;
-
-    const pushSplat = (
-      x: number,
-      y: number,
-      z: number,
-      rx: number,
-      ry: number,
-      nx: number,
-      ny: number,
-      nz: number,
-      r: number,
-      g: number,
-      b: number,
-      opts: {
-        opacity?: number;
-        profile?: number;
-        roughness?: number;
-        waxMetal?: number;
-        glow?: number;
-        effect?: number;
-        effectAmt?: number;
-        seed?: number;
-      } = {}
-    ) => {
-      if (cursor >= maxSplats) return;
-      const nLen = Math.max(1e-5, Math.hypot(nx, ny, nz));
-      const nnx = nx / nLen;
-      const nny = ny / nLen;
-      const nnz = nz / nLen;
-
-      // Build orthonormal tangent frame
-      let ux = 1;
-      let uy = 0;
-      let uz = 0;
-      if (Math.abs(nny) < 0.9) {
-        ux = nnz;
-        uy = 0;
-        uz = -nnx;
-      } else {
-        ux = 1;
-        uy = 0;
-        uz = 0;
-      }
-      const uLen = Math.max(1e-5, Math.hypot(ux, uy, uz));
-      ux /= uLen;
-      uy /= uLen;
-      uz /= uLen;
-
-      const vx = nny * uz - nnz * uy;
-      const vy = nnz * ux - nnx * uz;
-      const vz = nnx * uy - nny * ux;
-
-      const off = cursor * SPLAT_STRIDE;
-      buf[off] = x;
-      buf[off + 1] = y;
-      buf[off + 2] = z;
-      buf[off + 3] = opts.opacity ?? 0.98;
-      buf[off + 4] = ux * rx;
-      buf[off + 5] = uy * rx;
-      buf[off + 6] = uz * rx;
-      buf[off + 7] = opts.profile ?? 0;
-      buf[off + 8] = vx * ry;
-      buf[off + 9] = vy * ry;
-      buf[off + 10] = vz * ry;
-      buf[off + 11] = opts.seed ?? 0.42;
-      buf[off + 12] = r;
-      buf[off + 13] = g;
-      buf[off + 14] = b;
-      buf[off + 15] = opts.roughness ?? 0.42;
-      buf[off + 16] = opts.glow ?? 0.0;
-      buf[off + 17] = 0.65;
-      buf[off + 18] = opts.waxMetal ?? -0.45;
-      buf[off + 19] = 0.0;
-      buf[off + 20] = opts.effect ?? 0;
-      buf[off + 21] = opts.effectAmt ?? 0;
-      cursor++;
-    };
-
-    if (!this.isPossessed) {
-      // Edit Mode: subtle glowing golden Puppet Spawn Pad ring on the island
-      const sx = this.spawnPoint.x;
-      const sy = this.spawnPoint.y + 0.04;
-      const sz = this.spawnPoint.z;
-      for (let i = 0; i < 12; i++) {
-        const a = (i / 12) * Math.PI * 2;
-        pushSplat(
-          sx + Math.cos(a) * 0.28,
-          sy,
-          sz + Math.sin(a) * 0.28,
-          0.075,
-          0.075,
-          0,
-          1,
-          0,
-          0.98,
-          0.74,
-          0.32,
-          { opacity: 0.72, glow: 0.65, effect: 5, effectAmt: 0.4, seed: i / 12 }
-        );
-      }
-      return cursor - startCursor;
-    }
-
-    // Active Possessed Splat Puppet!
-    const px = this.position.x;
-    const py = this.position.y;
-    const pz = this.position.z;
-    const sinY = Math.sin(this.yaw);
-    const cosY = Math.cos(this.yaw);
-    const rightX = cosY;
-    const rightZ = -sinY;
-
-    const syScale = this.squashStretch;
-    const sxzScale = 1 / Math.sqrt(syScale);
-    const bob = this.isGrounded ? Math.abs(Math.sin(this.walkPhase)) * 0.045 : 0;
-
-    // 1. Two animated little clay boots
-    const strideL = Math.sin(this.walkPhase) * 0.14;
-    const liftL = Math.max(0, Math.cos(this.walkPhase)) * (this.isGrounded ? 0.07 : 0.03);
-    const strideR = -strideL;
-    const liftR = Math.max(0, -Math.cos(this.walkPhase)) * (this.isGrounded ? 0.07 : 0.03);
-
-    pushSplat(
-      px - rightX * 0.11 + sinY * strideL,
-      py + 0.09 + liftL,
-      pz - rightZ * 0.11 + cosY * strideL,
-      0.11,
-      0.12,
-      sinY,
-      0.5,
-      cosY,
-      0.34,
-      0.23,
-      0.19,
-      { roughness: 0.6 }
-    );
-    pushSplat(
-      px + rightX * 0.11 + sinY * strideR,
-      py + 0.09 + liftR,
-      pz + rightZ * 0.11 + cosY * strideR,
-      0.11,
-      0.12,
-      sinY,
-      0.5,
-      cosY,
-      0.34,
-      0.23,
-      0.19,
-      { roughness: 0.6 }
-    );
-
-    // 2. Waxy terracotta cloak / torso cluster (layered spherical Gaussian cluster)
-    const torsoY = py + (0.36 + bob) * syScale;
-    const bodyDirs: Array<[number, number, number]> = [
-      [0, 0, 1],
-      [0, 0, -1],
-      [1, 0, 0],
-      [-1, 0, 0],
-      [0.7, 0.5, 0.7],
-      [-0.7, 0.5, 0.7],
-      [0.7, 0.5, -0.7],
-      [-0.7, 0.5, -0.7],
-      [0, -0.7, 0.6],
-      [0, 0.8, 0],
-    ];
-    for (let i = 0; i < bodyDirs.length; i++) {
-      const [dx, dy, dz] = bodyDirs[i];
-      const len = Math.hypot(dx, dy, dz);
-      const nx = dx / len;
-      const ny = dy / len;
-      const nz = dz / len;
-      pushSplat(
-        px + nx * 0.14 * sxzScale,
-        torsoY + ny * 0.17 * syScale,
-        pz + nz * 0.14 * sxzScale,
-        0.19 * sxzScale,
-        0.21 * syScale,
-        nx,
-        ny,
-        nz,
-        0.84,
-        0.46,
-        0.29,
-        { waxMetal: -0.55, roughness: 0.45, seed: i * 0.1 }
-      );
-    }
-
-    // 3. Ivory clay head + cute Imp tuft antenna
-    const headY = py + (0.68 + bob) * syScale;
-    for (let i = 0; i < bodyDirs.length; i++) {
-      const [dx, dy, dz] = bodyDirs[i];
-      const len = Math.hypot(dx, dy, dz);
-      const nx = dx / len;
-      const ny = dy / len;
-      const nz = dz / len;
-      pushSplat(
-        px + nx * 0.12 * sxzScale,
-        headY + ny * 0.12 * syScale,
-        pz + nz * 0.12 * sxzScale,
-        0.16 * sxzScale,
-        0.16 * syScale,
-        nx,
-        ny,
-        nz,
-        0.95,
-        0.89,
-        0.8,
-        { waxMetal: -0.65, roughness: 0.38, seed: 0.5 + i * 0.08 }
-      );
-    }
-
-    // Glowing Imp antenna bobble above head
-    pushSplat(
-      px - sinY * 0.05,
-      headY + 0.24,
-      pz - cosY * 0.05,
-      0.085,
-      0.085,
-      sinY,
-      0.8,
-      cosY,
-      1.0,
-      0.78,
-      0.32,
-      { glow: 0.95, roughness: 0.15 }
-    );
-
-    // 4. Expressive glowing eyes facing forward (+yaw)
-    const eyeY = headY + 0.02;
-    const eyeFwd = 0.175 * sxzScale;
-    pushSplat(
-      px + sinY * eyeFwd - rightX * 0.065,
-      eyeY,
-      pz + cosY * eyeFwd - rightZ * 0.065,
-      0.045,
-      0.052,
-      sinY,
-      0.1,
-      cosY,
-      0.14,
-      0.18,
-      0.22,
-      { profile: 3, roughness: 0.1 }
-    );
-    pushSplat(
-      px + sinY * eyeFwd + rightX * 0.065,
-      eyeY,
-      pz + cosY * eyeFwd + rightZ * 0.065,
-      0.045,
-      0.052,
-      sinY,
-      0.1,
-      cosY,
-      0.14,
-      0.18,
-      0.22,
-      { profile: 3, roughness: 0.1 }
-    );
-
-    // 5. Trailing golden scarf ribbon
-    for (let i = 0; i < this.scarfTrail.length; i++) {
-      const pt = this.scarfTrail[i];
-      const t = 1 - i / this.scarfTrail.length;
-      pushSplat(
-        pt.x,
-        pt.y,
-        pt.z,
-        0.095 * (0.45 + 0.55 * t),
-        0.095 * (0.45 + 0.55 * t),
-        0,
-        1,
-        0,
-        0.98,
-        0.72,
-        0.28,
-        { opacity: 0.85 * t + 0.15, glow: 0.55, seed: i * 0.17 }
-      );
-    }
-
-    // 6. Jump / Landing dust & spark puffs
-    for (const p of this.puffs) {
-      pushSplat(p.x, p.y, p.z, 0.11 * p.life, 0.11 * p.life, 0, 1, 0, p.color[0], p.color[1], p.color[2], {
-        opacity: p.life * 0.85,
-        glow: 0.45,
-      });
-    }
-
-    return cursor - startCursor;
+    return writePuppetSplats(buf, startCursor, maxSplats, {
+      isPossessed: this.isPossessed,
+      spawnPoint: this.spawnPoint,
+      position: this.position,
+      yaw: this.yaw,
+      isGrounded: this.isGrounded,
+      walkPhase: this.walkPhase,
+      squashStretch: this.squashStretch,
+      scarfTrail: this.scarfTrail,
+      puffs: this.puffs,
+    });
   }
 }

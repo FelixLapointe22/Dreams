@@ -1,18 +1,18 @@
 # Plan d'Implémentation — Phases 4 & 5 (*Dreams SplatShaper*)
 
-Ce document constitue la feuille de route technique détaillée des prochaines étapes du projet **Dreams (`SplatShaper`)**, faisant suite aux Phases 1, 2 et 3 déjà implémentées sur `main`.
+Ce document décrit les fonctions livrées et les vérifications des phases 4 et 5 de **SplatShaper**.
 
 ---
 
-## 0. Rappel de l'État Actuel (`main` — v0.3)
+## 0. État du projet
 
 | Phase | Statut | Modules clés livrés |
 | :--- | :---: | :--- |
 | **Phase 1 — Socle SDF & Rendu Hybride** | ✅ Terminé | `src/sdf/sdfEngine.ts` (CSG par briques + `smin` + raycasting), `src/splats/splatRenderer.ts` (5 noyaux 3DGS/Flecks + tri `O(N)`), Undo/Redo, Thermomètre. |
 | **Phase 2 — Coat, Style, Effects GPU & Ciel** | ✅ Terminé | Axe Cire (SSS) ↔ Métal, Toupie *Colour Mixer*, 5 animations GPU (*Wave, Boil, Flow, Evaporate, Throb*), *Hue Cycle*, dôme 3D *Sun & Sky · Fog*. |
 | **Phase 3 — Assembly, Multi-Clone & Play** | ✅ Terminé | `src/editor/assemblySystem.ts` (6 Éléments instanciés, ponts *Multi-Clone*), `src/editor/puppetController.ts` (*Puppet* 100 % splats, physique SDF, double-saut, `Tab`). |
-| **Phase 4 — Gadgets, Fils, Animation & Audio** | 📋 Planifié | Logique visuelle 3D, *Keyframes* par démonstration, plateformes mobiles et synthétiseur spatial Web Audio. |
-| **Phase 5 — Import/Export `.ply`/`.splat`** | 📋 Planifié | Export *bake* 3DGS standard, import de scans externes avec proxy SDF de collision, et sauvegarde `IndexedDB`. |
+| **Phase 4 — Gadgets, Fils, Animation & Audio** | ✅ Terminé | Mode Logic, animation par démonstration, plateformes mobiles, relais, orbes, score et synthétiseur spatial Web Audio. |
+| **Phase 5 — Import/Export `.ply`/`.splat`** | ✅ Terminé | Export 3DGS, import de scans avec collisions, galerie IndexedDB, vignettes WebP et remix JSON v4. |
 
 ---
 
@@ -21,11 +21,27 @@ Ce document constitue la feuille de route technique détaillée des prochaines �
 ### Objectif
 Permettre de transformer un décor explorable en véritable **jeu interactif et vivant** sans écrire une ligne de code : portes qui s'ouvrent à l'approche du joueur, plateformes mobiles, orbes à collecter, ambiances lumineuses dynamiques et effets sonores spatiaux.
 
+### Utiliser le mode Logic
+
+1. Appuyez sur **6**, choisissez un gadget puis cliquez sur le décor pour le poser. Le réglage **Snap** prend en compte les sculptures et les clones. Glissez le boîtier pour le déplacer horizontalement, ou utilisez **Maj + glisser** dans le plan de la caméra. Les champs X, Y et Z permettent un réglage précis.
+2. Cliquez sur le point plein à droite d’un boîtier puis sur la destination. Vous pouvez aussi sélectionner la destination et choisir une **Source** dans le panneau. Cliquez sur **Retirer** pour couper un fil. **Suppr** enlève le gadget sélectionné et ses fils. **Échap** annule l’opération en cours.
+3. Cliquez sur **Tester** et survolez la scène. La sonde remplace le personnage et les jauges indiquent le signal de chaque gadget. **Espace** met le test en pause. **Tab** lance une nouvelle partie avec la physique et masque les boîtiers.
+4. Quittez avec **Tab** ou **Échap**. La pose de repos, le ciel et le départ de la scène sont restaurés. En jeu, **R** ou une chute ramènent au dernier relais en conservant le score.
+
+#### Exemples à reproduire
+
+- **Plateforme mobile** — Dans Assembly (`5`), posez une dalle. Dans Logic, reliez une horloge *Ping-pong* à un moteur et choisissez la dalle comme cible. Un déplacement Y de 1 et une rotation de 90° lui font parcourir un mètre et un quart de tour à l’aller, puis le trajet inverse. En vitesse continue ou sans fil, les valeurs indiquent des mètres et des degrés par seconde.
+- **Porte de proximité** — Reliez une zone à une Keyframe. Choisissez le clone, cliquez sur **Enregistrer la pose**, déplacez ou teintez le clone, puis **Valider la pose**. Les réglages du panneau **Ciel** peuvent être enregistrés en même temps ou seuls. Seuls les paramètres modifiés sont enregistrés. L’option *Garder les changements* conserve le signal maximal reçu jusqu’à la fin du test ou de la partie.
+- **Condition de victoire** — Reliez un orbe à une Keyframe et choisissez **Tous les orbes** sur le fil. La sortie s’active dès la dernière collecte, quel que soit l’ordre. Une entrée sur un orbe autorise sa collecte lorsque le signal est positif. Sur un relais, une entrée remplace la détection de proximité.
+- **Son de passage** — Reliez une zone à un son. Choisissez le timbre, la gamme et le degré, puis utilisez **Écouter**. Le son se déclenche lorsque le signal passe de zéro à une valeur positive. Pour que la zone réagisse à un clone, attribuez-lui un tag dans Assembly puis sélectionnez ce tag dans *Détection*.
+
 ### 1.1. Architecture du Graphe Logique & des Fils 3D
-* **Nouveaux modules prévus** :
+* **Modules**
   * `src/logic/logicTypes.ts` — Définition sérialisable des gadgets, ports d'entrée/sortie et câbles (`LogicGadget`, `LogicWire`).
-  * `src/logic/logicEngine.ts` — Évaluateur déterministe à 60 Hz (`stepLogic(dt, puppetState)`).
+  * `src/logic/logicEngine.ts` — `LogicClock.advance` accumule le temps de rendu et fait avancer `stepLogic` et la physique par pas de 1/60 s. Les retards de plus de 250 ms sont plafonnés.
   * `src/logic/wireRenderer.ts` — Rendu Three.js des boîtiers de gadgets 3D et des fils courbes (splines de Bézier avec impulsions lumineuses animées proportionnelles au signal `0..1`), visibles en mode Édition / *Test Mode* et masqués automatiquement en mode *Play / Possess*.
+  * `src/editor/logicEditor.ts` et `src/ui/logicPanel.ts` — Placement, câblage, enregistrement et isolation des états de test et de jeu. L’historique et l’export JSON v4 utilisent uniquement les données de création.
+* **Ordre de calcul** — Les zones lisent la position du personnage et la dernière position calculée des clones. Les horloges, les relais et orbes, puis les moteurs, Keyframes et sons reçoivent leurs entrées dans cet ordre. Les fils peuvent sauter des étapes. Les connexions dans le même groupe, les retours et les doublons sont refusés. Une horloge câblée est modulée par son entrée et repart du début si celle-ci tombe à zéro.
 * **Modèle de Signal inspiré de *Dreams*** :
   * Tout port transporte un flottant normalisé (`0` = éteint, `1` = actif, valeurs intermédiaires = modulation analogique).
   * **3 modes de combinaison d'entrées** : `overwrite` (valeur la plus éloignée de 0 — comportement `OR`), `modulate` (multiplication) et `blend` (moyenne pondérée).
@@ -67,6 +83,21 @@ flowchart LR
 ### Objectif
 Ouvrir l'éditeur à l'ensemble de l'écosystème *3D Gaussian Splatting* moderne (export vers *SuperSplat*, *Three.js*, *Blender*, *Unreal/Unity*, et import de captures réelles dans ses niveaux jouables).
 
+### Utiliser les fichiers
+
+Depuis l’édition, cliquez sur **Fichiers** ou utilisez **Ctrl + S** ou **⌘ + S**. Vous pouvez déposer un fichier directement dans la vue.
+
+| Action | Résultat |
+| --- | --- |
+| Ouvrir une scène JSON | Charge le projet après validation. Les anciens documents v3 et v4 sans généalogie restent lisibles. Les changements non enregistrés déclenchent une demande de confirmation. |
+| Ajouter un scan PLY ou SPLAT | Inscrit le scan dans **Assembly** et sélectionne sa première instance. Cliquez sur sa carte pour créer des clones. Annuler et rétablir restaurent aussi le catalogue. |
+| Enregistrer | Crée ou met à jour une entrée dans **Mes créations**. La vignette WebP de 384 × 240 et le document sont écrits dans la même transaction IndexedDB. |
+| Créer un remix | Produit une nouvelle entrée qui hérite des identifiants des ancêtres et du parent. Le champ auteur est modifiable avant l’enregistrement. |
+| Exporter la scène JSON | Conserve la pose de repos, les réglages, le graphe, les scans et les clones. Ce fichier permet de transférer le projet entre navigateurs et appareils. |
+| Exporter PLY ou SPLAT | Fige les sculptures, la peinture et les clones, dans leur pose courante pendant un test. Les gadgets, le personnage, les guides et la surbrillance de sélection sont exclus. |
+
+La galerie appartient au profil du navigateur et à l’origine du site, y compris son port. Effacer les données du site supprime aussi les créations locales. **Supprimer** demande confirmation et laisse la scène en cours ouverte.
+
 ### 2.1. Export « Bake » vers `.ply` (3DGS Inria) et `.splat` (`src/io/splatExporter.ts`)
 Cuisson à la demande de tous les splats actifs de la scène (sculptures SDF + rubans Paint 3D + clones instanciés) :
 * **Position** : $(x, y, z) = \boldsymbol{\mu}_i$.
@@ -79,22 +110,38 @@ Cuisson à la demande de tous les splats actifs de la scène (sculptures SDF + r
 * **Orientation (`rot_0, rot_1, rot_2, rot_3`)** : Quaternion unitaire $(w, x, y, z)$ extrait de la matrice de rotation $3 \times 3$ formée par la base orthonormée $(\hat{\mathbf{u}}_i, \hat{\mathbf{v}}_i, \hat{\mathbf{n}}_i)$.
 * **Export `.splat` compact (32 octets / splat)** : Position `float32×3`, Échelle `float32×3`, Couleur/Alpha `uint8×4`, Quaternion `uint8×4` pour un chargement web instantané.
 
+Le PLY contient 17 flottants par sommet en binaire petit-boutiste. Le SPLAT encode les composantes du quaternion dans l’ordre `w, x, y, z` avec un biais de 128. Les deux formats conservent les couleurs de base par défaut. L’option d’éclairage ajoute les contributions diffuses du soleil et du ciel ainsi que l’émission. Les déformations temporelles du GPU, les touches de pinceau et les reflets dépendant de la caméra restent propres à l’éditeur.
+
 ### 2.2. Import de Fichiers `.ply` / `.splat` Externes avec Proxy de Collision (`src/io/splatImporter.ts`)
 * Glisser-déposer d'un fichier `.ply` ou `.splat` externe dans la fenêtre :
   1. Parsing en `WebWorker` pour ne pas bloquer le thread principal et décimation automatique optionnelle si le fichier dépasse le budget restant du Thermomètre.
   2. Enregistrement comme nouvel *Element* réutilisable et clonable dans `AssemblySystem`.
   3. **Voxelisation SDF Approximative de Collision** : construction automatique d'un champ de distance grossier (`32³` par *Jump Flood / chamfer distance* autour des gaussiennes d'opacité $\alpha > 0.35$) afin que le `Puppet` puisse **marcher, grimper et sauter physiquement sur un scan 3DGS réel importé** !
 
+Le lecteur accepte les PLY 3DGS non compressés (ASCII, binaire petit ou grand-boutiste) et les nuages de points XYZ avec couleurs RVB sur 8 bits. Seule la composante de couleur SH0 est conservée. Les PLY compressés doivent être décompressés avant import.
+
+**Adapter le scan** applique une échelle uniforme et place le scan à l’endroit du dépôt ou au centre de la vue. Désactivez cette option pour conserver ses coordonnées et son échelle. **Adapter à la place disponible** sélectionne des enregistrements à intervalles réguliers. La scène peut utiliser 500 000 splats. Le personnage et ses particules disposent de 120 emplacements supplémentaires. Si la réduction est désactivée, un dépassement annule l’import.
+
+Le module `scanCollision.ts` calcule deux transformées de distance par chanfrein sur 26 voisins, puis interpole le champ en coordonnées locales. Les instances partagent la grille. Les surfaces fines, très espacées ou translucides peuvent laisser passer le personnage.
+
 ### 2.3. Sauvegarde Locale `IndexedDB` & Métadonnées de Remixage
 * Bibliothèque locale dans le navigateur (`Mes Créations`) stockée dans `IndexedDB` avec vignette `WebP` capturée automatiquement depuis le canvas WebGL2.
 * Format de fichier JSON `v4` enrichi d'un bloc `genealogy` (identifiant de création, auteur, liste des ancêtres/éléments remixés) fidèle à l'esprit collaboratif du *Dreamiverse*.
+
+Le tableau `scans` conserve une seule copie des attributs flottants de chaque scan en base64. Les clones référencent leur source par `blueprintId`. Les grilles de collision sont recalculées à la lecture. Les fichiers contenant des scans sont donc plus volumineux que les scènes entièrement procédurales.
+
+### Vérifications
+
+- `npm test` couvre le chargement PLY par Three.js, les conversions PLY et SPLAT, les fichiers tronqués, le budget, les collisions du personnage sur un sol synthétique transformé et la migration JSON.
+- Dans Chrome, le Jardin des orbes a produit 27 270 gaussiennes dans chaque format. La visionneuse indépendante GaussianSplats3D 0.4.7 a chargé et affiché les deux fichiers en local.
+- La réouverture après rechargement, la création d’un remix, les conflits d’identifiant, la suppression et le glisser-déposer ont été vérifiés dans un profil temporaire. Un scan synthétique de 500 100 splats a été réduit aux 471 617 places libres du jardin. L’annulation a rétabli les 28 383 splats de départ.
 
 ---
 
 ## 3. Découpage en Jalons d'Exécution Recommandés
 
-1. **Jalon 4A — Mode Logic (`6`) & Câblage Visuel** : `Trigger Zone` + `Timer` + `Mover/Rotator` + rendu des fils 3D + transport physique du `Puppet` sur plateformes mobiles.
-2. **Jalon 4B — Keyframes & Gameplay** : Enregistreur `Keyframe` par démonstration + `Checkpoint` + `Prize Orbs` + compteur de score en mode *Possess*.
-3. **Jalon 4C — Web Audio Spatial** : `Sound Gadget` synthétique verrouillé en gamme + sons procéduraux de pas/saut/collecte du `Puppet`.
-4. **Jalon 5A — Export `.ply` & `.splat`** : Bouton d'export 3DGS standard validé dans un visualiseur externe.
-5. **Jalon 5B — Import `.ply`/`.splat` & Galerie `IndexedDB`** : Glisser-déposer d'un scan externe avec proxy SDF de collision + galerie de sauvegarde locale.
+1. ✅ **Jalon 4A — Mode Logic (`6`) et câblage visuel** — Zones, horloges, moteurs, fils 3D et transport physique sur plateformes mobiles.
+2. ✅ **Jalon 4B — Keyframes et jeu** — Enregistrement par démonstration, relais, orbes et compteur de score.
+3. ✅ **Jalon 4C — Web Audio spatial** — Synthétiseur en gamme et effets procéduraux de pas, de saut et de collecte.
+4. ✅ **Jalon 5A — Export `.ply` et `.splat`** — Géométrie 3DGS vérifiée dans une visionneuse externe.
+5. ✅ **Jalon 5B — Import et galerie IndexedDB** — Glisser-déposer de scans, collisions, sauvegarde locale et remix.

@@ -1,0 +1,326 @@
+import type { PrimitiveType, SculptPrimitive, SplatEffectId, SplatProfileId } from '../types.ts';
+import { type Bounds, primitiveExtent } from './bounds.ts';
+
+const TYPE_TO_CODE = {
+  sphere: 0,
+  box: 1,
+  cylinder: 2,
+  capsule: 3,
+  torus: 4,
+} as const satisfies Record<PrimitiveType, number>;
+
+const EMPTY_DISTANCE = 1e5;
+const MIN_UNION_WEIGHT = 0.001;
+const MIN_CUT_DEPTH = 0.02;
+
+interface Material {
+  r: number;
+  g: number;
+  b: number;
+  profile: SplatProfileId;
+  looseness: number;
+  ruffle: number;
+  roughness: number;
+  waxMetal: number;
+  glow: number;
+  effect: SplatEffectId;
+  effectAmount: number;
+  hueCycle: number;
+}
+
+export interface SdfSampleResult extends Material {
+  distance: number;
+}
+
+// Store the inverse rotation and scalar fields once per edit, outside the sampling loop.
+export interface CompiledPrimitive extends Material, Bounds {
+  typeCode: (typeof TYPE_TO_CODE)[PrimitiveType];
+  isSub: boolean;
+  px: number;
+  py: number;
+  pz: number;
+  m00: number;
+  m01: number;
+  m02: number;
+  m10: number;
+  m11: number;
+  m12: number;
+  m20: number;
+  m21: number;
+  m22: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  minScale: number;
+  blend: number;
+}
+
+export function compilePrimitive(p: SculptPrimitive): CompiledPrimitive {
+  // Normalized inverse quaternion, expanded directly into the three rows
+  // below. Keep this hot path independent of the renderer in the worker.
+  const [qx, qy, qz, qw] = p.quaternion;
+  const length = Math.sqrt(qx * qx + qy * qy + qz * qz + qw * qw);
+  const inv = length ? 1 / length : 0;
+  const x = -qx * inv, y = -qy * inv, z = -qz * inv, w = length ? qw * inv : 1;
+
+  const sx = Math.max(0.04, p.scale[0]);
+  const sy = Math.max(0.04, p.scale[1]);
+  const sz = Math.max(0.04, p.scale[2]);
+  const maxAxis = primitiveExtent(p);
+
+  return {
+    typeCode: TYPE_TO_CODE[p.type],
+    isSub: p.op === 'sub',
+    px: p.position[0],
+    py: p.position[1],
+    pz: p.position[2],
+    m00: 1 - 2 * (y * y + z * z),
+    m01: 2 * (x * y - w * z),
+    m02: 2 * (x * z + w * y),
+    m10: 2 * (x * y + w * z),
+    m11: 1 - 2 * (x * x + z * z),
+    m12: 2 * (y * z - w * x),
+    m20: 2 * (x * z - w * y),
+    m21: 2 * (y * z + w * x),
+    m22: 1 - 2 * (x * x + y * y),
+    sx,
+    sy,
+    sz,
+    minScale: Math.min(sx, sy, sz),
+    blend: Math.max(0.005, p.blend),
+    r: p.color[0],
+    g: p.color[1],
+    b: p.color[2],
+    profile: p.profile,
+    looseness: p.looseness,
+    ruffle: p.ruffle,
+    roughness: p.roughness,
+    waxMetal: p.waxMetal ?? 0,
+    glow: p.glow,
+    effect: p.effect ?? 0,
+    effectAmount: p.effectAmount ?? 0,
+    hueCycle: p.hueCycle ?? 0,
+    minX: p.position[0] - maxAxis,
+    minY: p.position[1] - maxAxis,
+    minZ: p.position[2] - maxAxis,
+    maxX: p.position[0] + maxAxis,
+    maxY: p.position[1] + maxAxis,
+    maxZ: p.position[2] + maxAxis,
+  };
+}
+
+export function primitiveDistance(c: CompiledPrimitive, wx: number, wy: number, wz: number): number {
+  const dx = wx - c.px;
+  const dy = wy - c.py;
+  const dz = wz - c.pz;
+
+  // Brush spheres use uniform scales. Rotation and a round trip through
+  // normalized coordinates are unnecessary for this very common case.
+  if (c.typeCode === TYPE_TO_CODE.sphere && c.sx === c.sy && c.sx === c.sz) {
+    return Math.sqrt(dx * dx + dy * dy + dz * dz) - c.sx;
+  }
+
+  const lx = (c.m00 * dx + c.m01 * dy + c.m02 * dz) / c.sx;
+  const ly = (c.m10 * dx + c.m11 * dy + c.m12 * dz) / c.sy;
+  const lz = (c.m20 * dx + c.m21 * dy + c.m22 * dz) / c.sz;
+
+  let dLocal = 0;
+  switch (c.typeCode) {
+    case TYPE_TO_CODE.sphere: {
+      dLocal = Math.sqrt(lx * lx + ly * ly + lz * lz) - 1.0;
+      break;
+    }
+    case TYPE_TO_CODE.box: {
+      const round = 0.14;
+      const qx = Math.abs(lx) - (0.82 - round);
+      const qy = Math.abs(ly) - (0.82 - round);
+      const qz = Math.abs(lz) - (0.82 - round);
+      const ox = Math.max(qx, 0), oy = Math.max(qy, 0), oz = Math.max(qz, 0);
+      const outDist = Math.sqrt(ox * ox + oy * oy + oz * oz);
+      const inDist = Math.min(Math.max(qx, Math.max(qy, qz)), 0);
+      dLocal = outDist + inDist - round;
+      break;
+    }
+    case TYPE_TO_CODE.cylinder: {
+      const round = 0.08;
+      const dr = Math.sqrt(lx * lx + lz * lz) - (0.82 - round);
+      const dh = Math.abs(ly) - (0.85 - round);
+      const or = Math.max(dr, 0), oh = Math.max(dh, 0);
+      const outDist = Math.sqrt(or * or + oh * oh);
+      const inDist = Math.min(Math.max(dr, dh), 0);
+      dLocal = outDist + inDist - round;
+      break;
+    }
+    case TYPE_TO_CODE.capsule: {
+      const dy = ly - Math.max(-0.55, Math.min(0.55, ly));
+      dLocal = Math.sqrt(lx * lx + dy * dy + lz * lz) - 0.58;
+      break;
+    }
+    case TYPE_TO_CODE.torus: {
+      const qxz = Math.sqrt(lx * lx + lz * lz) - 0.72;
+      dLocal = Math.sqrt(qxz * qxz + ly * ly) - 0.28;
+      break;
+    }
+  }
+  return dLocal * c.minScale;
+}
+
+/** Kept in sync with the material contract even for a purely subtractive field. */
+export function createSample(): SdfSampleResult {
+  return {
+    distance: EMPTY_DISTANCE, r: 0.8, g: 0.75, b: 0.7, profile: 0, looseness: 1, ruffle: 0.1,
+    roughness: 0.65, waxMetal: 0, glow: 0, effect: 0, effectAmount: 0, hueCycle: 0,
+  };
+}
+
+const DEFAULT_MATERIAL = createSample();
+
+function copyMaterial(out: Material, src: Material): void {
+  out.r = src.r;
+  out.g = src.g;
+  out.b = src.b;
+  out.profile = src.profile;
+  out.looseness = src.looseness;
+  out.ruffle = src.ruffle;
+  out.roughness = src.roughness;
+  out.waxMetal = src.waxMetal;
+  out.glow = src.glow;
+  out.effect = src.effect;
+  out.effectAmount = src.effectAmount;
+  out.hueCycle = src.hueCycle;
+}
+
+function blendFinish(out: Material, src: Material, keep: number, weight: number): void {
+  out.r = out.r * keep + src.r * weight;
+  out.g = out.g * keep + src.g * weight;
+  out.b = out.b * keep + src.b * weight;
+  out.roughness = out.roughness * keep + src.roughness * weight;
+  out.waxMetal = out.waxMetal * keep + src.waxMetal * weight;
+  out.glow = out.glow * keep + src.glow * weight;
+}
+
+function blendUnion(out: Material, src: Material, keep: number): void {
+  const weight = 1 - keep;
+  if (weight <= MIN_UNION_WEIGHT) return;
+  blendFinish(out, src, keep, weight);
+  out.looseness = out.looseness * keep + src.looseness * weight;
+  out.ruffle = out.ruffle * keep + src.ruffle * weight;
+  out.effectAmount = out.effectAmount * keep + src.effectAmount * weight;
+  out.hueCycle = out.hueCycle * keep + src.hueCycle * weight;
+  if (weight >= 0.5) {
+    out.profile = src.profile;
+    out.effect = src.effect;
+  }
+}
+
+function blendCut(out: Material, src: Material, depth: number): void {
+  if (depth <= MIN_CUT_DEPTH) return;
+  const tint = Math.min(0.88, depth * 0.92);
+  blendFinish(out, src, 1 - tint, tint);
+  if (depth > 0.45) {
+    out.profile = src.profile;
+    out.effect = src.effect;
+    out.effectAmount = src.effectAmount;
+    out.hueCycle = src.hueCycle;
+  }
+}
+
+/** A change of paint keeps the CSG operation order and its geometric weights.
+ * Each point starts with one solid, followed by zero or more (index, weight) pairs.
+ * Indices stay valid until a geometry edit replaces the brick. */
+export class MaterialWeights {
+  private readonly offsets = [0];
+  private readonly values: number[] = [];
+  readonly sources = new Set<number>();
+  private readonly indices: readonly number[];
+
+  constructor(indices: readonly number[]) { this.indices = indices; }
+
+  replace(index: number): void {
+    this.values.length = this.offsets[this.offsets.length - 1];
+    this.values.push(this.indices[index]);
+  }
+
+  blend(index: number, factor: number): void {
+    this.values.push(this.indices[index], factor);
+  }
+
+  finishPoint(): void {
+    const begin = this.offsets[this.offsets.length - 1];
+    this.sources.add(this.values[begin]);
+    for (let i = begin + 1; i < this.values.length; i += 2) this.sources.add(this.values[i]);
+    this.offsets.push(this.values.length);
+  }
+
+  pack(): PackedWeights {
+    return { offsets: new Uint32Array(this.offsets), values: new Float64Array(this.values), sources: this.sources };
+  }
+}
+
+export interface PackedWeights {
+  offsets: Uint32Array<ArrayBuffer>;
+  values: Float64Array<ArrayBuffer>;
+  sources: Set<number>;
+}
+
+export function sampleMaterial(
+  { offsets, values }: PackedWeights, point: number, primitives: readonly CompiledPrimitive[], out: Material,
+): void {
+  const start = offsets[point];
+  copyMaterial(out, primitives[values[start]]);
+  for (let i = start + 1; i < offsets[point + 1]; i += 2) {
+    const source = primitives[values[i]];
+    if (source.isSub) blendCut(out, source, values[i + 1]);
+    else blendUnion(out, source, values[i + 1]);
+  }
+}
+
+/**
+ * Physics, picking, normals and surface sampling must agree on the same CSG field.
+ * Only surface sampling supplies a material destination. The hot path allocates nothing.
+ */
+export function evaluateField(
+  list: readonly CompiledPrimitive[], x: number, y: number, z: number,
+  material?: Material, weights?: MaterialWeights, nearby?: CompiledPrimitive[], radius = 0,
+): number {
+  let distance = EMPTY_DISTANCE;
+  if (nearby) nearby.length = 0;
+  if (material && list[0]?.isSub) copyMaterial(material, DEFAULT_MATERIAL);
+  for (let i = 0; i < list.length; i++) {
+    const primitive = list[i];
+    const d = primitiveDistance(primitive, x, y, z);
+    const k = primitive.blend;
+    if (nearby) {
+      // Each operand can change by at most radius. Outside the blend band
+      // plus twice that margin this operation has zero influence throughout
+      // the neighborhood, or a new solid completely replaces the prefix.
+      const delta = primitive.isSub ? d + distance : d - distance;
+      const margin = k + 2 * radius;
+      if (delta >= margin) continue;
+      if (!primitive.isSub && delta < -margin) nearby.length = 0;
+      nearby.push(primitive);
+    }
+    if (distance > 9e4) {
+      if (primitive.isSub) continue;
+      distance = d;
+      if (material) copyMaterial(material, primitive);
+      weights?.replace(i);
+    } else if (primitive.isSub) {
+      if (distance + d >= k) continue;
+      const h = Math.max(0, Math.min(1, 0.5 - (0.5 * (distance + d)) / k));
+      distance = distance * (1 - h) + -d * h + k * h * (1 - h);
+      if (material) blendCut(material, primitive, h);
+      if (weights && h > MIN_CUT_DEPTH) weights.blend(i, h);
+    } else {
+      if (d - distance >= k) continue;
+      const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (d - distance)) / k));
+      distance = d * (1 - h) + distance * h - k * h * (1 - h);
+      if (material) blendUnion(material, primitive, h);
+      if (weights) {
+        if (h === 0) weights.replace(i);
+        else if (1 - h > MIN_UNION_WEIGHT) weights.blend(i, h);
+      }
+    }
+  }
+  return distance;
+}

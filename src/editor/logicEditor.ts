@@ -1,0 +1,322 @@
+import * as THREE from 'three';
+import { WebAudioEngine } from '../audio/webAudioEngine';
+import { LogicEngine, TICK } from '../logic/logicEngine';
+import {
+  canConnect, createGadget, type GadgetKind, type Keyframe, type LogicGadget,
+  type LogicGraph, type Point3, type Pose,
+} from '../logic/logicTypes';
+import { WorldMarkers } from '../logic/worldMarkers';
+import type { WireRenderer } from '../logic/wireRenderer';
+import type { AtmosphereSettings, PlacedCloneInstance } from '../types';
+import type { DreamsEditorController } from './editorController';
+
+interface Recording {
+  keyframe: Keyframe;
+  clone?: PlacedCloneInstance;
+  sky: AtmosphereSettings;
+}
+
+interface Drag {
+  target: PlacedCloneInstance | LogicGadget;
+  plane: THREE.Plane;
+  offset: THREE.Vector3;
+  moved: boolean;
+}
+
+/** Authoring and session transitions. Only committed edits enter the scene history. */
+export class LogicEditor {
+  readonly root = new THREE.Group();
+  private readonly markers = new WorldMarkers();
+  private wires?: WireRenderer;
+  readonly audio = new WebAudioEngine();
+  graph: LogicGraph = { gadgets: [], wires: [] };
+  selectedId: string | null = null;
+  placing: GadgetKind | null = null;
+  wiring: string | null = null;
+  recording: Recording | null = null;
+  engine: LogicEngine | null = null;
+  onSignals?: () => void;
+
+  private readonly editor: DreamsEditorController;
+  private spawn: Point3 = [0, 0, 0];
+  private drag: Drag | null = null;
+
+  constructor(editor: DreamsEditorController) {
+    this.editor = editor;
+    this.root.add(this.markers.root);
+    editor.scene.add(this.root);
+    editor.puppet.onSound = effect => {
+      this.audio.play(effect, editor.puppet.position.toArray(), effect === 'step' ? 0.28 : 0.36);
+    };
+  }
+
+  get selected() {
+    return this.graph.gadgets.find(g => g.id === this.selectedId);
+  }
+
+  get testing() {
+    return !!this.engine && !this.editor.puppet.isPossessed;
+  }
+
+  get authoredSpawn(): Point3 {
+    return this.engine ? this.spawn : this.editor.puppet.spawnPoint.toArray();
+  }
+
+  load(graph?: LogicGraph): void {
+    this.cancelTool();
+    this.audio.stop();
+    this.selectedId = null;
+    this.graph = graph ? structuredClone(graph) : { gadgets: [], wires: [] };
+    this.rebuildView();
+  }
+
+  async prepareWires(): Promise<void> {
+    if (this.wires) return;
+    const { WireRenderer } = await import('../logic/wireRenderer');
+    if (this.editor.signal.aborted || this.wires) return;
+    const wires = new WireRenderer();
+    // The active scene can change while the addon is downloading.
+    wires.rebuild(this.graph, this.selectedId);
+    this.root.add(wires.root);
+    this.wires = wires;
+  }
+
+  cancelTool(): void {
+    this.placing = this.wiring = this.drag = null;
+    if (this.recording) this.finishRecording(false);
+    if (this.testing) this.stop();
+  }
+
+  private rebuildView(): void {
+    this.markers.rebuild(this.graph);
+    this.wires?.rebuild(this.graph, this.selectedId);
+  }
+
+  private refresh(): void {
+    this.rebuildView();
+    this.editor.refreshUi();
+  }
+
+  select(id: string | null): void {
+    this.selectedId = id;
+    this.placing = this.wiring = null;
+    this.refresh();
+  }
+
+  edit(change: () => void): void {
+    if (this.engine || this.recording) return;
+    this.editor.pushUndoState();
+    change();
+    this.refresh();
+  }
+
+  removeSelected(): void {
+    const id = this.selectedId;
+    if (!id) return;
+    this.edit(() => {
+      this.graph.gadgets = this.graph.gadgets.filter(g => g.id !== id);
+      this.graph.wires = this.graph.wires.filter(w => w.from !== id && w.to !== id);
+      this.wiring = this.placing = this.selectedId = null;
+    });
+  }
+
+  detachClone(id: string): void {
+    for (const g of this.graph.gadgets) {
+      if ((g.kind === 'mover' || g.kind === 'keyframe') && g.cloneId === id) {
+        g.cloneId = '';
+        if (g.kind === 'keyframe') g.pose = {};
+      }
+    }
+  }
+
+  connect(from: LogicGadget, to: LogicGadget): void {
+    if (!canConnect(this.graph, from, to)) return;
+    this.edit(() => {
+      this.graph.wires.push({ from: from.id, output: 'signal', to: to.id, input: 'power', weight: 1 });
+      this.selectedId = to.id;
+      this.wiring = this.placing = null;
+    });
+  }
+
+  pointerDown(raycaster: THREE.Raycaster, cursor: THREE.Vector3, vertical: boolean): void {
+    const ray = raycaster.ray;
+    let target: Drag['target'] | undefined;
+    if (this.recording) {
+      const clone = this.recording.clone;
+      if (!clone || !this.editor.assembly.pickClone(ray.origin, ray.direction, clone.id)) return;
+      target = clone;
+    } else if (this.placing) {
+      const { assembly } = this.editor;
+      const pos: Point3 = [cursor.x, cursor.y + 0.45, cursor.z];
+      const g = createGadget(this.placing, pos, assembly.selectedCloneId ?? assembly.getClones()[0]?.id ?? '');
+      this.edit(() => {
+        this.graph.gadgets.push(g);
+        this.selectedId = g.id;
+        this.placing = null;
+      });
+      return;
+    } else {
+      if (!this.wires) return;
+      const hit = this.wires.pick(raycaster);
+      if (!hit || this.testing) {
+        this.select(hit?.gadget.id ?? null);
+        return;
+      }
+      const source = this.graph.gadgets.find(g => g.id === this.wiring);
+      if (source) {
+        if (source === hit.gadget) this.select(source.id);
+        else this.connect(source, hit.gadget);
+        return;
+      }
+      this.select(hit.gadget.id);
+      if (hit.output) {
+        this.wiring = hit.gadget.id;
+        this.editor.refreshUi();
+        return;
+      }
+      target = hit.gadget;
+    }
+
+    const point = new THREE.Vector3(...target.position);
+    const normal = vertical ? this.editor.camera.getWorldDirection(new THREE.Vector3()) : new THREE.Vector3(0, 1, 0);
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, point);
+    const hit = ray.intersectPlane(plane, new THREE.Vector3());
+    if (hit) this.drag = { target, plane, offset: point.sub(hit), moved: false };
+  }
+
+  pointerMove(ray: THREE.Ray): void {
+    const drag = this.drag;
+    if (!drag) return;
+    const pos = ray.intersectPlane(drag.plane, new THREE.Vector3());
+    if (!pos) return;
+    pos.add(drag.offset);
+    if (!drag.moved && pos.distanceTo(new THREE.Vector3(...drag.target.position)) < 0.01) return;
+    if (!drag.moved && !this.recording) this.editor.pushUndoState();
+    drag.moved = true;
+    drag.target.position = pos.toArray();
+    if (this.recording) this.previewRecording();
+  }
+
+  pointerUp(): void {
+    if (this.drag?.moved) this.editor.refreshUi();
+    this.drag = null;
+  }
+
+  beginRecording(keyframe: Keyframe): void {
+    this.cancelTool();
+    const { assembly, atmosphere } = this.editor;
+    const rest = assembly.getClones().find(c => c.id === keyframe.cloneId);
+    const clone = rest ? structuredClone({ ...rest, ...keyframe.pose }) : undefined;
+    this.recording = { keyframe, clone, sky: { ...atmosphere, ...keyframe.sky } };
+    assembly.setMotionTargets(clone ? new Map([[clone.id, clone]]) : undefined);
+    this.previewRecording();
+    this.editor.refreshUi();
+  }
+
+  previewRecording(): void {
+    const c = this.recording?.clone;
+    if (c) {
+      this.editor.assembly.advanceMotion(new Map([[c.id, c]]), 1);
+      this.syncMotion();
+    }
+    this.editor.updateAtmosphere();
+  }
+
+  private syncMotion(): void {
+    this.editor.splats.updateMovingClones((buf, start, end, retained) =>
+      this.editor.assembly.writeCloneSplatsToBuffer(buf, start, end, null, true, false, retained)
+    );
+  }
+
+  finishRecording(save: boolean): void {
+    if (!this.recording) return;
+    const { clone, sky, keyframe } = this.recording;
+    const { assembly, atmosphere } = this.editor;
+    this.recording = this.drag = null;
+    assembly.setMotionTargets();
+    if (save) {
+      const pose: Pose = {};
+      const rest = assembly.getClones().find(c => c.id === keyframe.cloneId);
+      if (rest && clone) {
+        if (clone.position.some((n, i) => n !== rest.position[i])) pose.position = [...clone.position];
+        if (clone.scale !== rest.scale) pose.scale = clone.scale;
+        if (clone.rotationY !== rest.rotationY) pose.rotationY = clone.rotationY;
+        if (clone.tintHex !== rest.tintHex) pose.tintHex = clone.tintHex;
+        if (clone.tintAmount !== rest.tintAmount) pose.tintAmount = clone.tintAmount;
+      }
+      const changed = Object.entries(sky).filter(([key, value]) => value !== atmosphere[key as keyof AtmosphereSettings]);
+      this.editor.pushUndoState();
+      keyframe.pose = pose;
+      keyframe.sky = Object.fromEntries(changed);
+    }
+    this.editor.syncAllStaticSplats();
+    this.editor.updateAtmosphere();
+    this.editor.refreshUi();
+  }
+
+  start(): void {
+    this.cancelTool();
+    const { assembly, atmosphere, puppet } = this.editor;
+    this.spawn = puppet.spawnPoint.toArray();
+    this.engine = new LogicEngine(this.graph, assembly.getClones(), atmosphere);
+    assembly.setMotionTargets(this.engine.targets);
+    this.audio.unlock();
+    this.editor.syncAllStaticSplats();
+    this.editor.refreshUi();
+  }
+
+  stop(): void {
+    this.audio.stop();
+    if (!this.engine) return;
+    this.engine = null;
+    this.editor.assembly.setMotionTargets();
+    this.editor.puppet.setSpawnPoint(...this.spawn);
+    this.editor.syncAllStaticSplats();
+    this.editor.updateAtmosphere();
+    this.editor.refreshUi();
+  }
+
+  update(dt: number, cursor: THREE.Vector3, time: number, pointerInside: boolean): void {
+    const { puppet, camera, assembly, splats, sdf, guides, renderer, brush } = this.editor;
+    const engine = this.engine;
+    if (engine && (!guides.pauseEffects || puppet.isPossessed)) {
+      const playing = puppet.isPossessed;
+      const pos = playing ? puppet.position : pointerInside ? cursor : puppet.spawnPoint;
+      engine.clock.advance(dt, () => {
+        if (engine !== this.engine) return;
+        for (const event of engine.stepLogic([pos.x, pos.y + 0.45, pos.z])) {
+          if (event.kind === 'sound') {
+            const g = event.gadget;
+            this.audio.play(g.preset, g.position, g.volume, g.scale, g.degree);
+          } else {
+            const point = event.position;
+            const prize = event.kind === 'prize';
+            this.audio.play(prize ? 'collect' : 'chime', point);
+            if (playing) {
+              if (!prize) puppet.setSpawnPoint(point[0], point[1] - 0.45, point[2]);
+              puppet.spawnBurst(...point, prize ? [1, 0.7, 0.22] : [0.42, 1, 0.8], 14);
+            }
+          }
+        }
+        if (playing) {
+          puppet.update(TICK, this.editor.evaluateWorldDistance, camera, (fraction, grounded) => {
+            if (!engine.targets.size) return;
+            const floor = grounded ? sdf.evaluateDistance(pos.x, pos.y + 0.21, pos.z) : Infinity;
+            assembly.advanceMotion(engine.targets, fraction, grounded ? pos : undefined, floor);
+          });
+        } else {
+          assembly.advanceMotion(engine.targets, 1);
+        }
+      });
+      if (engine !== this.engine) return; // gamepad exit during a physics substep
+      if (engine.targets.size) this.syncMotion();
+      splats.applyAtmosphere(engine.sky);
+      this.onSignals?.();
+    }
+    const show = brush.mode === 'logic' && !puppet.isPossessed && !this.recording;
+    this.markers.update(time, this.engine);
+    this.wires?.update(camera, renderer.domElement.clientHeight, time, this.engine, show,
+      this.selectedId, this.wiring, cursor, this.testing && pointerInside);
+    if (engine) this.audio.follow(camera);
+  }
+}

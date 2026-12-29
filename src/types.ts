@@ -1,3 +1,5 @@
+import type { LogicGraph } from './logic/logicTypes';
+
 export type SplatProfileId = 0 | 1 | 2 | 3 | 4;
 export type SplatEffectId = 0 | 1 | 2 | 3 | 4 | 5;
 
@@ -12,32 +14,32 @@ export const SPLAT_PROFILES: SplatProfileMeta[] = [
   {
     id: 0,
     key: 'gaussian',
-    label: 'Gaussienne 3D',
-    subtitle: 'Ellipsoïde EWA pur et fusion douce',
+    label: 'Velours',
+    subtitle: 'Une surface lisse aux bords doux',
   },
   {
     id: 1,
     key: 'impasto',
-    label: 'Pinceau Impasto',
+    label: 'Gouache',
     subtitle: 'Touche picturale texturée à relief',
   },
   {
     id: 2,
     key: 'streaky',
-    label: 'Brin Effilé',
+    label: 'Brins',
     subtitle: 'Herbe, feuillage et poils étirés',
   },
   {
     id: 3,
     key: 'square',
-    label: 'Aplat Carré',
-    subtitle: 'Fleck architectural franc et graphique',
+    label: 'Mosaïque',
+    subtitle: 'Petites touches carrées',
   },
   {
     id: 4,
     key: 'stipple',
-    label: 'Éclaboussure',
-    subtitle: 'Amas impressionniste multi-lobes',
+    label: 'Nuage',
+    subtitle: 'Petites taches de couleur',
   },
 ];
 
@@ -52,45 +54,46 @@ export const SPLAT_EFFECTS: SplatEffectMeta[] = [
   {
     id: 0,
     key: 'none',
-    label: 'Statique',
-    subtitle: 'Aucune animation procédurale',
+    label: 'Immobile',
+    subtitle: 'Retirer le mouvement',
   },
   {
     id: 1,
     key: 'wave',
-    label: 'Wave (Ondulation)',
+    label: 'Brise',
     subtitle: 'Brise organique dans l’herbe et le feuillage',
   },
   {
     id: 2,
     key: 'boil',
-    label: 'Boil (Croquis vivant)',
-    subtitle: 'Vibration picturale inspirée de Dreams',
+    label: 'Frisson',
+    subtitle: 'Faire trembler le trait',
   },
   {
     id: 3,
     key: 'flow',
-    label: 'Flow (Écoulement)',
+    label: 'Courant',
     subtitle: 'Courant continu pour rivières, cascades et lave',
   },
   {
     id: 4,
     key: 'evaporate',
-    label: 'Evaporate (Vapeur)',
+    label: 'Vapeur',
     subtitle: 'Ascension et dissipation pour flammes et fumée',
   },
   {
     id: 5,
     key: 'throb',
-    label: 'Throb (Pulsation)',
-    subtitle: 'Respiration volumétrique et halo vivant',
+    label: 'Pulsation',
+    subtitle: 'Faire battre la lumière',
   },
 ];
 
+export type Point3 = [number, number, number];
 export type PrimitiveType = 'sphere' | 'box' | 'cylinder' | 'capsule' | 'torus';
 export type CsgOp = 'add' | 'sub';
 export type BrushApplication = 'stamp' | 'smear';
-export type EditorMode = 'sculpt' | 'paint' | 'coat' | 'effects' | 'assembly';
+export type EditorMode = 'sculpt' | 'paint' | 'coat' | 'effects' | 'assembly' | 'logic';
 
 export interface CoatChannels {
   applyTint: boolean;
@@ -98,15 +101,8 @@ export interface CoatChannels {
   applyStyle: boolean;
 }
 
-export interface SculptPrimitive {
-  id: string;
-  type: PrimitiveType;
-  op: CsgOp;
-  position: [number, number, number];
-  quaternion: [number, number, number, number];
-  scale: [number, number, number];
-  blend: number;
-  color: [number, number, number];
+/** Common material persisted by both sculpt primitives and paint strokes. */
+export interface SplatMaterial {
   profile: SplatProfileId;
   looseness: number;
   ruffle: number;
@@ -116,6 +112,17 @@ export interface SculptPrimitive {
   effect?: SplatEffectId;
   effectAmount?: number;
   hueCycle?: number;
+}
+
+export interface SculptPrimitive extends SplatMaterial {
+  id: string;
+  type: PrimitiveType;
+  op: CsgOp;
+  position: [number, number, number];
+  quaternion: [number, number, number, number];
+  scale: [number, number, number];
+  blend: number;
+  color: [number, number, number];
 }
 
 export interface PaintSample {
@@ -127,28 +134,37 @@ export interface PaintSample {
   opacity: number;
 }
 
-export interface PaintStroke {
+export interface PaintStroke extends SplatMaterial {
   id: string;
   samples: PaintSample[];
-  profile: SplatProfileId;
-  looseness: number;
-  ruffle: number;
   anisotropy: number;
-  roughness: number;
-  waxMetal?: number;
-  glow: number;
-  effect?: SplatEffectId;
-  effectAmount?: number;
-  hueCycle?: number;
 }
 
 export type ElementCatalogId =
+  | ScanId
   | 'floating-pad'
   | 'moss-boulder'
   | 'stone-pillar'
   | 'crystal-lantern'
   | 'wind-bush'
   | 'ancient-arch';
+
+export type ScanId = `scan-${string}`;
+
+export interface Genealogy {
+  id: string;
+  author: string;
+  ancestors: string[];
+  elements: ElementCatalogId[];
+}
+
+/** A scan is stored once, independently of the number of placed clones. */
+export interface ScanSource {
+  id: ScanId;
+  name: string;
+  sourceCount: number;
+  data: Float32Array;
+}
 
 export interface ElementBlueprint {
   id: ElementCatalogId;
@@ -160,6 +176,7 @@ export interface ElementBlueprint {
 
 export interface PlacedCloneInstance {
   id: string;
+  tag?: string;
   blueprintId: ElementCatalogId;
   position: [number, number, number];
   rotationY: number;
@@ -189,6 +206,7 @@ export interface ScenePreset {
   sculptEdits: SculptPrimitive[];
   paintStrokes: PaintStroke[];
   clones?: PlacedCloneInstance[];
+  logic?: LogicGraph;
 }
 
 export interface GuideSettings {
@@ -213,40 +231,42 @@ export interface AssemblyToolSettings {
   tintAmount: number;
 }
 
-export interface BrushSettings {
+export interface BrushSettings extends Required<SplatMaterial> {
   mode: EditorMode;
   primitive: PrimitiveType;
   op: CsgOp;
   application: BrushApplication;
   radius: number;
   blend: number;
-  profile: SplatProfileId;
   colorHex: string;
   colorJitter: number;
   mixerSpin: boolean;
   mixerColors: string[];
-  looseness: number;
-  ruffle: number;
   anisotropy: number;
-  roughness: number;
-  waxMetal: number;
-  glow: number;
   opacity: number;
   sculptureDetail: number;
-  effect: SplatEffectId;
-  effectAmount: number;
-  hueCycle: number;
   coatChannels: CoatChannels;
   assembly: AssemblyToolSettings;
 }
 
+/** The writer may reuse this many clone records. Report the untouched
+ * runs in order so the renderer can upload just the gaps between them. */
+export interface CloneReuse {
+  readonly count: number;
+  keep(start: number, count: number): void;
+}
+
 export interface SplatBufferChunk {
+  /** Buffers without a revision are always treated as modified. */
+  readonly revision?: number;
   count: number;
   data: Float32Array;
 }
 
-export const SPLAT_STRIDE = 22;
-export const MAX_SPLATS = 120_000;
+export { SPLAT_STRIDE } from './splats/layout.ts';
+export const SCENE_SPLATS = 500_000;
+export const AVATAR_SPLATS = 120;
+export const MAX_SPLATS = SCENE_SPLATS + AVATAR_SPLATS;
 
 export interface ThermometerStats {
   totalSplats: number;

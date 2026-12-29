@@ -1,0 +1,112 @@
+@media (max-width: 1480px) {
+  .mode-tab kbd {
+    display: none;
+  }
+
+  .mode-tab {
+    padding: 5px 7.5px;
+  }
+
+  .chip-btn {
+    padding: 0 6px;
+  }
+
+  #preset-select {
+    width: 160px;
+  }
+}
+
+@media (max-width: 1140px) {
+  #controls-hint {
+    display: none;
+  }
+
+  #studio-topbar {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .mobile-only {
+    display: inline-flex;
+  }
+
+  #studio-sidebar.collapsed {
+    transform: translateX(calc(-100% - 20px));
+    opacity: 0;
+    pointer-events: none;
+    visibility: hidden;
+  }
+}
+
+@media (max-width: 1290px) {
+  #studio-topbar {
+    flex-wrap: wrap;
+  }
+
+  #studio-topbar:has(#editor-mode-nav:not(.hidden)) {
+    row-gap: 5px;
+  }
+
+  #controls-hint {
+    display: none;
+  }
+
+  .play-keys {
+    display: none;
+  }
+}
+
+@media (max-width: 670px) {
+  #studio-topbar {
+    padding: 5px;
+    gap: 4px;
+  }
+
+  .mode-switcher,
+  .guides-cluster {
+    flex-shrink: 1;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .mode-tab {
+    padding: 5px 6px;
+  }
+
+  .brand-cluster {
+    max-width: 100%;
+    gap: 5px;
+  }
+
+  #preset-select {
+    min-width: 0;
+  }
+
+  #files-btn, .brand-cluster .icon-btn {
+    flex-shrink: 0;
+  }
+
+  #play-hud-banner {
+    max-width: calc(100% - 24px);
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .brand-mark { display: none; }
+  .brand-titles h1 { font-size: 12px; }
+  .mode-tab { font-size: 11px; }
+  #preset-select { flex: 1; }
+  .brand-cluster { width: 100%; }
+  .mode-switcher, .guides-cluster { width: 100%; justify-content: space-between; }
+  #atmosphere-popover { max-height: calc(100dvh - var(--below-toolbar, 135px) - 12px); overflow-y: auto; }
+}
+
+@media (max-width: 385px) {
+  .mode-tab { padding-inline: 4px; }
+  .guides-cluster > .toolbar-divider, .edit-toolbar-sub .toolbar-divider { display: none; }
+  .possess-cta-btn, .edit-toolbar-sub .chip-btn { padding-inline: 5px; }
+  .edit-toolbar-sub { gap: 3px; }
+  .edit-toolbar-sub .icon-btn { width: 25px; }
+}

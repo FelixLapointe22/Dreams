@@ -1,0 +1,139 @@
+/* Logic editor */
+.mode-tab.active[data-mode='logic'],
+.logic-action {
+  background: var(--accent-sage-soft);
+  color: #97ead8;
+}
+
+#panel-logic {
+  border: 0;
+  gap: 10px;
+}
+
+#panel-logic .mode-helper {
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.logic-palette {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.logic-tool {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  padding: 7px 8px;
+  font: 600 11.5px var(--font-sans);
+  cursor: pointer;
+  color: var(--text-primary);
+  background: var(--surface-control);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+}
+
+.logic-tool:hover {
+  background: var(--surface-control-hover);
+}
+
+.logic-tool[aria-pressed='true'] {
+  color: var(--gadget-color);
+  border-color: currentColor;
+}
+
+.logic-tool svg {
+  width: 17px;
+  height: 17px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+  fill: none;
+  stroke: var(--gadget-color);
+}
+
+.logic-row,
+.logic-wire,
+.logic-meter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+.logic-row input:not([type='checkbox']),
+.logic-row select {
+  min-width: 0;
+  width: 64%;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: hsla(28, 12%, 9%, 0.65);
+  color: var(--text-primary);
+  font: 500 11.5px var(--font-sans);
+  padding: 5px;
+  color-scheme: dark;
+  text-overflow: ellipsis;
+}
+
+.logic-row input[type='color'],
+.logic-row input[type='number'] {
+  width: 34%;
+  font-family: var(--font-mono);
+}
+
+.logic-row input[type='checkbox'] {
+  accent-color: var(--accent-sage);
+}
+
+.logic-vector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+.logic-vector > span {
+  grid-column: 1 / -1;
+}
+
+.logic-vector .logic-row {
+  gap: 3px;
+  font: 10px var(--font-mono);
+}
+
+.logic-vector input[type='number'] {
+  width: 100%;
+}
+
+.logic-wires {
+  border-top: 1px solid var(--border-strong);
+  padding-top: 9px;
+}
+
+.logic-wire button:first-child {
+  color: #91dfca;
+}
+
+.logic-meter meter {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent-sage);
+}
+
+.logic-meter span {
+  width: 80px;
+}
+
+.logic-meter output {
+  text-align: right;
+  width: 40px;
+  font: 11px var(--font-mono);
+}
+
+.section-header .record-title {
+  color: #ffa18c;
+}

@@ -1,0 +1,238 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { SdfEngine } from '../src/sdf/sdfEngine.ts';
+import { ProjectionQueue } from '../src/sdf/projectionQueue.ts';
+import { compilePrimitive, createSample, evaluateField, sampleMaterial } from '../src/sdf/field.ts';
+import { projectBricks } from '../src/sdf/projection.ts';
+import { SPLAT_STRIDE } from '../src/types.ts';
+
+function sphere(x, overrides = {}) {
+  return {
+    type: 'sphere', id: String(x), op: 'add', position: [x, 0, 0], scale: [0.46, 0.46, 0.46],
+    quaternion: [0, 0, 0, 1], blend: 0.24, color: [0.7, 0.3, 0.05],
+    profile: 0, roughness: 0.6, looseness: 1, glow: 0, ruffle: 0.12, ...overrides,
+  };
+}
+
+// Incremental tiles need not be inserted in the same order as a new scene.
+function tiles(sdf) {
+  return Array.from(sdf.getBrickChunks(), c => c.data.slice(0, c.count * SPLAT_STRIDE))
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+}
+
+function reference(sdf, detail) {
+  const fresh = new SdfEngine();
+  fresh.setPrimitives(sdf.getPrimitives(), detail);
+  return tiles(fresh);
+}
+
+test('local lists preserve the exact field throughout a neighborhood of mixed solids and cuts', () => {
+  const list = Array.from({ length: 48 }, (_, i) => compilePrimitive(sphere(0.12 * i - 2.4, {
+    type: ['sphere', 'capsule', 'torus', 'box', 'cylinder'][i % 5],
+    op: i % 4 ? 'add' : 'sub', quaternion: [0.2, 0.4, 0.3, 0.8], scale: [0.26, 0.48, 0.6],
+  })));
+  const subset = [];
+  for (const x of [-2, -0.45, 0, 0.91, 2.2]) {
+    const d = evaluateField(list, x, 0, 0, undefined, undefined, subset, 0.25);
+    assert.equal(d, evaluateField(list, x, 0, 0));
+    assert.ok(subset.length < list.length);
+    for (let i = 0; i < 120; i++) {
+      const p = [x + 0.2 * Math.cos(i), 0.2 * Math.sin(i), 0.14 * Math.cos(3 * i)];
+      assert.equal(evaluateField(subset, ...p), evaluateField(list, ...p));
+    }
+  }
+});
+
+test('material contributions keep their global indices when a tile drops distant shapes', () => {
+  const shapes = [
+    sphere(-12, { color: [0.8, 1, 0.1] }),
+    sphere(-0.3, { color: [0.9, 0.1, 0.2] }),
+    sphere(15, { glow: 0.7 }),
+    sphere(0.28, { color: [0.2, 0.75, 0.4], profile: 2 }),
+    sphere(0, { op: 'sub', position: [0, 0.38, 0], color: [0.15, 0.4, 0.9], profile: 3 }),
+  ].map(compilePrimitive);
+  const sources = new Set();
+  const actual = createSample(), expected = createSample();
+  for (const tile of projectBricks(shapes, 0.11).values()) {
+    if (!tile) continue;
+    const { samples, weights } = tile;
+    for (const index of weights.sources) sources.add(index);
+    const stride = samples.length / (weights.offsets.length - 1);
+    for (let i = 0, offset = 0; offset < samples.length; i++, offset += stride) {
+      sampleMaterial(weights, i, shapes, actual);
+      evaluateField(shapes, samples[offset], samples[offset + 1], samples[offset + 2], expected);
+      assert.deepEqual(actual, expected);
+    }
+  }
+  assert.equal(sources.size, shapes.length);
+});
+
+test('a busy projection worker batches dabs, transfers weights and respects newer materials', async t => {
+  const previous = globalThis.self;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.self;
+    else globalThis.self = previous;
+  });
+  globalThis.self = {};
+  await import('../src/sdf/projectionWorker.ts');
+  const pending = [];
+  const sent = [];
+  const worker = {
+    postMessage(request) {
+      const data = structuredClone(request);
+      sent.push([data.from, data.edits.length]);
+      pending.push(() => {
+        self.postMessage = (response, options) => {
+          const copy = structuredClone(response, options);
+          assert.ok(options.transfer.length > 0);
+          assert.ok(options.transfer.every(buffer => buffer.byteLength === 0));
+          this.onmessage({ data: copy });
+        };
+        self.onmessage({ data });
+      });
+    },
+    terminate() {},
+  };
+  let updates = 0;
+  const queue = new ProjectionQueue(() => updates++, () => worker);
+  const sdf = new SdfEngine();
+  sdf.setPrimitives([sphere(-0.5)]);
+  sdf.useProjectionQueue(queue);
+  const initial = tiles(sdf);
+  const stroke = sdf.beginStroke();
+  for (let i = 0; i < 22; i++) {
+    sdf.appendPrimitives([sphere(i * 0.14, { op: i % 7 === 6 ? 'sub' : 'add' })]);
+  }
+  assert.deepEqual(tiles(sdf), initial);
+  assert.ok(stroke.evaluateDistance(2.9, 0, 0) > 2);
+  assert.ok(sdf.evaluateDistance(2.9, 0, 0) < 0);
+  assert.equal(queue.previewFrom, 1);
+  assert.deepEqual(sent, [[1, 2]]);
+  const ready = queue.whenReady();
+  pending.shift()();
+  assert.ok(sdf.pending);
+  assert.equal(queue.previewFrom, 2);
+  assert.deepEqual(sent, [[1, 2], [2, 21]]);
+  sdf.applyEffectsToPrimitives(new Vector3(1.2, 0, 0), 1.5, 3, 0.8, 0.2);
+  pending.shift()();
+  await ready;
+  assert.equal(updates, 2);
+  assert.equal(sdf.pending, false);
+  assert.deepEqual(tiles(sdf), reference(sdf));
+  // A later batch must send only its own geometry, even after an effect edit.
+  sdf.appendPrimitives([sphere(2.6, { op: 'sub', scale: [0.65, 0.65, 0.65] })]);
+  pending.shift()();
+  assert.deepEqual(sent.at(-1), [23, 1]);
+  assert.deepEqual(tiles(sdf), reference(sdf));
+  queue.reset();
+});
+
+test('undo, detail and scene changes discard outstanding jobs and reuse the previous projection', async () => {
+  const requests = [];
+  let stopped = 0;
+  const queue = new ProjectionQueue(() => {}, () => ({
+    postMessage() { requests.push(this.onmessage); },
+    terminate() { stopped++; },
+  }));
+  const sdf = new SdfEngine();
+  const original = [sphere(0)];
+  sdf.setPrimitives(original);
+  const initial = tiles(sdf);
+  sdf.useProjectionQueue(queue);
+  sdf.beginStroke();
+  sdf.appendPrimitives([sphere(1)]);
+  const done = queue.whenReady();
+  sdf.setPrimitives(original);
+  await done;
+  assert.equal(sdf.pending, false);
+  assert.equal(requests.length, 1);
+  requests.shift()({ data: new Map([['0,0,0', null]]) });
+  assert.deepEqual(tiles(sdf), initial);
+  sdf.setDetail(1.45);
+  assert.deepEqual(tiles(sdf), initial);
+  assert.ok(sdf.pending);
+  sdf.setPrimitives([sphere(-1)]);
+  requests.shift()({ data: new Map() });
+  assert.ok(sdf.pending);
+  sdf.setPrimitives([]);
+  requests.shift()({ data: new Map() });
+  assert.equal(stopped, 3);
+  assert.equal(sdf.pending, false);
+  assert.deepEqual(tiles(sdf), []);
+});
+
+test('an unavailable worker recovers all queued edits, including the new detail level', async () => {
+  let worker;
+  const queue = new ProjectionQueue(() => {}, () => worker = { postMessage() {}, terminate() {} });
+  const sdf = new SdfEngine();
+  sdf.useProjectionQueue(queue);
+  sdf.appendPrimitives([sphere(-0.25)]);
+  assert.equal(queue.previewFrom, 0);
+  sdf.appendPrimitives([sphere(0.25)]);
+  const ready = queue.whenReady();
+  worker.onerror();
+  await ready;
+  assert.deepEqual(tiles(sdf), reference(sdf));
+  sdf.setDetail(0.8);
+  assert.deepEqual(tiles(sdf), reference(sdf, 0.8));
+  queue.reset();
+});
+
+test('a prepared projection has no busy state and reuses the worker across idle resets', async t => {
+  const previous = globalThis.self;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.self;
+    else globalThis.self = previous;
+  });
+  globalThis.self = {};
+  await import('../src/sdf/projectionWorker.ts?prepared');
+  const requests = [];
+  const replies = [];
+  let created = 0, terminated = 0;
+  const queue = new ProjectionQueue(() => {}, () => {
+    created++;
+    return {
+      postMessage(request) {
+        requests.push([request.offset, request.edits.length]);
+        self.postMessage = (data, options) => {
+          const patch = structuredClone(data, options);
+          replies.push(() => this.onmessage({ data: patch }));
+        };
+        self.onmessage({ data: structuredClone(request) });
+      },
+      terminate() { terminated++; },
+    };
+  });
+  const sdf = new SdfEngine();
+  sdf.setPrimitives([sphere(-0.45)]);
+  sdf.useProjectionQueue(queue);
+  queue.prepare(sdf.getPrimitives());
+  await queue.whenReady();
+  assert.equal(queue.previewFrom, undefined);
+  assert.equal(replies.length, 0);
+  sdf.appendPrimitives([sphere(0.25)]);
+  assert.deepEqual(requests, [[0, 1], [1, 1]]);
+  replies.shift()();
+  assert.deepEqual(tiles(sdf), reference(sdf));
+  sdf.setPrimitives([sphere(-2)]);
+  assert.deepEqual(requests.at(-1), [0, 1]);
+  replies.shift()();
+  assert.deepEqual(tiles(sdf), reference(sdf));
+  assert.equal(created, 1);
+  assert.equal(terminated, 0);
+  queue.dispose();
+  assert.equal(terminated, 1);
+});
+
+test('a rejected preparation falls back to the same surface without blocking future edits', async () => {
+  const queue = new ProjectionQueue(() => {}, () => { throw new Error('No worker'); });
+  const sdf = new SdfEngine();
+  sdf.setPrimitives([sphere(0)]);
+  sdf.useProjectionQueue(queue);
+  queue.prepare(sdf.getPrimitives());
+  sdf.appendPrimitives([sphere(0.5)]);
+  await queue.whenReady();
+  assert.deepEqual(tiles(sdf), reference(sdf));
+  queue.dispose();
+});

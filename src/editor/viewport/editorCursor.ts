@@ -1,0 +1,97 @@
+import { Plane, Ray, Raycaster, Vector2, Vector3, type Camera } from 'three';
+import { paintBounds, paintHitRadius } from '../../splats/paintBounds.ts';
+import type { SceneProject } from '../sceneProject.ts';
+import type { BrushPoint } from '../tools/brushGeometry.ts';
+import type { StrokeTool } from '../tools/strokeTool.ts';
+
+export type CursorDrag = Pick<StrokeTool, 'dragPlane' | 'dragSurface'>;
+
+const MAX_PICK_DISTANCE = 42;
+const UP = new Vector3(0, 1, 0);
+
+/** Project a pointer into the scene. Tools and the preview read the same hit point. */
+export class EditorCursor implements BrushPoint {
+  readonly position = new Vector3(0, 0.75, 0);
+  readonly normal = UP.clone();
+  readonly raycaster = new Raycaster();
+  inside = false;
+  private readonly ndc = new Vector2();
+  private readonly ground = new Plane(UP.clone());
+  private readonly project: SceneProject;
+
+  constructor(project: SceneProject) {
+    this.project = project;
+  }
+
+  update(
+    x: number, y: number, rect: DOMRect, camera: Camera, target: Vector3, drag?: CursorDrag, placingScan = false,
+  ): void {
+    this.ndc.set(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2);
+    this.raycaster.setFromCamera(this.ndc, camera);
+    const { ray } = this.raycaster;
+    const { brush: { mode }, guides: { surfaceSnap }, sdf, assembly } = this.project;
+
+    if (drag?.dragPlane && ray.intersectPlane(drag.dragPlane, this.position)) {
+      this.normal.copy(UP);
+      return;
+    }
+
+    const surface = (drag?.dragSurface ?? sdf).raycast(ray.origin, ray.direction, MAX_PICK_DISTANCE);
+    if ((placingScan || mode === 'logic') && surfaceSnap) {
+      const hit = assembly.raycastClones(ray, surface.hit ? surface.distance : MAX_PICK_DISTANCE);
+      if (hit) {
+        this.position.copy(hit);
+        this.normal.copy(UP);
+        return;
+      }
+    }
+
+    const editingMaterial = mode === 'coat' || mode === 'effects';
+    if (surface.hit && (surfaceSnap || mode === 'sculpt' || editingMaterial)) {
+      this.position.copy(surface.point);
+      this.normal.copy(surface.normal);
+      return;
+    }
+
+    const paint = editingMaterial ? this.pickPaint(ray) : null;
+    const floor = paint ?? ray.intersectPlane(this.ground, new Vector3());
+    if (floor && (paint || floor.distanceTo(target) < 18)) {
+      this.position.copy(floor);
+      this.normal.copy(UP);
+      return;
+    }
+
+    const facing = camera.getWorldDirection(new Vector3()).negate();
+    const fallback = new Plane().setFromNormalAndCoplanarPoint(facing, target);
+    if (ray.intersectPlane(fallback, this.position)) this.normal.copy(facing);
+  }
+
+  /** File-picker imports land on the nearest surface below the orbit target. */
+  scanAnchor({ x, z }: Vector3): Vector3 {
+    const ray = new Ray(new Vector3(x, 12, z), new Vector3(0, -1, 0));
+    const surface = this.project.sdf.raycast(ray.origin, ray.direction, 24);
+    const platform = this.project.assembly.raycastClones(ray, surface.hit ? surface.distance : 24);
+    return platform ?? (surface.hit ? surface.point : new Vector3(x, 0, z));
+  }
+
+  private pickPaint(ray: Ray): Vector3 | null {
+    const { origin, direction } = ray;
+    let nearest = Infinity;
+    let hit: Vector3 | null = null;
+    const delta = new Vector3();
+    for (const stroke of this.project.paintStrokes) {
+      if (!ray.intersectsBox(paintBounds(stroke))) continue;
+      for (const sample of stroke.samples) {
+        delta.fromArray(sample.position).sub(origin);
+        const distance = delta.dot(direction);
+        if (distance < 0.1 || distance > nearest) continue;
+        const radius = paintHitRadius(sample);
+        if (delta.lengthSq() - distance * distance <= radius * radius) {
+          nearest = distance;
+          hit = new Vector3(...sample.position);
+        }
+      }
+    }
+    return hit;
+  }
+}

@@ -1,192 +1,48 @@
 import * as THREE from 'three';
-import { SdfEngine } from '../sdf/sdfEngine';
+import { Field } from '../splats/layout.ts';
+import { SdfEngine } from '../sdf/sdfEngine.ts';
+import { sampleGrid, type ScanAsset } from '../io/scanCollision.ts';
 import {
   SPLAT_STRIDE,
+  type CloneReuse,
   type ElementBlueprint,
   type ElementCatalogId,
   type PlacedCloneInstance,
-  type SculptPrimitive,
   type SplatBufferChunk,
-} from '../types';
+} from '../types.ts';
+import { ELEMENT_CATALOG } from '../catalog/elements.ts';
 
-function bpPrim(
-  id: string,
-  type: SculptPrimitive['type'],
-  op: SculptPrimitive['op'],
-  position: [number, number, number],
-  scale: [number, number, number],
-  color: [number, number, number],
-  opts: Partial<SculptPrimitive> = {}
-): SculptPrimitive {
-  return {
-    id,
-    type,
-    op,
-    position,
-    quaternion: opts.quaternion ?? [0, 0, 0, 1],
-    scale,
-    blend: opts.blend ?? 0.14,
-    color,
-    profile: opts.profile ?? 0,
-    looseness: opts.looseness ?? 1.0,
-    ruffle: opts.ruffle ?? 0.1,
-    roughness: opts.roughness ?? 0.62,
-    waxMetal: opts.waxMetal ?? 0,
-    glow: opts.glow ?? 0,
-    effect: opts.effect ?? 0,
-    effectAmount: opts.effectAmount ?? 0,
-    hueCycle: opts.hueCycle ?? 0,
-  };
-}
-
-export const ELEMENT_CATALOG: ElementBlueprint[] = [
-  {
-    id: 'floating-pad',
-    name: 'Dalle Flottante',
-    subtitle: 'Plateforme de saut en pierre & mousse',
-    boundingRadius: 0.95,
-    primitives: [
-      bpPrim('pad-stone', 'cylinder', 'add', [0, -0.06, 0], [0.76, 0.18, 0.76], [0.46, 0.42, 0.39], {
-        blend: 0.12,
-        profile: 1,
-        roughness: 0.68,
-      }),
-      bpPrim('pad-keel', 'sphere', 'add', [0, -0.24, 0], [0.48, 0.28, 0.48], [0.36, 0.28, 0.24], {
-        blend: 0.22,
-        profile: 0,
-      }),
-      bpPrim('pad-moss', 'cylinder', 'add', [0, 0.08, 0], [0.72, 0.09, 0.72], [0.27, 0.56, 0.31], {
-        blend: 0.1,
-        profile: 0,
-        waxMetal: -0.25,
-      }),
-    ],
-  },
-  {
-    id: 'stone-pillar',
-    name: 'Colonne Ruine',
-    subtitle: 'Pilier architectural sculpté',
-    boundingRadius: 1.05,
-    primitives: [
-      bpPrim('col-base', 'box', 'add', [0, 0.14, 0], [0.42, 0.16, 0.42], [0.58, 0.55, 0.5], {
-        blend: 0.06,
-        profile: 3,
-      }),
-      bpPrim('col-shaft', 'cylinder', 'add', [0, 0.78, 0], [0.28, 0.62, 0.28], [0.64, 0.61, 0.56], {
-        blend: 0.08,
-        profile: 1,
-        ruffle: 0.12,
-      }),
-      bpPrim('col-cap', 'box', 'add', [0, 1.42, 0], [0.44, 0.15, 0.44], [0.6, 0.57, 0.52], {
-        blend: 0.06,
-        profile: 3,
-      }),
-    ],
-  },
-  {
-    id: 'moss-boulder',
-    name: 'Rocher Moussu',
-    subtitle: 'Bloc naturel organique',
-    boundingRadius: 0.85,
-    primitives: [
-      bpPrim('boulder-1', 'sphere', 'add', [0, 0.32, 0], [0.58, 0.44, 0.52], [0.44, 0.43, 0.41], {
-        blend: 0.18,
-        profile: 1,
-        ruffle: 0.18,
-      }),
-      bpPrim('boulder-2', 'sphere', 'add', [0.2, 0.48, -0.05], [0.38, 0.28, 0.36], [0.26, 0.52, 0.29], {
-        blend: 0.24,
-        profile: 4,
-        ruffle: 0.25,
-      }),
-    ],
-  },
-  {
-    id: 'crystal-lantern',
-    name: 'Balise Cristal',
-    subtitle: 'Cristal lumineux pulsant (Throb)',
-    boundingRadius: 0.8,
-    primitives: [
-      bpPrim('lan-ped', 'cylinder', 'add', [0, 0.12, 0], [0.28, 0.14, 0.28], [0.34, 0.36, 0.4], {
-        blend: 0.05,
-        profile: 3,
-        waxMetal: 0.8,
-        roughness: 0.2,
-      }),
-      bpPrim('lan-gem', 'capsule', 'add', [0, 0.56, 0], [0.18, 0.34, 0.18], [0.38, 0.92, 0.82], {
-        blend: 0.06,
-        profile: 3,
-        waxMetal: -0.85,
-        roughness: 0.15,
-        glow: 0.82,
-        effect: 5,
-        effectAmount: 0.45,
-      }),
-    ],
-  },
-  {
-    id: 'wind-bush',
-    name: 'Buisson Vivant',
-    subtitle: 'Feuillage animé par le vent (Wave)',
-    boundingRadius: 0.85,
-    primitives: [
-      bpPrim('bush-1', 'sphere', 'add', [0, 0.34, 0], [0.54, 0.42, 0.52], [0.21, 0.55, 0.29], {
-        blend: 0.26,
-        profile: 4,
-        looseness: 1.18,
-        ruffle: 0.34,
-        waxMetal: -0.45,
-        effect: 1,
-        effectAmount: 0.75,
-      }),
-      bpPrim('bush-2', 'sphere', 'add', [0.24, 0.45, 0.14], [0.36, 0.32, 0.36], [0.42, 0.66, 0.26], {
-        blend: 0.28,
-        profile: 2,
-        looseness: 1.12,
-        ruffle: 0.36,
-        waxMetal: -0.45,
-        effect: 1,
-        effectAmount: 0.85,
-      }),
-    ],
-  },
-  {
-    id: 'ancient-arch',
-    name: 'Arche Dorée',
-    subtitle: 'Portail métallique traversable',
-    boundingRadius: 1.45,
-    primitives: [
-      bpPrim('arch-ring', 'torus', 'add', [0, 0.95, 0], [0.95, 0.95, 0.95], [0.85, 0.64, 0.34], {
-        quaternion: [0.7071, 0, 0, 0.7071],
-        blend: 0.08,
-        profile: 0,
-        waxMetal: 0.88,
-        roughness: 0.16,
-      }),
-      bpPrim('arch-cut-floor', 'box', 'sub', [0, -0.35, 0], [1.3, 0.42, 0.8], [0.3, 0.25, 0.2], {
-        blend: 0.04,
-      }),
-    ],
-  },
-];
+export { ELEMENT_CATALOG };
 
 interface CachedBlueprint {
   blueprint: ElementBlueprint;
-  sdf: SdfEngine;
+  sdf: Pick<SdfEngine, 'evaluateDistance'>;
   localSplats: Float32Array;
   splatCount: number;
 }
 
-/**
- * Manages reusable Element blueprints and lightweight PlacedCloneInstances.
- * Just like Dreams' Graphics Thermometer:
- * - Each blueprint's SDF & splat cloud is evaluated ONCE and cached.
- * - Hundreds of clones (resized, rotated, and Coat-Tinted) share the cached blueprint!
- * - Clones also participate in exact 3D SDF physics collisions & raycasting!
- */
+interface PackedClone {
+  source: CachedBlueprint;
+  offset: number;
+  pose: PlacedCloneInstance;
+  selected: boolean;
+}
+
+function matchesPose(previous: PlacedCloneInstance, next: PlacedCloneInstance): boolean {
+  return previous.scale === next.scale && previous.rotationY === next.rotationY &&
+    previous.tintHex === next.tintHex && previous.tintAmount === next.tintAmount &&
+    previous.position.every((value, i) => value === next.position[i]);
+}
+
+/** Instances share source splats and a local distance field. Animation overrides
+ * the live transform without changing the authored placement. */
 export class AssemblySystem {
+  private readonly packed: PackedClone[] = [];
   private cache = new Map<ElementCatalogId, CachedBlueprint>();
+  private assets: readonly ScanAsset[] = [];
+  private elements: ElementBlueprint[] = ELEMENT_CATALOG;
   private clones: PlacedCloneInstance[] = [];
+  private animated = new Map<string, PlacedCloneInstance>();
   public selectedCloneId: string | null = null;
 
   constructor() {
@@ -212,7 +68,7 @@ export class AssemblySystem {
 
       this.cache.set(bp.id, {
         blueprint: bp,
-        sdf,
+        sdf: sdf.snapshot(),
         localSplats: merged,
         splatCount: total,
       });
@@ -221,6 +77,45 @@ export class AssemblySystem {
 
   public getClones(): PlacedCloneInstance[] {
     return this.clones;
+  }
+
+  public get catalog(): readonly ElementBlueprint[] {
+    return this.elements;
+  }
+
+  public get scans(): readonly ScanAsset[] {
+    return this.assets;
+  }
+
+  /** Immutable source arrays and collision grids are shared by clones and undo states. */
+  public setScans(scans: readonly ScanAsset[]): void {
+    if (this.assets === scans) return;
+    for (const scan of this.assets) this.cache.delete(scan.id);
+    this.assets = scans;
+    this.elements = [...ELEMENT_CATALOG];
+    for (const scan of scans) {
+      const count = scan.data.length / SPLAT_STRIDE;
+      const blueprint: ElementBlueprint = {
+        id: scan.id, name: scan.name, boundingRadius: scan.radius,
+        subtitle: 'Scan · ' + count.toLocaleString('fr-FR') + ' splats', primitives: [],
+      };
+      this.elements.push(blueprint);
+      this.cache.set(scan.id, {
+        blueprint, localSplats: scan.data, splatCount: count,
+        sdf: { evaluateDistance: (x, y, z) => sampleGrid(scan.grid, x, y, z) },
+      });
+    }
+  }
+
+  public splatCost(id: ElementCatalogId): number {
+    return this.cache.get(id)?.splatCount ?? 0;
+  }
+
+  public totalSplatCost(preview: readonly PlacedCloneInstance[] | null = null): number {
+    let count = 0;
+    for (const clone of this.clones) count += this.splatCost(clone.blueprintId);
+    if (preview) for (const clone of preview) count += this.splatCost(clone.blueprintId);
+    return count;
   }
 
   public setClones(next: PlacedCloneInstance[]): void {
@@ -259,11 +154,59 @@ export class AssemblySystem {
     return set.size;
   }
 
+  /** Keep editor poses intact, even during a preview or a checkpoint respawn. */
+  public setMotionTargets(targets?: ReadonlyMap<string, PlacedCloneInstance>): void {
+    this.animated.clear();
+    for (const c of this.clones) {
+      if (targets?.has(c.id)) this.animated.set(c.id, structuredClone(c));
+    }
+  }
+
+  /** Move each collider by a fraction of its remaining travel for this physics tick. */
+  public advanceMotion(
+    targets: ReadonlyMap<string, PlacedCloneInstance>,
+    fraction: number,
+    feet?: THREE.Vector3,
+    terrainDistance = Infinity
+  ): void {
+    if (!this.animated.size) return;
+    const contact = { id: '' };
+    if (feet) {
+      const d = this.evaluateClonesDistance(feet.x, feet.y + 0.21, feet.z, contact);
+      if (d > 0.22 || d >= terrainDistance) contact.id = '';
+    }
+
+    for (const [id, c] of this.animated) {
+      const next = targets.get(id)!;
+      const [x, y, z] = c.position;
+      const angle = (next.rotationY - c.rotationY) * fraction;
+      const scale = THREE.MathUtils.lerp(c.scale, next.scale, fraction);
+      const ratio = scale / c.scale;
+      for (let i = 0; i < 3; i++) {
+        c.position[i] = THREE.MathUtils.lerp(c.position[i], next.position[i], fraction);
+      }
+      c.rotationY += angle;
+      c.scale = scale;
+      c.tintHex = next.tintHex;
+      c.tintAmount = next.tintAmount;
+      if (feet && id === contact.id) {
+        // Same XZ rotation convention as the splat writer and inverse SDF transform.
+        const dx = (feet.x - x) * ratio, dz = (feet.z - z) * ratio;
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+        feet.set(
+          c.position[0] + dx * cos - dz * sin,
+          c.position[1] + (feet.y - y) * ratio,
+          c.position[2] + dx * sin + dz * cos
+        );
+      }
+    }
+  }
+
   /** Evaluates exact signed distance to all placed Element clones (for Puppet physics & jumping on platforms!) */
-  public evaluateClonesDistance(wx: number, wy: number, wz: number): number {
+  public evaluateClonesDistance(wx: number, wy: number, wz: number, contact?: { id: string }): number {
     let bestD = 1e5;
     for (let i = 0; i < this.clones.length; i++) {
-      const inst = this.clones[i];
+      const inst = this.animated.get(this.clones[i].id) ?? this.clones[i];
       const entry = this.cache.get(inst.blueprintId);
       if (!entry) continue;
 
@@ -288,25 +231,45 @@ export class AssemblySystem {
       const lz = (dx * sinY + dz * cosY) / s;
 
       const dLocal = entry.sdf.evaluateDistance(lx, ly, lz) * s;
-      if (dLocal < bestD) bestD = dLocal;
+      if (dLocal < bestD) {
+        bestD = dLocal;
+        if (contact) contact.id = inst.id;
+      }
     }
     return bestD;
   }
 
+  /** Snap logic gadgets to the actual surface of platforms, including scaled/rotated ones. */
+  public raycastClones(ray: THREE.Ray, maxDistance: number): THREE.Vector3 | null {
+    if (!this.clones.length) return null;
+    const point = new THREE.Vector3();
+    let t = 0.05;
+    for (let i = 0; i < 96 && t < maxDistance; i++) {
+      ray.at(t, point);
+      const d = this.evaluateClonesDistance(point.x, point.y, point.z);
+      if (d < 0.008) return point;
+      t += Math.max(0.015, d * 0.88);
+    }
+    return null;
+  }
+
   /** Raycasts against placed clones to select/grab them in Assembly Mode */
-  public pickClone(origin: THREE.Vector3, dir: THREE.Vector3): PlacedCloneInstance | null {
+  public pickClone(origin: THREE.Vector3, dir: THREE.Vector3, onlyId?: string): PlacedCloneInstance | null {
     let bestT = Infinity;
     let bestClone: PlacedCloneInstance | null = null;
 
-    for (const inst of this.clones) {
+    for (const base of this.clones) {
+      if (onlyId && base.id !== onlyId) continue;
+      const inst = this.animated.get(base.id) ?? base;
       const entry = this.cache.get(inst.blueprintId);
       if (!entry) continue;
       const s = Math.max(0.15, inst.scale);
-      const r = entry.blueprint.boundingRadius * s * 0.92;
+      const scan = inst.blueprintId.startsWith('scan-');
+      const r = entry.blueprint.boundingRadius * s * (scan ? 1 : 0.92);
 
       // Center of bounding sphere is slightly above base pivot
       const cx = inst.position[0];
-      const cy = inst.position[1] + r * 0.45;
+      const cy = inst.position[1] + (scan ? 0 : r * 0.45);
       const cz = inst.position[2];
 
       const ocx = cx - origin.x;
@@ -383,19 +346,48 @@ export class AssemblySystem {
     targetBuffer: Float32Array,
     startCursor: number,
     maxSplats: number,
-    previewClones: PlacedCloneInstance[] | null
+    previewClones: PlacedCloneInstance[] | null,
+    motionOnly = false,
+    highlight = true,
+    retained?: CloneReuse,
   ): number {
+    // Only the live renderer supplies a retained range. Exports use an
+    // independent buffer, and moving objects invalidate the stored poses.
+    if (motionOnly && !retained) this.packed.length = 0;
+    if (retained !== undefined) this.packed.length = this.clones.length;
     let cursor = startCursor;
     const tintColor = new THREE.Color();
 
     const emitList = (list: PlacedCloneInstance[], isPreview: boolean) => {
       for (let cIdx = 0; cIdx < list.length; cIdx++) {
-        const inst = list[cIdx];
+        if (cursor >= maxSplats) break;
+        const animated = this.animated.get(list[cIdx].id);
+        const inst = animated ?? list[cIdx];
         const entry = this.cache.get(inst.blueprintId);
         if (!entry) continue;
+        if (motionOnly && !animated) {
+          const kept = Math.min(entry.splatCount, maxSplats - cursor);
+          retained?.keep(cursor, kept);
+          cursor += kept;
+          continue;
+        }
 
         const src = entry.localSplats;
         const count = entry.splatCount;
+        const isSelected = highlight && !isPreview && inst.id === this.selectedCloneId;
+        if (!isPreview && retained !== undefined) {
+          const previous = this.packed[cIdx];
+          const offset = cursor - startCursor;
+          if (offset + count <= retained.count && previous?.source === entry && previous.offset === offset &&
+              previous.selected === isSelected && matchesPose(previous.pose, inst)) {
+            retained.keep(cursor, count);
+            cursor += count;
+            continue;
+          }
+          this.packed[cIdx] = {
+            source: entry, offset, selected: isSelected, pose: { ...inst, position: [...inst.position] },
+          };
+        }
         const cosY = Math.cos(inst.rotationY);
         const sinY = Math.sin(inst.rotationY);
         const s = inst.scale;
@@ -409,7 +401,6 @@ export class AssemblySystem {
         const tg = tintColor.g;
         const tb = tintColor.b;
 
-        const isSelected = !isPreview && inst.id === this.selectedCloneId;
         const opacityFactor = isPreview ? 0.62 : 1.0;
 
         for (let i = 0; i < count; i++) {
@@ -417,51 +408,51 @@ export class AssemblySystem {
           const sOff = i * SPLAT_STRIDE;
           const dOff = cursor * SPLAT_STRIDE;
 
-          const lx = src[sOff] * s;
-          const ly = src[sOff + 1] * s;
-          const lz = src[sOff + 2] * s;
+          const lx = src[sOff + Field.x] * s;
+          const ly = src[sOff + Field.y] * s;
+          const lz = src[sOff + Field.z] * s;
 
-          targetBuffer[dOff] = tx + lx * cosY - lz * sinY;
-          targetBuffer[dOff + 1] = ty + ly;
-          targetBuffer[dOff + 2] = tz + lx * sinY + lz * cosY;
-          targetBuffer[dOff + 3] = src[sOff + 3] * opacityFactor;
+          targetBuffer[dOff + Field.x] = tx + lx * cosY - lz * sinY;
+          targetBuffer[dOff + Field.y] = ty + ly;
+          targetBuffer[dOff + Field.z] = tz + lx * sinY + lz * cosY;
+          targetBuffer[dOff + Field.opacity] = src[sOff + Field.opacity] * opacityFactor;
 
-          const ux = src[sOff + 4] * s;
-          const uy = src[sOff + 5] * s;
-          const uz = src[sOff + 6] * s;
-          targetBuffer[dOff + 4] = ux * cosY - uz * sinY;
-          targetBuffer[dOff + 5] = uy;
-          targetBuffer[dOff + 6] = ux * sinY + uz * cosY;
-          targetBuffer[dOff + 7] = src[sOff + 7];
+          const ux = src[sOff + Field.ux] * s;
+          const uy = src[sOff + Field.uy] * s;
+          const uz = src[sOff + Field.uz] * s;
+          targetBuffer[dOff + Field.ux] = ux * cosY - uz * sinY;
+          targetBuffer[dOff + Field.uy] = uy;
+          targetBuffer[dOff + Field.uz] = ux * sinY + uz * cosY;
+          targetBuffer[dOff + Field.profile] = src[sOff + Field.profile];
 
-          const vx = src[sOff + 8] * s;
-          const vy = src[sOff + 9] * s;
-          const vz = src[sOff + 10] * s;
-          targetBuffer[dOff + 8] = vx * cosY - vz * sinY;
-          targetBuffer[dOff + 9] = vy;
-          targetBuffer[dOff + 10] = vx * sinY + vz * cosY;
-          targetBuffer[dOff + 11] = src[sOff + 11];
+          const vx = src[sOff + Field.vx] * s;
+          const vy = src[sOff + Field.vy] * s;
+          const vz = src[sOff + Field.vz] * s;
+          targetBuffer[dOff + Field.vx] = vx * cosY - vz * sinY;
+          targetBuffer[dOff + Field.vy] = vy;
+          targetBuffer[dOff + Field.vz] = vx * sinY + vz * cosY;
+          targetBuffer[dOff + Field.seed] = src[sOff + Field.seed];
 
-          let cr = src[sOff + 12];
-          let cg = src[sOff + 13];
-          let cb = src[sOff + 14];
+          let cr = src[sOff + Field.red];
+          let cg = src[sOff + Field.green];
+          let cb = src[sOff + Field.blue];
           if (tintW > 0.005) {
             cr = cr * (1 - tintW) + tr * tintW;
             cg = cg * (1 - tintW) + tg * tintW;
             cb = cb * (1 - tintW) + tb * tintW;
           }
-          targetBuffer[dOff + 12] = cr;
-          targetBuffer[dOff + 13] = cg;
-          targetBuffer[dOff + 14] = cb;
-          targetBuffer[dOff + 15] = src[sOff + 15];
+          targetBuffer[dOff + Field.red] = cr;
+          targetBuffer[dOff + Field.green] = cg;
+          targetBuffer[dOff + Field.blue] = cb;
+          targetBuffer[dOff + Field.roughness] = src[sOff + Field.roughness];
 
           // Subtle warm selection pulse on selected clone in Assembly mode
-          targetBuffer[dOff + 16] = src[sOff + 16] + (isSelected ? 0.22 : 0);
-          targetBuffer[dOff + 17] = src[sOff + 17];
-          targetBuffer[dOff + 18] = src[sOff + 18];
-          targetBuffer[dOff + 19] = src[sOff + 19];
-          targetBuffer[dOff + 20] = src[sOff + 20];
-          targetBuffer[dOff + 21] = src[sOff + 21];
+          targetBuffer[dOff + Field.glow] = src[sOff + Field.glow] + (isSelected ? 0.22 : 0);
+          targetBuffer[dOff + Field.thickness] = src[sOff + Field.thickness];
+          targetBuffer[dOff + Field.waxMetal] = src[sOff + Field.waxMetal];
+          targetBuffer[dOff + Field.hueCycle] = src[sOff + Field.hueCycle];
+          targetBuffer[dOff + Field.effect] = src[sOff + Field.effect];
+          targetBuffer[dOff + Field.effectAmount] = src[sOff + Field.effectAmount];
 
           cursor++;
         }

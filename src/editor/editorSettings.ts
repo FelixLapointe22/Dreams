@@ -1,0 +1,68 @@
+import type { AtmosphereSettings, BrushSettings, GuideSettings } from '../types.ts';
+
+// Fresh nested settings for every studio, including the palette and assembly tool.
+export function createBrushSettings(): BrushSettings {
+  return {
+    mode: 'sculpt',
+    primitive: 'sphere',
+    op: 'add',
+    application: 'smear',
+    radius: 0.46,
+    blend: 0.24,
+    profile: 0,
+    colorHex: '#d47c4b',
+    colorJitter: 0.08,
+    mixerSpin: false,
+    mixerColors: ['#d47c4b', '#e2a857', '#4f9d59'],
+    looseness: 1.0,
+    ruffle: 0.12,
+    anisotropy: 1.25,
+    roughness: 0.58,
+    waxMetal: 0.0,
+    glow: 0.0,
+    opacity: 0.96,
+    sculptureDetail: 1.05,
+    effect: 0,
+    effectAmount: 0.7,
+    hueCycle: 0.0,
+    coatChannels: {
+      applyTint: true,
+      applyFinish: true,
+      applyStyle: false,
+    },
+    assembly: {
+      subTool: 'stamp',
+      blueprintId: 'floating-pad',
+      multiCloneCount: 4,
+      cloneArcHeight: 0.45,
+      cloneScaleStep: 1.0,
+      cloneSpinStep: 20,
+      instanceScale: 0.9,
+      instanceRotationY: 0,
+      tintAmount: 0.0,
+    },
+  };
+}
+
+export function createGuideSettings(): GuideSettings {
+  return {
+    mirrorX: false,
+    kaleidoscope: false,
+    kaleidoscopeCount: 5,
+    surfaceSnap: true,
+    showGrid: false,
+    studioLighting: false,
+    pauseEffects: false,
+  };
+}
+
+export function createAtmosphereSettings(): AtmosphereSettings {
+  return {
+    theme: 'dusk',
+    sunAzimuth: 42,
+    sunElevation: 34,
+    sunIntensity: 1.12,
+    fogDensity: 0.25,
+    windStrength: 0.9,
+  };
+}

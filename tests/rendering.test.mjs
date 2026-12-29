@@ -1,0 +1,414 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { AVATAR_SPLATS, SCENE_SPLATS, SPLAT_STRIDE } from '../src/types.ts';
+import { Field, SCAN_ENCODING, SPLATS_PER_ROW } from '../src/splats/layout.ts';
+import { SplatAtlas } from '../src/splats/splatAtlas.ts';
+import { DepthSorter } from '../src/splats/depthSorter.ts';
+import { writePaintSplats } from '../src/splats/paintSplats.ts';
+import { HybridSplatRenderer } from '../src/splats/splatRenderer.ts';
+import { compilePrimitive, createSample, primitiveDistance } from '../src/sdf/field.ts';
+import { SdfEngine } from '../src/sdf/sdfEngine.ts';
+
+const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, actual + ' ≠ ' + expected);
+const record = (data, i) => data.subarray(i * SPLAT_STRIDE, (i + 1) * SPLAT_STRIDE);
+
+function drawnRecord(renderer, instance) {
+  const index = renderer.mesh.geometry.getAttribute('aIndex').getX(instance);
+  const texture = renderer.mesh.material.uniforms.uSplats.value;
+  return record(texture.image.data, index);
+}
+
+test('the v1 stored scan layout fits whole pairs into rows within the WebGL2 texture limit', () => {
+  const fields = [
+    'x', 'y', 'z', 'opacity', 'ux', 'uy', 'uz', 'profile', 'vx', 'vy', 'vz', 'seed',
+    'red', 'green', 'blue', 'roughness', 'glow', 'thickness', 'waxMetal', 'hueCycle', 'effect', 'effectAmount',
+  ];
+  assert.equal(SCAN_ENCODING, 'splatshaper-f32-v1');
+  assert.equal(SPLAT_STRIDE, fields.length);
+  fields.forEach((name, offset) => assert.equal(Field[name], offset, name));
+  assert.equal(SPLAT_STRIDE * 2, 11 * 4);
+  assert.equal(SPLATS_PER_ROW % 2, 0);
+  assert.ok(SPLATS_PER_ROW * SPLAT_STRIDE / 4 <= 2048);
+  assert.ok(Math.ceil((SCENE_SPLATS + AVATAR_SPLATS) / SPLATS_PER_ROW) <= 2048);
+});
+
+test('depth sort keeps complete records, stable ties and the authored source across camera changes', () => {
+  const sort = new DepthSorter(4);
+  const data = Float32Array.from({ length: 4 * SPLAT_STRIDE }, (_, i) => i);
+  const direction = new Vector3(0, 0, -1);
+  [-2, -4, -4, -1].forEach((z, i) => { record(data, i)[2] = z; });
+  const original = data.slice();
+  assert.equal(sort.updateCenters(data, 0, 4), true);
+  sort.sort(direction, [{ start: 0, count: 4 }]);
+  [1, 2, 0, 3].forEach((index, i) => assert.deepEqual(record(data, sort.order[i]), record(original, index)));
+  sort.sort(direction.negate(), [{ start: 0, count: 3 }]);
+  [0, 1, 2].forEach((index, i) => assert.deepEqual(record(data, sort.order[i]), record(original, index)));
+  assert.deepEqual(data, original);
+});
+
+test('paint builds a frame even for a parallel tangent and respects the active stroke budget', () => {
+  const point = {
+    position: [1, 2, 3], tangent: [0, 1, 0], normal: [0, 1, 0],
+    radius: 0.25, opacity: 0.75, color: [1, 0.5, 0],
+  };
+  const stroke = {
+    samples: [point], profile: 2, anisotropy: 2, looseness: 1, ruffle: 0,
+    roughness: 0.1, glow: 0.5, waxMetal: -0.25, hueCycle: 0.3, effect: 3, effectAmount: 0.8,
+  };
+  const active = { ...stroke, samples: [{ ...point, position: [5, 6, 7] }, point] };
+  const data = new Float32Array(SPLAT_STRIDE * 4).fill(-1);
+  assert.equal(writePaintSplats(data, 1, 3, [stroke], active), 2);
+  const expected = [
+    1, 2, 3, 0.75, 0.5, 0, 0, 2, 0, 0, -0.4875, 0,
+    1, 0.5, 0, 0.1, 0.5, 0.32, -0.25, 0.3, 3, 0.8
+  ];
+  expected.forEach((value, i) => close(record(data, 1)[i], value));
+  assert.equal(record(data, 2)[0], 5);
+  close(record(data, 2)[11], 0.7919);
+  for (const i of [0, 3]) assert.ok(record(data, i).every(v => v === -1));
+});
+
+test('renderer addresses complete texture records in depth order and exports only the authored scene', () => {
+  const renderer = new HybridSplatRenderer();
+  const sculpt = Float32Array.from({ length: SPLAT_STRIDE }, (_, i) => i + 1);
+  sculpt[2] = -5;
+  const append = z => (data, start) => {
+    record(data, start)[2] = z;
+    return 1;
+  };
+  renderer.syncSplats([{ data: sculpt, count: 1 }].values(), [], null, append(-3));
+  renderer.updateDynamicTail(append(-6));
+  renderer.update(new PerspectiveCamera(), 0);
+  const geometry = renderer.mesh.geometry;
+  assert.equal(geometry.instanceCount, 3);
+  assert.deepEqual([0, 1, 2].map(i => drawnRecord(renderer, i)[Field.z]), [-6, -5, -3]);
+  assert.deepEqual(drawnRecord(renderer, 1), sculpt);
+  const snapshot = renderer.captureScene(append(-7));
+  assert.equal(snapshot.count, 2);
+  assert.deepEqual(record(snapshot.data, 0), sculpt);
+  assert.equal(record(snapshot.data, 1)[2], -7);
+  assert.equal(record(renderer.captureScene(() => {}).data, 1)[2], -3);
+  renderer.syncSplats([].values(), [], null);
+  renderer.update(new PerspectiveCamera(), 0);
+  assert.equal(geometry.instanceCount, 0);
+});
+
+function sphere(id, x, overrides = {}) {
+  return {
+    id, type: 'sphere', op: 'add', position: [x, 0, 0], quaternion: [0, 0, 0, 1],
+    scale: [0.5, 0.5, 0.5], blend: 0.1, color: [1, 0, 0],
+    profile: 0, looseness: 1, ruffle: 0, roughness: 0.5, glow: 0, ...overrides,
+  };
+}
+
+test('renderer grows beyond 120k without reserving the full scene up front or losing the avatar', () => {
+  const renderer = new HybridSplatRenderer();
+  const initial = renderer.mesh.geometry;
+  assert.ok(initial.getAttribute('aIndex').count < 120_000);
+  const count = 134_500;
+  const cloneCount = 1024;
+  const data = new Float32Array(count * SPLAT_STRIDE);
+  data[(count - 1) * SPLAT_STRIDE + Field.red] = 0.75;
+  renderer.syncSplats([{ data, count }].values(), [], null, (out, start, limit) => {
+    assert.ok(limit >= start + cloneCount && limit <= SCENE_SPLATS);
+    out[(start + cloneCount - 1) * SPLAT_STRIDE] = 17;
+    return cloneCount;
+  }, cloneCount);
+  renderer.updateDynamicTail((_, start, end) => {
+    assert.ok(end - start >= AVATAR_SPLATS);
+    return AVATAR_SPLATS;
+  });
+  renderer.update(new PerspectiveCamera(), 0);
+  assert.notEqual(renderer.mesh.geometry, initial);
+  assert.equal(renderer.mesh.geometry.instanceCount, count + cloneCount + AVATAR_SPLATS);
+  const snapshot = renderer.captureScene(() => {});
+  assert.equal(snapshot.count, count + cloneCount);
+  assert.equal(record(snapshot.data, count - 1)[Field.red], 0.75);
+  assert.equal(record(snapshot.data, snapshot.count - 1)[Field.x], 17);
+});
+
+test('tint, finish, flow and density replay the original blends without projecting the surface again', () => {
+  const field = new SdfEngine();
+  field.setPrimitives([
+    sphere('red', -0.22), sphere('blue', 0.22, { color: [0, 0, 1], blend: 0.4 }),
+    sphere('cut', 0.3, { op: 'sub', scale: [0.22, 0.33, 0.4] }),
+  ]);
+  const chunks = () => Array.from(field.getBrickChunks(), ({ count, data }) => data.slice(0, count * SPLAT_STRIDE));
+  const initial = chunks();
+  const original = structuredClone(field.getPrimitives());
+  const buffers = [...field.getBrickChunks()].map(c => c.data);
+  field.evaluateNormal = () => assert.fail('appearance-only edit recomputed a normal');
+  const center = new Vector3(-0.3, 0, 0);
+  const channels = { applyTint: true, applyFinish: true, applyStyle: true };
+  for (const looseness of [1.8, 0.9]) {
+    field.applyCoatToPrimitives(center, 0.25, channels, {
+      color: [0, 1, 0], roughness: 0.3, glow: 0.5, waxMetal: -0.4, profile: 4, looseness, ruffle: 0.4,
+    }, 1);
+    field.applyEffectsToPrimitives(center, 0.25, 3, 0.7, 0.1);
+    assert.equal(field.applyEffectsToPrimitives(center, 0.25, 3, 0.7, 0.1), false);
+    assert.ok([...field.getBrickChunks()].every((c, i) => c.data === buffers[i]));
+    const reference = new SdfEngine();
+    reference.setPrimitives(field.getPrimitives());
+    assert.notDeepEqual(chunks(), initial);
+    assert.deepEqual(chunks(), Array.from(reference.getBrickChunks(), ({ count, data }) => data.slice(0, count * SPLAT_STRIDE)));
+  }
+  field.setPrimitives(original);
+  assert.deepEqual(chunks(), initial);
+});
+
+test('primitive compilation preserves shape radii, inverse orientation and nonuniform scale', () => {
+  for (const [type, radius] of Object.entries({ sphere: 1, box: 0.82, cylinder: 0.82, capsule: 0.58, torus: 1 })) {
+    const primitive = compilePrimitive(sphere(type, 2, {
+      type, scale: [2, 0.5, 1], quaternion: [0, 0, Math.SQRT1_2, Math.SQRT1_2],
+    }));
+    close(primitiveDistance(primitive, 2, radius * 2, 0), 0);
+    close(primitiveDistance(primitive, 2, (radius + 1) * 2, 0), 0.5);
+  }
+});
+
+test('worker rotation rows match the inverse Three.js transform for arbitrary quaternions', () => {
+  for (const quaternion of [[0, 0, 0, 0], [1, -3, 0.2, 4], [0.17, 0.8, -0.6, -0.38], [0, 0.4, 0, 0.3]]) {
+    const shape = compilePrimitive(sphere('test', 0, { quaternion }));
+    const inv = new Quaternion(...quaternion).normalize().invert();
+    const rotation = new Matrix4().makeRotationFromQuaternion(inv);
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 3; col++) {
+        assert.equal(shape['m' + row + col], rotation.elements[4 * col + row]);
+      }
+    }
+  }
+});
+
+test('surface sampling and collisions agree on smooth unions and subtractive cuts', () => {
+  const field = new SdfEngine();
+  const sample = createSample();
+  field.setPrimitives([sphere('red', -0.25), sphere('blue', 0.25, { color: [0, 0, 1], profile: 3 })]);
+  field.evaluateFull(0, 0, 0, sample);
+  close(sample.distance, -0.275);
+  assert.equal(sample.distance, field.evaluateDistance(0, 0, 0));
+  assert.deepEqual([sample.r, sample.g, sample.b, sample.profile], [0.5, 0, 0.5, 3]);
+  field.appendPrimitives([sphere('cut', 0, { op: 'sub', scale: [0.12, 0.12, 0.12], profile: 4 })]);
+  field.evaluateFull(0, 0, 0, sample);
+  close(sample.distance, 0.12);
+  assert.equal(sample.distance, field.evaluateDistance(0, 0, 0));
+  assert.equal(sample.profile, 4);
+  field.applyEffectsToPrimitives(new Vector3(), 0.3, 3, 0.9, 0.2);
+  assert.deepEqual(field.getPrimitives().map(p => p.effect ?? 0), [3, 3, 0]);
+});
+
+test('local brush edits keep unrelated bricks and match a complete resample', () => {
+  const field = new SdfEngine();
+  const right = () => [...field.getBrickChunks()].filter(chunk => chunk.data[0] > 0);
+  field.setPrimitives([sphere('left', -3), sphere('right', 3)]);
+  const unchanged = right();
+  assert.ok(unchanged.length);
+  assert.equal(field.applyEffectsToPrimitives(new Vector3(), 0.1, 1, 0.4, 1), false);
+  assert.ok(field.applyCoatToPrimitives(new Vector3(-3, 0, 0), 0.3,
+    { applyTint: true, applyFinish: false, applyStyle: false },
+    { color: [0, 1, 0] }, 1));
+  assert.deepEqual(field.getPrimitives().map(p => p.color), [[0, 1, 0], [1, 0, 0]]);
+  const afterEdit = right();
+  assert.ok(unchanged.every((chunk, i) => chunk === afterEdit[i]));
+  const incremental = [...field.getBrickChunks()];
+  field.rebuildAllBricks();
+  assert.deepEqual([...field.getBrickChunks()], incremental);
+  field.setPrimitives([]);
+  assert.equal(field.getActiveBrickCount(), 0);
+});
+
+test('cached paint tracks sculpt offsets, active tails, replacement strokes and buffer growth', () => {
+  const renderer = new HybridSplatRenderer();
+  const sample = x => ({
+    position: [x, 0, 0], normal: [0, 1, 0], tangent: [1, 0, 0],
+    radius: 0.25, opacity: 0.6, color: [0.4, 0.6, 0.8],
+  });
+  const original = { ...sphere('s', 1), samples: [sample(1), sample(2)], anisotropy: 1 };
+  const active = { ...original, samples: [sample(3)] };
+  const check = (count, strokes, current = null) => {
+    const sculpt = new Float32Array(count * SPLAT_STRIDE).fill(0.4);
+    renderer.syncSplats([{ count, data: sculpt }].values(), strokes, current);
+    const expected = new Float32Array(12 * SPLAT_STRIDE);
+    const n = writePaintSplats(expected, 0, 12, strokes, current);
+    const snapshot = renderer.captureScene(() => {});
+    assert.deepEqual(snapshot.data.subarray(count * SPLAT_STRIDE), expected.subarray(0, n * SPLAT_STRIDE));
+  };
+  check(0, [original], active);
+  active.samples.push(sample(4));
+  check(1, [original], active);
+  check(40000, [original, active]);
+  check(39999, [original, active]);
+  check(0, [{ ...original, effect: 3 }, active]);
+  check(0, [original]);
+});
+
+test('symmetry edits in one frame shade a shared tile only once', () => {
+  const sdf = new SdfEngine();
+  sdf.setPrimitives([sphere('a', 0)]);
+  const tile = [...sdf.getBrickChunks()][0];
+  const shade = tile.shade.bind(tile);
+  let calls = 0;
+  tile.shade = primitives => { calls++; shade(primitives); };
+  for (const x of [-0.3, 0, 0.3]) {
+    sdf.applyEffectsToPrimitives(new Vector3(x, 0, 0), 0.5, 3, x + 0.5, 0.2);
+  }
+  assert.equal(calls, 0);
+  assert.ok([...sdf.getBrickChunks()].includes(tile));
+  assert.equal(calls, 1);
+  assert.ok([...sdf.getBrickChunks()].includes(tile));
+  assert.equal(calls, 1);
+});
+
+test('shifting paint and stationary clones preserves both ranges without re-transforming clones', () => {
+  const renderer = new HybridSplatRenderer();
+  const cloneData = Float32Array.from({ length: 6 * SPLAT_STRIDE }, (_, i) => 100 + i);
+  let writes = 0;
+  const write = (data, start, limit, retained) => {
+    if (retained.count === 6) return 6;
+    writes++;
+    data.set(cloneData, start * SPLAT_STRIDE);
+    return 6;
+  };
+  const stroke = {
+    ...sphere('paint', 0), anisotropy: 1, samples: Array.from({ length: 8 }, (_, x) => ({
+      position: [x, x, x], normal: [0, 1, 0], tangent: [1, 0, 0],
+      radius: 1, opacity: 1, color: [1, 0, 0],
+    })),
+  };
+  const expected = new Float32Array(8 * SPLAT_STRIDE);
+  writePaintSplats(expected, 0, 8, [stroke], null);
+  const pack = count => {
+    const sculpt = { count, data: new Float32Array(count * SPLAT_STRIDE).fill(13) };
+    renderer.syncSplats([sculpt].values(), [stroke], null, write, 6);
+    const snapshot = renderer.captureScene(() => {});
+    assert.equal(snapshot.count, count + 14);
+    assert.deepEqual(snapshot.data.subarray(count * SPLAT_STRIDE, (count + 8) * SPLAT_STRIDE), expected);
+    assert.deepEqual(snapshot.data.subarray((count + 8) * SPLAT_STRIDE), cloneData);
+  };
+  pack(20);
+  for (const n of [21, 18, 40000, 40001, 4]) pack(n);
+  assert.equal(writes, 1);
+  renderer.syncSplats([].values(), [], null);
+  pack(4);
+  assert.equal(writes, 2);
+});
+
+test('the depth cache keeps material changes in order and rejects displaced geometry', () => {
+  const sorter = new DepthSorter(5);
+  const raw = new Float32Array(SPLAT_STRIDE * 5);
+  const direction = new Vector3(0, 0, -1);
+  for (const [i, z] of [-3, -6, -2, -7, -1].entries()) record(raw, i)[Field.z] = z;
+  sorter.updateCenters(raw, 0, 5);
+  sorter.sort(direction, [{ start: 0, count: 5 }]);
+  record(raw, 0)[Field.green] = 0.75;
+  record(raw, 4)[Field.effect] = 2;
+  assert.equal(sorter.updateCenters(raw, 0, 1), false);
+  assert.equal(sorter.updateCenters(raw, 4, 1), false);
+  assert.deepEqual([...sorter.order], [3, 1, 0, 2, 4]);
+  record(raw, 0)[Field.z] = -10;
+  assert.equal(sorter.updateCenters(raw, 0, 1), true);
+  sorter.sort(direction, [{ start: 0, count: 5 }]);
+  assert.equal(record(raw, sorter.order[0])[Field.z], -10);
+});
+
+test('camera movement and a changed clone transform invalidate the retained depth order', () => {
+  const renderer = new HybridSplatRenderer();
+  const camera = new PerspectiveCamera();
+  const shape = new Float32Array(SPLAT_STRIDE);
+  shape[Field.z] = -4;
+  const draw = (z, keep) => {
+    renderer.syncSplats([{ count: 1, data: shape }].values(), [], null, (raw, index, limit, reuse) => {
+      if (keep) {
+        assert.equal(reuse.count, 1);
+        reuse.keep(index, 1);
+      } else record(raw, index)[Field.z] = z;
+      return 1;
+    }, 1);
+    renderer.update(camera, 0);
+  };
+  draw(-6, false);
+  assert.equal(drawnRecord(renderer, 0)[Field.z], -6);
+  shape[Field.red] = 0.75;
+  draw(-6, true);
+  assert.equal(drawnRecord(renderer, 1)[Field.red], 0.75);
+  camera.rotateY(Math.PI);
+  draw(-6, true);
+  assert.equal(drawnRecord(renderer, 0)[Field.z], -4);
+  draw(-1, false);
+  assert.equal(drawnRecord(renderer, 0)[Field.z], -1);
+});
+
+test('atlas uploads only touched texels, including an odd record that crosses a row with its neighbour', () => {
+  const atlas = new SplatAtlas(2 * SPLATS_PER_ROW);
+  const { texture } = atlas;
+  const row = SPLATS_PER_ROW * SPLAT_STRIDE;
+  // The first draw uploads the complete texture. Subsequent changes can
+  // touch the two halves shared by even/odd records on each affected row.
+  atlas.changed(0, 10);
+  assert.deepEqual(texture.updateRanges, []);
+  texture.onUpdate(texture);
+  atlas.changed(SPLATS_PER_ROW - 1, 2);
+  assert.deepEqual(texture.updateRanges, [
+    { start: row - 24, count: 24 }, { start: row, count: 24 },
+  ]);
+  atlas.changed(4, 1);
+  assert.deepEqual(texture.updateRanges.at(-1), { start: 4 * SPLAT_STRIDE, count: 24 });
+  atlas.changed(0, SPLATS_PER_ROW + 1);
+  atlas.changed(5, 1);
+  assert.deepEqual(texture.updateRanges, []);
+  atlas.dispose();
+});
+
+test('an orbit uploads just the order, a tint just the changed brick, and a pan neither', () => {
+  const renderer = new HybridSplatRenderer();
+  const camera = new PerspectiveCamera();
+  const a = { count: 2, data: new Float32Array(2 * SPLAT_STRIDE), revision: 1 };
+  const b = { count: 2, data: new Float32Array(2 * SPLAT_STRIDE), revision: 1 };
+  const pack = () => {
+    renderer.syncSplats([a, b].values(), [], null);
+    renderer.update(camera, 0);
+  };
+  pack();
+  const texture = renderer.mesh.material.uniforms.uSplats.value;
+  const order = renderer.mesh.geometry.getAttribute('aIndex');
+  const first = order.version;
+  texture.onUpdate(texture);
+  const version = texture.version;
+  pack();
+  camera.position.z++;
+  renderer.update(camera, 1);
+  assert.equal(order.version, first);
+  assert.equal(texture.version, version);
+  camera.rotateY(0.1);
+  renderer.update(camera, 2);
+  assert.equal(order.version, first + 1);
+  assert.equal(texture.version, version);
+  b.data[Field.red] = 1;
+  b.revision++;
+  pack();
+  assert.equal(order.version, first + 1);
+  assert.deepEqual(texture.updateRanges, [{ start: 2 * SPLAT_STRIDE, count: 2 * SPLAT_STRIDE }]);
+  assert.equal(drawnRecord(renderer, 2)[Field.red], 1);
+  renderer.dispose();
+});
+
+test('all 500k scene records and the separate avatar remain addressable at the limit', () => {
+  const renderer = new HybridSplatRenderer();
+  const camera = new PerspectiveCamera();
+  const data = new Float32Array(SCENE_SPLATS * SPLAT_STRIDE);
+  record(data, SCENE_SPLATS - 1)[Field.red] = 0.75;
+  renderer.syncSplats([{ data, count: SCENE_SPLATS }].values(), [], null);
+  renderer.updateDynamicTail((target, start, limit) => {
+    assert.ok(start >= SCENE_SPLATS);
+    assert.equal(limit, start + AVATAR_SPLATS);
+    record(target, limit - 1)[Field.z] = -10;
+    return AVATAR_SPLATS;
+  });
+  renderer.update(camera, 0);
+  const geometry = renderer.mesh.geometry;
+  assert.equal(geometry.instanceCount, SCENE_SPLATS + AVATAR_SPLATS);
+  assert.equal(geometry.getAttribute('aIndex').array.byteLength, geometry.instanceCount * 4);
+  assert.equal(drawnRecord(renderer, 0)[Field.z], -10);
+  assert.equal(drawnRecord(renderer, SCENE_SPLATS)[Field.red], 0.75);
+  renderer.dispose();
+});

@@ -1,0 +1,149 @@
+/* Floating Play / Possess HUD Banner */
+#play-hud-banner {
+  position: fixed;
+  top: var(--below-toolbar, 76px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 21;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  background: var(--surface-elevated);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  white-space: nowrap;
+}
+
+.play-badge {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: hsl(39, 92%, 76%);
+  font-size: 12px;
+}
+
+.pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-ochre);
+  box-shadow: 0 0 8px var(--accent-ochre);
+}
+
+.play-keys {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+/* Floating Atmosphere Popover */
+#atmosphere-popover {
+  position: fixed;
+  top: var(--below-toolbar, 76px);
+  right: 12px;
+  width: 268px;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: var(--surface-elevated);
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+}
+
+.sky-theme-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.sky-theme-btn {
+  padding: 6px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-control);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 130ms ease, color 130ms ease;
+}
+
+.sky-theme-btn:hover {
+  background: var(--surface-control-hover);
+  color: var(--text-primary);
+}
+
+.sky-theme-btn.active {
+  background: var(--accent-ochre-soft);
+  color: hsl(39, 92%, 76%);
+}
+
+#thermometer-hud {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 20;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  padding: 9px 12px;
+  width: 244px;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-panel);
+  background: var(--surface-panel);
+  border: 1px solid var(--border-subtle);
+  backdrop-filter: blur(16px);
+}
+
+#stat-percent { color: var(--text-primary); font-weight: 700; }
+#stat-fps { box-sizing: content-box; padding-left: 12px; border-left: 1px solid var(--border-strong); }
+.thermo-ring { width: 22px; height: 22px; transform: rotate(-90deg); }
+.ring-bg, .ring-fg { fill: none; stroke: var(--border-strong); stroke-width: 4; }
+.ring-fg {
+  stroke: #62daba;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 240ms ease;
+}
+.near-limit .ring-fg { stroke: #ff965e; }
+.scene-stats {
+  display: grid;
+  gap: 5px;
+  padding-top: 12px;
+  font-size: 11px;
+}
+
+/* Bottom-Right Controls Hint */
+#controls-hint {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 7px 13px;
+  background: var(--surface-panel);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+#play-checkpoint {
+  color: #c5ef97;
+  font-size: 11px;
+}

@@ -8,17 +8,9 @@
       type="image/svg+xml"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='35%25'%3E%3Cstop offset='0%25' stop-color='%23f6bd86'/%3E%3Cstop offset='65%25' stop-color='%23d47c4b'/%3E%3Cstop offset='100%25' stop-color='%2378381d'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='16' cy='16' r='13' fill='url(%23g)'/%3E%3C/svg%3E"
     />
-    <title>Dreams SplatShaper — Sculpture SDF, Multi-Clone &amp; Monde Jouable en Gaussian Splats</title>
-    <meta
-      name="description"
-      content="Moteur de création 3D inspiré de Dreams (PS4) : sculptez en volumes SDF, peignez en Gaussian Splats & Flecks, assemblez par Multi-Clone et explorez votre monde en 1 clic."
-    />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <link rel="stylesheet" href="/src/style.css" />
+    <title>SplatShaper · Atelier 3D</title>
+    <meta name="description" content="Modelez, peignez et explorez vos propres mondes en 3D." />
   </head>
   <body>
     <div id="app">
@@ -29,6 +21,7 @@
         <div class="brand-cluster">
           <button
             id="toggle-sidebar-btn"
+            aria-controls="studio-sidebar"
             class="icon-btn mobile-only"
             type="button"
             aria-label="Afficher ou masquer la palette d'outils"
@@ -38,44 +31,57 @@
               <path d="M3 5h14M3 10h10M3 15h14" stroke-linecap="round" />
             </svg>
           </button>
-          <div class="brand-mark" aria-hidden="true"></div>
+          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+            <ellipse cx="14" cy="18" rx="14" ry="8" transform="rotate(-40 14 18)" fill="#ff9964"/>
+            <ellipse cx="14" cy="18" rx="9" ry="4" transform="rotate(-40 14 18)" fill="#ffdfad"/>
+            <path d="m25 1 1.6 5L32 8l-5.4 1.8L25 15l-1.7-5.2L18 8l5.3-2Z" fill="#fff6da"/>
+          </svg>
           <div class="brand-titles">
             <h1>SplatShaper</h1>
-            <span class="phase-tag">Phase 3 · Monde Jouable</span>
           </div>
           <label class="sr-only" for="preset-select">Choisir une scène</label>
           <select id="preset-select" title="Charger une scène de démonstration"></select>
+          <button id="files-btn" class="chip-btn" type="button" aria-haspopup="dialog" aria-controls="files-dialog" title="Mes créations, import et export (Ctrl ou ⌘ + S)">
+            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <path d="M2 6V4a1 1 0 0 1 1-1h5l2 2h7a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6Zm0 2h16" />
+            </svg>
+            Fichiers
+          </button>
         </div>
 
         <nav id="editor-mode-nav" class="mode-switcher" aria-label="Modes de création">
-          <button id="mode-sculpt-btn" class="mode-tab active" type="button" data-mode="sculpt" title="Sculpture Volumétrique SDF (1)">
-            <span>Sculpt</span>
+          <button id="mode-sculpt-btn" class="mode-tab active" type="button" data-mode="sculpt" title="Modeler la scène (1)">
+            <span>Modeler</span>
             <kbd>1</kbd>
           </button>
-          <button id="mode-paint-btn" class="mode-tab" type="button" data-mode="paint" title="Peinture de Rubans 3D (2)">
-            <span>Paint</span>
+          <button id="mode-paint-btn" class="mode-tab" type="button" data-mode="paint" title="Tracer un ruban (2)">
+            <span>Peindre</span>
             <kbd>2</kbd>
           </button>
-          <button id="mode-coat-btn" class="mode-tab" type="button" data-mode="coat" title="Teinte, Cire/Métal & Style (3)">
-            <span>Coat</span>
+          <button id="mode-coat-btn" class="mode-tab" type="button" data-mode="coat" title="Changer les couleurs et la matière (3)">
+            <span>Teinter</span>
             <kbd>3</kbd>
           </button>
-          <button id="mode-effects-btn" class="mode-tab" type="button" data-mode="effects" title="Animations Procédurales GPU (4)">
-            <span>Effects</span>
+          <button id="mode-effects-btn" class="mode-tab" type="button" data-mode="effects" title="Animer une surface (4)">
+            <span>Animer</span>
             <kbd>4</kbd>
           </button>
-          <button id="mode-assembly-btn" class="mode-tab" type="button" data-mode="assembly" title="Assemblage & Multi-Clone (5)">
-            <span>Assembly</span>
+          <button id="mode-assembly-btn" class="mode-tab" type="button" data-mode="assembly" title="Placer des objets (5)">
+            <span>Objets</span>
             <kbd>5</kbd>
+          </button>
+          <button id="mode-logic-btn" class="mode-tab" type="button" data-mode="logic" title="Gadgets et fils 3D (6)">
+            <span>Logique</span>
+            <kbd>6</kbd>
           </button>
         </nav>
 
-        <div class="guides-cluster" role="toolbar" aria-label="Possession, guides spatiaux et historique">
+        <div class="guides-cluster" role="toolbar" aria-label="Jeu, guides et historique">
           <button
             id="possess-play-btn"
             class="possess-cta-btn"
             type="button"
-            title="Posséder le Puppet et jouer dans le décor (Tab)"
+            title="Explorer la scène (Tab)"
           >
             <svg viewBox="0 0 20 20" fill="currentColor">
               <path d="M6.5 4.5v11l9-5.5-9-5.5Z" />
@@ -87,33 +93,41 @@
           <span class="toolbar-divider" aria-hidden="true"></span>
 
           <div id="edit-toolbar-controls" class="edit-toolbar-sub">
-            <button id="guide-mirror-btn" class="chip-btn" type="button" title="Symétrie Miroir X (M)">
-              <span>Miroir</span>
+            <button class="chip-btn" type="button" popovertarget="guide-menu" title="Guides de dessin">
+              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                <path d="M2 5h4m4 0h8M2 14h9m4 0h3"/><circle cx="8" cy="5" r="2"/><circle cx="13" cy="14" r="2"/>
+              </svg>
+              Guides
             </button>
-            <div class="kaleido-combo">
-              <button id="guide-kaleido-btn" class="chip-btn" type="button" title="Répétition radiale Kaléidoscope (K)">
-                <span>Kaléido</span>
+            <div popover id="guide-menu">
+              <button id="guide-mirror-btn" class="chip-btn" type="button" title="Symétrie Miroir X (M)">
+                <span>Miroir</span>
               </button>
-              <input
-                id="kaleido-count-input"
-                type="number"
-                min="3"
-                max="12"
-                value="5"
-                aria-label="Branches du kaléidoscope"
-                title="Branches du kaléidoscope"
-              />
+              <div class="kaleido-combo">
+                <button id="guide-kaleido-btn" class="chip-btn" type="button" title="Symétrie circulaire (K)">
+                  <span>Rosace</span>
+                </button>
+                <input
+                  id="kaleido-count-input"
+                  type="number"
+                  min="3"
+                  max="12"
+                  value="5"
+                  aria-label="Branches du kaléidoscope"
+                  title="Branches du kaléidoscope"
+                />
+              </div>
+              <button id="guide-snap-btn" class="chip-btn active" type="button" title="Suivre la surface (S)">
+                <span>Surface</span>
+              </button>
+              <button id="guide-grid-btn" class="chip-btn" type="button" title="Grille d'origine (G)">
+                <span>Grille</span>
+              </button>
             </div>
-            <button id="guide-snap-btn" class="chip-btn active" type="button" title="Aimantation sur surface SDF (S)">
-              <span>Snap</span>
-            </button>
-            <button id="guide-grid-btn" class="chip-btn active" type="button" title="Grille d'origine (G)">
-              <span>Grille</span>
-            </button>
-            <button id="guide-pause-btn" class="chip-btn" type="button" title="Pause / Lecture des effets GPU (Espace)">
+            <button id="guide-pause-btn" class="chip-btn" type="button" title="Figer ou reprendre les effets (Espace)">
               <span id="pause-label">Pause</span>
             </button>
-            <button id="toggle-atmo-btn" class="chip-btn" type="button" title="Gadget Sun & Sky et Brouillard">
+            <button id="toggle-atmo-btn" class="chip-btn" type="button" title="Ciel et lumière">
               <span>Ciel</span>
             </button>
 
@@ -137,51 +151,106 @@
                 <path d="M10 3v2.5M10 14.5V17M3 10h2.5M14.5 10H17" stroke-linecap="round" />
               </svg>
             </button>
-            <button id="export-json-btn" class="chip-btn" type="button" title="Télécharger la scène JSON">
-              <span>JSON</span>
-            </button>
           </div>
         </div>
       </header>
+
+      <dialog id="files-dialog" aria-labelledby="files-title">
+        <header class="files-header">
+          <h2 id="files-title">Fichiers</h2>
+          <button type="button" id="close-files" class="icon-btn" aria-label="Fermer">
+            <svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8"><path d="M4 4l12 12M16 4 4 16"/></svg>
+          </button>
+        </header>
+        <div class="files-body">
+          <div class="file-tools">
+            <section>
+              <h3>Scène actuelle</h3>
+              <label>Nom<input id="project-name" maxlength="100" autocomplete="off" /></label>
+              <label>Auteur<input id="project-author" maxlength="80" placeholder="Facultatif" autocomplete="off" /></label>
+              <div class="file-buttons">
+                <button type="button" id="save-scene" class="chip-btn primary">Enregistrer</button>
+                <button type="button" id="remix-scene" class="chip-btn" title="Créer une copie et conserver le lien avec son origine">Créer un remix</button>
+              </div>
+            </section>
+            <section>
+              <h3>Importer</h3>
+              <input type="file" class="hidden" id="scene-file" accept=".ply,.splat,.json" />
+              <button id="choose-file" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 16V3M7 8l5-5 5 5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/>
+                </svg>
+                <span>Choisir ou déposer un fichier<small>Ouvrir un JSON · Ajouter un PLY ou SPLAT</small></span>
+              </button>
+              <label><input type="checkbox" id="scan-fit" checked /> Adapter le scan à la scène (2,4 m)</label>
+              <label><input type="checkbox" id="scan-reduce" checked /> Adapter à la place disponible</label>
+              <small id="file-budget"></small>
+            </section>
+            <section>
+              <h3>Exporter</h3>
+              <div class="file-buttons">
+                <button type="button" class="chip-btn" id="export-json-btn">Scène JSON</button>
+                <button type="button" class="chip-btn" id="export-ply-btn">PLY</button>
+                <button type="button" class="chip-btn" id="export-splat-btn">SPLAT</button>
+              </div>
+              <label><input type="checkbox" id="bake-light" /> Intégrer la lumière du soleil et du ciel</label>
+              <small>Le JSON reste modifiable. PLY et SPLAT exportent une vue fixe.</small>
+            </section>
+          </div>
+          <section class="creation-gallery">
+            <div class="section-header">
+              <h3>Mes créations</h3>
+              <span id="library-count"></span>
+            </div>
+            <p>Enregistrées dans ce navigateur sur cet appareil.</p>
+            <div id="creation-list"></div>
+          </section>
+        </div>
+        <footer id="file-status" role="status" aria-live="polite"></footer>
+      </dialog>
+      <div id="drop-hint" class="hidden">Déposez une scène JSON ou un scan 3D</div>
+      <div id="studio-message" role="status" class="hidden"></div>
 
       <!-- Bandeau flottant actif en Mode Play / Possess -->
       <section id="play-hud-banner" class="hidden" aria-label="Contrôles du personnage en mode Possession">
         <div class="play-badge">
           <span class="pulse-dot"></span>
-          <strong>Mode Possession Actif</strong>
+          <strong id="play-score" aria-live="polite">En jeu</strong>
+          <span id="play-checkpoint" class="hidden">Relais activé</span>
         </div>
         <div class="play-keys">
           <span><kbd>ZQSD</kbd> / <kbd>WASD</kbd> Marcher</span>
           <span><kbd>Espace</kbd> Saut &amp; Double-Saut</span>
           <span><kbd>Shift</kbd> Sprint</span>
           <span><kbd>Glisser Souris</kbd> Caméra</span>
-          <span><kbd>R</kbd> Respawn</span>
+          <span><kbd>R</kbd> Revenir</span>
         </div>
+        <button id="play-mute-btn" class="mini-pill-btn" type="button">Couper le son</button>
         <button id="unpossess-btn" class="mini-pill-btn active" type="button">
-          Retour Édition (Tab)
+          Retour (Tab)
         </button>
       </section>
 
       <!-- Popover flottant Gadget Sun & Sky + Fog -->
-      <section id="atmosphere-popover" class="hidden" aria-label="Gadget Sun & Sky et Atmosphère">
+      <section id="atmosphere-popover" class="hidden" aria-label="Ciel et lumière">
         <div class="section-header">
-          <h2>Gadget Sun &amp; Sky · Fog</h2>
+          <h2>Lumière</h2>
           <button id="guide-lighting-btn" class="mini-pill-btn" type="button" title="Éclairage neutre d'édition">
-            Éclairage Studio
+            Studio
           </button>
         </div>
 
         <div class="sky-theme-grid" role="radiogroup" aria-label="Ambiances célestes">
           <button class="sky-theme-btn active" type="button" data-theme="dusk">Crépuscule</button>
-          <button class="sky-theme-btn" type="button" data-theme="dawn">Aube Dorée</button>
-          <button class="sky-theme-btn" type="button" data-theme="daylight">Zénith Clair</button>
-          <button class="sky-theme-btn" type="button" data-theme="biolum">Biolum</button>
+          <button class="sky-theme-btn" type="button" data-theme="dawn">Aube</button>
+          <button class="sky-theme-btn" type="button" data-theme="daylight">Jour</button>
+          <button class="sky-theme-btn" type="button" data-theme="biolum">Nuit</button>
         </div>
 
         <div class="slider-stack">
           <label class="slider-field" for="slider-sun-azimuth">
             <div class="slider-meta">
-              <span>Azimut Solaire</span>
+              <span>Direction du soleil</span>
               <output id="val-sun-azimuth" for="slider-sun-azimuth">42°</output>
             </div>
             <input id="slider-sun-azimuth" type="range" min="0" max="360" step="2" value="42" />
@@ -189,7 +258,7 @@
 
           <label class="slider-field" for="slider-sun-elevation">
             <div class="slider-meta">
-              <span>Élévation Solaire</span>
+              <span>Hauteur du soleil</span>
               <output id="val-sun-elevation" for="slider-sun-elevation">34°</output>
             </div>
             <input id="slider-sun-elevation" type="range" min="6" max="86" step="1" value="34" />
@@ -197,7 +266,7 @@
 
           <label class="slider-field" for="slider-sun-intensity">
             <div class="slider-meta">
-              <span>Intensité Lumière</span>
+              <span>Intensité</span>
               <output id="val-sun-intensity" for="slider-sun-intensity">112%</output>
             </div>
             <input id="slider-sun-intensity" type="range" min="0.25" max="1.9" step="0.05" value="1.12" />
@@ -205,7 +274,7 @@
 
           <label class="slider-field" for="slider-fog-density">
             <div class="slider-meta">
-              <span>Brouillard (Fog Mie)</span>
+              <span>Brume</span>
               <output id="val-fog-density" for="slider-fog-density">25%</output>
             </div>
             <input id="slider-fog-density" type="range" min="0" max="0.95" step="0.02" value="0.25" />
@@ -213,7 +282,7 @@
 
           <label class="slider-field" for="slider-wind-strength">
             <div class="slider-meta">
-              <span>Force du Vent Global</span>
+              <span>Vent</span>
               <output id="val-wind-strength" for="slider-wind-strength">90%</output>
             </div>
             <input id="slider-wind-strength" type="range" min="0" max="1.8" step="0.05" value="0.9" />
@@ -226,8 +295,7 @@
         <!-- 1. Panneau Sculpt SDF -->
         <section id="panel-sculpt" class="tool-section">
           <div class="section-header">
-            <h2>Volume CSG / SDF</h2>
-            <span class="section-hint">Touche X</span>
+            <h2>Forme</h2>
           </div>
 
           <div class="segmented-row" role="group" aria-label="Opération booléenne">
@@ -242,11 +310,11 @@
           </div>
 
           <div class="segmented-row compact" role="group" aria-label="Geste d'application">
-            <button id="app-smear-btn" class="seg-btn active" type="button">Étirement (Smear)</button>
-            <button id="app-stamp-btn" class="seg-btn" type="button">Tampon (Stamp)</button>
+            <button id="app-smear-btn" class="seg-btn active" type="button">En continu</button>
+            <button id="app-stamp-btn" class="seg-btn" type="button">Tampon</button>
           </div>
 
-          <div id="primitive-grid" class="primitive-grid" role="radiogroup" aria-label="Formes primitives SDF">
+          <div id="primitive-grid" class="primitive-grid" role="radiogroup" aria-label="Formes">
             <button id="prim-sphere-btn" class="prim-btn active" type="button" data-prim="sphere" title="Sphère">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
                 <circle cx="12" cy="12" r="7.5" />
@@ -285,7 +353,7 @@
           <div class="slider-stack">
             <label class="slider-field" for="slider-blend">
               <div class="slider-meta">
-                <span>Soft Blend (Fusion)</span>
+                <span>Fusion</span>
                 <output id="val-blend" for="slider-blend">0.24</output>
               </div>
               <input id="slider-blend" type="range" min="0.02" max="0.85" step="0.02" value="0.24" />
@@ -293,7 +361,7 @@
 
             <label class="slider-field" for="slider-detail">
               <div class="slider-meta">
-                <span>Finesse SDF Globale</span>
+                <span>Précision</span>
                 <output id="val-detail" for="slider-detail">1.05×</output>
               </div>
               <input id="slider-detail" type="range" min="0.65" max="1.55" step="0.05" value="1.05" />
@@ -304,14 +372,14 @@
         <!-- 2. Panneau Paint 3D -->
         <section id="panel-paint" class="tool-section hidden">
           <div class="section-header">
-            <h2>Ruban Paint 3D</h2>
-            <span class="section-hint" id="paint-snap-badge">Plaqué SDF</span>
+            <h2>Trait</h2>
+            <span class="section-hint" id="paint-snap-badge">Sur la surface</span>
           </div>
 
           <div class="slider-stack">
             <label class="slider-field" for="slider-anisotropy">
               <div class="slider-meta">
-                <span>Étirement du trait</span>
+                <span>Étirement</span>
                 <output id="val-anisotropy" for="slider-anisotropy">1.25×</output>
               </div>
               <input id="slider-anisotropy" type="range" min="0.5" max="2.8" step="0.05" value="1.25" />
@@ -319,7 +387,7 @@
 
             <label class="slider-field" for="slider-opacity">
               <div class="slider-meta">
-                <span>Opacité du ruban</span>
+                <span>Opacité</span>
                 <output id="val-opacity" for="slider-opacity">96%</output>
               </div>
               <input id="slider-opacity" type="range" min="0.15" max="1.0" step="0.02" value="0.96" />
@@ -330,31 +398,26 @@
         <!-- 3. Panneau Pinceau Coat & Style -->
         <section id="panel-coat" class="tool-section hidden">
           <div class="section-header">
-            <h2>Pinceau Coat &amp; Style</h2>
-            <span class="section-hint">Survol &amp; Glisser</span>
+            <h2>Modifier</h2>
           </div>
-          <p class="mode-helper">
-            Peignez sur les sculptures, rubans ou clones pour modifier leurs canaux :
-          </p>
-          <div class="channel-row" role="group" aria-label="Canaux Coat à appliquer">
+          <div class="channel-row" role="group" aria-label="Propriétés à modifier">
             <button id="coat-ch-tint" class="channel-chip active" type="button">Teinte</button>
-            <button id="coat-ch-finish" class="channel-chip active" type="button">Cire / Métal</button>
-            <button id="coat-ch-style" class="channel-chip" type="button">Style Fleck</button>
+            <button id="coat-ch-finish" class="channel-chip active" type="button">Matière</button>
+            <button id="coat-ch-style" class="channel-chip" type="button">Texture</button>
           </div>
         </section>
 
         <!-- 4. Panneau Effects Mode (GPU) -->
         <section id="panel-effects" class="tool-section hidden">
           <div class="section-header">
-            <h2>Animation GPU (Effects)</h2>
-            <span class="section-hint">0% CPU</span>
+            <h2>Mouvement</h2>
           </div>
-          <div id="effect-list" class="profile-list" role="radiogroup" aria-label="Effets procéduraux GPU"></div>
+          <div id="effect-list" class="profile-list" role="radiogroup" aria-label="Mouvements"></div>
 
           <div class="slider-stack">
             <label class="slider-field" for="slider-effect-amt">
               <div class="slider-meta">
-                <span>Amplitude / Vitesse</span>
+                <span>Intensité</span>
                 <output id="val-effect-amt" for="slider-effect-amt">70%</output>
               </div>
               <input id="slider-effect-amt" type="range" min="0.1" max="1.4" step="0.05" value="0.7" />
@@ -362,7 +425,7 @@
 
             <label class="slider-field" for="slider-hue-cycle">
               <div class="slider-meta">
-                <span>Hue Cycle (Rotation RGB)</span>
+                <span>Cycle des couleurs</span>
                 <output id="val-hue-cycle" for="slider-hue-cycle">0%</output>
               </div>
               <input id="slider-hue-cycle" type="range" min="0" max="1" step="0.02" value="0" />
@@ -373,25 +436,22 @@
         <!-- 5. Panneau Assembly & Multi-Clone (Phase 3) -->
         <section id="panel-assembly" class="tool-section hidden">
           <div class="section-header">
-            <h2>Assembly &amp; Multi-Clone</h2>
-            <span class="section-hint">Instancié</span>
+            <h2>Objets</h2>
           </div>
 
-          <div class="segmented-row compact" role="group" aria-label="Sous-outil Assembly">
-            <button id="asm-tool-stamp" class="seg-btn active" type="button">Multi-Clone</button>
+          <div class="segmented-row compact" role="group" aria-label="Outil de placement">
+            <button id="asm-tool-stamp" class="seg-btn active" type="button">Placer</button>
             <button id="asm-tool-select" class="seg-btn" type="button">Sélectionner</button>
           </div>
 
-          <p id="asm-helper-text" class="mode-helper">
-            Cliquez ou glissez dans la scène pour déployer une passerelle interpolée d’Éléments :
-          </p>
+          <p id="asm-helper-text" class="mode-helper"></p>
 
           <div id="blueprint-list" class="profile-list" role="radiogroup" aria-label="Catalogue d'Éléments"></div>
 
           <div class="slider-stack">
             <label class="slider-field" for="slider-multiclone-count">
               <div class="slider-meta">
-                <span>Nombre Multi-Clones</span>
+                <span>Copies</span>
                 <output id="val-multiclone-count" for="slider-multiclone-count">4×</output>
               </div>
               <input id="slider-multiclone-count" type="range" min="1" max="10" step="1" value="4" />
@@ -399,7 +459,7 @@
 
             <label class="slider-field" for="slider-clone-arc">
               <div class="slider-meta">
-                <span>Arche de passerelle</span>
+                <span>Courbure</span>
                 <output id="val-clone-arc" for="slider-clone-arc">+0.45m</output>
               </div>
               <input id="slider-clone-arc" type="range" min="-0.6" max="1.8" step="0.05" value="0.45" />
@@ -407,7 +467,7 @@
 
             <label class="slider-field" for="slider-clone-scale">
               <div class="slider-meta">
-                <span>Échelle Élément</span>
+                <span>Taille</span>
                 <output id="val-clone-scale" for="slider-clone-scale">0.90×</output>
               </div>
               <input id="slider-clone-scale" type="range" min="0.4" max="2.0" step="0.05" value="0.9" />
@@ -415,7 +475,7 @@
 
             <label class="slider-field" for="slider-clone-rot">
               <div class="slider-meta">
-                <span>Orientation Y</span>
+                <span>Rotation</span>
                 <output id="val-clone-rot" for="slider-clone-rot">0°</output>
               </div>
               <input id="slider-clone-rot" type="range" min="0" max="360" step="15" value="0" />
@@ -423,26 +483,32 @@
 
             <label class="slider-field" for="slider-clone-tint">
               <div class="slider-meta">
-                <span>Teinte Clone (0% Thermo)</span>
+                <span>Teinte</span>
                 <output id="val-clone-tint" for="slider-clone-tint">0%</output>
               </div>
               <input id="slider-clone-tint" type="range" min="0" max="0.85" step="0.05" value="0" />
             </label>
           </div>
 
+          <label id="clone-tag-field" class="logic-row hidden">
+            Étiquette
+            <input id="clone-tag" type="text" maxlength="32" placeholder="Ex. lanterne" />
+          </label>
           <div id="selected-clone-bar" class="selected-clone-bar hidden">
             <span id="selected-clone-label">1 clone sélectionné</span>
             <button id="delete-clone-btn" class="mini-pill-btn danger" type="button">
-              Supprimer (Suppr)
+              Supprimer
             </button>
           </div>
         </section>
+
+        <section id="panel-logic" class="tool-section hidden" aria-label="Logique de la scène"></section>
 
         <!-- Rayon commun du pinceau -->
         <section id="section-brush-radius" class="tool-section">
           <label class="slider-field" for="slider-radius">
             <div class="slider-meta">
-              <span>Rayon Pinceau <small>[ / ]</small></span>
+              <span>Taille du pinceau</span>
               <output id="val-radius" for="slider-radius">0.46</output>
             </div>
             <input id="slider-radius" type="range" min="0.08" max="1.8" step="0.02" value="0.46" />
@@ -450,9 +516,9 @@
         </section>
 
         <!-- Pigments & Mélangeur Rotatif -->
-        <section class="tool-section">
+        <section class="tool-section" id="section-pigment">
           <div class="section-header">
-            <h2>Pigment &amp; Colour Mixer</h2>
+            <h2>Couleur</h2>
           </div>
           <div class="color-row">
             <div id="swatch-grid" class="swatch-grid" role="group" aria-label="Nuancier d'atelier"></div>
@@ -461,42 +527,43 @@
             </label>
           </div>
 
-          <div class="mixer-box">
-            <canvas id="mixer-wheel" width="42" height="42" title="Toupie de mélange de pigments"></canvas>
-            <div class="mixer-controls">
-              <div class="mixer-top-row">
-                <button id="mixer-spin-btn" class="mini-pill-btn" type="button" title="Faire tourner le mélangeur pendant le tracé">
-                  Toupie Off
-                </button>
-                <button id="mixer-add-btn" class="mini-pill-btn" type="button" title="Ajouter la couleur actuelle dans la toupie">
-                  + Goutte
-                </button>
-                <button id="mixer-reset-btn" class="mini-pill-btn" type="button" title="Vider la toupie">
-                  Vider
-                </button>
+          <details class="settings">
+            <summary>Mélangeur</summary>
+            <div class="mixer-box">
+              <canvas id="mixer-wheel" width="42" height="42" title="Toupie de mélange de pigments"></canvas>
+              <div class="mixer-controls">
+                <div class="mixer-top-row">
+                  <button id="mixer-spin-btn" class="mini-pill-btn" type="button" title="Faire tourner le mélangeur pendant le tracé">
+                    Mélanger
+                  </button>
+                  <button id="mixer-add-btn" class="mini-pill-btn" type="button" title="Ajouter la couleur actuelle dans la toupie">
+                    + Goutte
+                  </button>
+                  <button id="mixer-reset-btn" class="mini-pill-btn" type="button" title="Vider la toupie">
+                    Vider
+                  </button>
+                </div>
+                <span id="mixer-status" class="mixer-sub">3 gouttes</span>
               </div>
-              <span id="mixer-status" class="mixer-sub">3 gouttes dans le mélangeur</span>
             </div>
-          </div>
 
-          <label class="slider-field" for="slider-jitter">
-            <div class="slider-meta">
-              <span>Variation chromatique</span>
-              <output id="val-jitter" for="slider-jitter">8%</output>
-            </div>
-            <input id="slider-jitter" type="range" min="0" max="0.45" step="0.01" value="0.08" />
-          </label>
+            <label class="slider-field" for="slider-jitter">
+              <div class="slider-meta">
+                <span>Variation</span>
+                <output id="val-jitter" for="slider-jitter">8%</output>
+              </div>
+              <input id="slider-jitter" type="range" min="0" max="0.45" step="0.01" value="0.08" />
+            </label>
+          </details>
         </section>
 
         <!-- Finition Matériau : Cire (SSS) <-> Métal, Rugosité, Glow -->
-        <section id="section-coat-material" class="tool-section">
-          <div class="section-header">
-            <h2>Finition (Coat Material)</h2>
-          </div>
+        <details id="section-coat-material" class="settings tool-section">
+          <summary>Matière</summary>
           <div class="slider-stack">
             <label class="slider-field" for="slider-wax-metal">
               <div class="slider-meta">
-                <span>Cire (SSS) ↔ Métal</span>
+                <span>Cire ou métal</span>
                 <output id="val-wax-metal" for="slider-wax-metal">Argile 0%</output>
               </div>
               <input id="slider-wax-metal" type="range" min="-1" max="1" step="0.05" value="0" />
@@ -504,7 +571,7 @@
 
             <label class="slider-field" for="slider-roughness">
               <div class="slider-meta">
-                <span>Brillant ↔ Rugueux</span>
+                <span>Rugosité</span>
                 <output id="val-roughness" for="slider-roughness">58%</output>
               </div>
               <input id="slider-roughness" type="range" min="0.06" max="1" step="0.02" value="0.58" />
@@ -512,25 +579,23 @@
 
             <label class="slider-field" for="slider-glow">
               <div class="slider-meta">
-                <span>Glow (Émission)</span>
+                <span>Lueur</span>
                 <output id="val-glow" for="slider-glow">0%</output>
               </div>
               <input id="slider-glow" type="range" min="0" max="1" step="0.02" value="0" />
             </label>
           </div>
-        </section>
+        </details>
 
         <!-- Noyau Hybride : Gaussian Splat <-> Flecks -->
-        <section id="section-style-flecks" class="tool-section">
-          <div class="section-header">
-            <h2>Style (3DGS &amp; Flecks)</h2>
-          </div>
-          <div id="profile-list" class="profile-list" role="radiogroup" aria-label="Profil visuel des splats"></div>
+        <details id="section-style-flecks" class="settings tool-section">
+          <summary>Texture</summary>
+          <div id="profile-list" class="profile-list" role="radiogroup" aria-label="Texture du pinceau"></div>
 
           <div class="slider-stack">
             <label class="slider-field" for="slider-looseness">
               <div class="slider-meta">
-                <span>Looseness (Taille splat)</span>
+                <span>Épaisseur</span>
                 <output id="val-looseness" for="slider-looseness">1.00×</output>
               </div>
               <input id="slider-looseness" type="range" min="0.7" max="1.85" step="0.05" value="1.0" />
@@ -538,57 +603,37 @@
 
             <label class="slider-field" for="slider-ruffle">
               <div class="slider-meta">
-                <span>Ruffle (Désordre 3D)</span>
+                <span>Relief</span>
                 <output id="val-ruffle" for="slider-ruffle">12%</output>
               </div>
               <input id="slider-ruffle" type="range" min="0" max="1" step="0.02" value="0.12" />
             </label>
           </div>
-        </section>
+        </details>
       </aside>
 
-      <!-- Thermomètre temps réel inspiré de Dreams -->
-      <section id="thermometer-hud" aria-label="Thermomètre mémoire et performance">
-        <div class="thermo-pill" title="Budget Graphique : Nombre de Gaussian Splats et Flecks actifs">
-          <svg class="thermo-ring" viewBox="0 0 36 36">
+      <details id="thermometer-hud">
+        <summary title="Capacité de la scène">
+          <svg class="thermo-ring" viewBox="0 0 36 36" aria-hidden="true">
             <circle class="ring-bg" cx="18" cy="18" r="14.5" />
-            <circle id="ring-splats" class="ring-fg splats" cx="18" cy="18" r="14.5" stroke-dasharray="91.1" stroke-dashoffset="72" />
+            <circle id="ring-splats" class="ring-fg" cx="18" cy="18" r="14.5" />
           </svg>
-          <div class="thermo-copy">
-            <span class="thermo-label">Splats Graphiques</span>
-            <strong id="stat-splats">0 / 120k</strong>
-            <span id="stat-splat-split" class="thermo-sub">0 sculpt · 0 clones</span>
-          </div>
+          <span>Scène</span>
+          <canvas id="stat-percent" width="53" height="18" role="img"></canvas>
+          <canvas id="stat-fps" width="57" height="18" role="img"></canvas>
+        </summary>
+        <div class="scene-stats">
+          <strong id="stat-splats"></strong>
+          <span id="stat-splat-split"></span>
+          <span id="stat-edits"></span>
+          <span id="stat-sort"></span>
         </div>
+      </details>
 
-        <div class="thermo-pill" title="Budget Gameplay : Volumes CSG, rubans 3D et clones instanciés">
-          <svg class="thermo-ring" viewBox="0 0 36 36">
-            <circle class="ring-bg" cx="18" cy="18" r="14.5" />
-            <circle id="ring-edits" class="ring-fg edits" cx="18" cy="18" r="14.5" stroke-dasharray="91.1" stroke-dashoffset="85" />
-          </svg>
-          <div class="thermo-copy">
-            <span class="thermo-label">Gameplay &amp; Clones</span>
-            <strong id="stat-edits">0 vol · 0 clones</strong>
-            <span id="stat-bricks" class="thermo-sub">0 briques SDF actives</span>
-          </div>
-        </div>
-
-        <div class="thermo-pill compact" title="Cadence de rendu et temps de tri de profondeur O(N)">
-          <div class="thermo-copy">
-            <span class="thermo-label">Moteur</span>
-            <strong id="stat-fps">60 FPS</strong>
-            <span id="stat-sort" class="thermo-sub">Tri 0.4 ms</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- Aide contextuelle -->
-      <footer id="controls-hint" aria-label="Raccourcis souris et clavier">
-        <span><kbd>1–5</kbd> Modes</span>
-        <span><kbd>Tab</kbd> Jouer / Possess</span>
-        <span><kbd>Clic G</kbd> Appliquer</span>
-        <span><kbd>Clic D</kbd> Orbite</span>
-        <span><kbd>Shift+Molette</kbd> Rayon</span>
+      <footer id="controls-hint" aria-label="Raccourcis">
+        <span id="tool-hint"></span>
+        <span><kbd>Clic droit</kbd> Tourner</span>
+        <span><kbd>Molette</kbd> Zoom</span>
       </footer>
     </div>
 
