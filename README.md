@@ -31,6 +31,8 @@ npm install
 npm run dev
 ```
 
-## Documentation
+## Documentation & Feuille de Route
 - [Catalogue des fonctionnalités originales de Dreams (PS4)](./docs/dreams-ps4-catalog.md)
+- [Plan d'architecture global (Phases 1 à 5)](./docs/high-level-plan.md)
 - [Spécifications techniques détaillées (Rendu hybride, Phases 1–3, Contrôles)](./docs/specifications-1-2-3.md)
+- [Plan d'implémentation détaillé — Phases 4 (Gadgets, Fils & Audio) & 5 (Import/Export .ply/.splat)](./docs/roadmap-phases-4-5.md)
