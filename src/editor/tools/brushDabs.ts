@@ -36,7 +36,9 @@ export function sculptDab(
     position: position.toArray(),
     quaternion: quaternion.toArray(),
     scale: [r, r, r],
-    blend: brush.blend,
+    // A fixed blend band can swallow an entire fine cut or swell a thin
+    // line. Keep the existing blend at normal radii and taper it below .08.
+    blend: brush.blend * Math.min(1, (r / .08) ** 2),
     color,
     ...material,
   }));

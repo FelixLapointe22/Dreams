@@ -1,6 +1,6 @@
 import type { Vector3 } from 'three';
 import type { SplatRange } from './splatRanges.ts';
-import { SPLAT_STRIDE } from './layout.ts';
+import { SPLAT_STRIDE, PREVIEW_FLAG } from './layout.ts';
 
 const SORT_BUCKETS = 4096;
 
@@ -45,9 +45,16 @@ export class DepthSorter {
     let max = -Infinity;
     let count = 0;
     for (const range of ranges) {
+      const shift = range.translation?.dot(direction) ?? 0;
+      // Dotting each original centre with Mᵀ·direction is equivalent to
+      // transforming all selected splats, with one matrix product per run.
+      const m = range.linear?.elements;
+      const dx = m ? m[0] * x + m[1] * y + m[2] * z : x;
+      const dy = m ? m[3] * x + m[4] * y + m[5] * z : y;
+      const dz = m ? m[6] * x + m[7] * y + m[8] * z : z;
       const end = (range.start + range.count) * 3;
       for (let off = range.start * 3; off < end; off += 3) {
-        const depth = centers[off] * x + centers[off + 1] * y + centers[off + 2] * z;
+        const depth = centers[off] * dx + centers[off + 1] * dy + centers[off + 2] * dz + shift;
         depths[count++] = depth;
         if (depth < min) min = depth;
         if (depth > max) max = depth;
@@ -73,9 +80,10 @@ export class DepthSorter {
     // order so equal depths blend identically across edits and camera moves.
     let i = 0;
     for (const range of ranges) {
+      const flag = range.translation ? PREVIEW_FLAG : 0;
       const end = range.start + range.count;
       for (let id = range.start; id < end; id++) {
-        order[counts[buckets[i++]]++] = id;
+        order[counts[buckets[i++]]++] = id | flag;
       }
     }
   }

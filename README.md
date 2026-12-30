@@ -7,7 +7,7 @@ Modelez un paysage, peignez les surfaces et explorez votre création en 3D dans 
 Le jardin s’ouvre directement dans la vue 3D. Choisissez l’un des six modes dans la barre du bas. La palette à gauche donne accès à ses commandes principales. Un deuxième appui sur le mode actif ou un appui long sur son icône ouvre tous ses réglages. Touchez la croix ou le décor pour fermer la fiche. Le toucher de fermeture laisse la scène intacte.
 
 - **Au doigt**, choisissez **Créer** pour tracer ou **Vue** pour tourner la caméra. Pincez à deux doigts pour zoomer et déplacez les deux doigts ensemble pour recadrer. Un second doigt annule le trait en cours.
-- **Au Pencil**, la pointe dessine et un doigt déplace la caméra en mode automatique. Le pouce peut modifier le rayon pendant le trait. Touchez la valeur du rayon pour saisir un nombre entre 0,08 et 2,20.
+- **Au Pencil**, la pointe dessine et un doigt déplace la caméra en mode automatique. Le pouce peut modifier le rayon pendant le trait. Touchez la valeur du rayon pour saisir un nombre entre **0,01 et 2,20**. Le premier quart du curseur couvre **0,01 à 0,08**. Le milieu correspond à **0,46**.
 - **Tampon et Objets** gardent un aperçu au lever du doigt. Ajustez-le, puis choisissez **Poser**, **Creuser** ou **Annuler**. Pour une série, choisissez **Deux points** et touchez ses deux extrémités.
 - **Réglages** en haut à droite permet de placer la palette de l’autre côté, de changer de profil tactile, de fixer le rayon au Pencil ou de recentrer la caméra.
 - Le **nom du projet** ouvre la galerie, l’import, l’export et la liste des scènes de départ. Les flèches à sa droite annulent et rétablissent les changements.
@@ -61,7 +61,7 @@ En jeu, faites glisser le doigt sur la scène pour orienter la caméra. Le menu 
 2. Touchez **Terminer**. Le modèle rejoint **Mes objets** et un premier exemplaire apparaît au centre de la vue. Faites-le glisser pour le déplacer.
 3. Touchez **Dupliquer** pour créer une copie liée. **Modifier** propose de changer **cet objet seulement**, ce qui crée une variante indépendante, ou **les exemplaires liés** de cette scène. Chaque exemplaire garde ses réglages et ses connexions aux gadgets. **Réglages → Capacité** estime le coût des copies pendant la modification.
 
-Pour réunir des formes déjà dessinées, ouvrez **Objets → Grouper**. Si un exemplaire est sélectionné, touchez **Placer** ou ouvrez **Ajuster → Grouper**. Touchez les formes dans la vue, ou ouvrez **Formes** pour cocher les volumes, les creux et les traits de peinture. Les nouveaux tracés continus se sélectionnent en un seul geste. Incluez les creux et la peinture qui doivent suivre le volume. **Grouper** ouvre le plateau. **Terminer** remplace la sélection à son emplacement d’origine. Les objets déjà placés, les scans et les gadgets restent dans la scène.
+Pour réunir des formes déjà dessinées, ouvrez **Objets → Grouper**. Si un exemplaire est sélectionné, touchez **Placer** ou ouvrez **Ajuster → Grouper des formes**. Touchez les formes dans la vue, ou ouvrez **Formes** pour cocher les volumes, les creux et les traits de peinture. Les nouveaux tracés continus se sélectionnent en un seul geste. Incluez les creux et la peinture qui doivent suivre le volume. **Grouper** ouvre le plateau. **Terminer** remplace la sélection à son emplacement d’origine. Les objets déjà placés, les scans et les gadgets restent dans la scène.
 
 L’atelier a son propre historique. La croix revient à la scène sans appliquer les changements. Une fois revenu dans la scène, **Annuler** défait toute l’opération en une fois. La bibliothèque reste indépendante de cet historique.
 
@@ -72,6 +72,33 @@ Ouvrez **Objets → Mes objets** et touchez **Modifier** sous la vignette. L’a
 Pour ajouter un exemplaire, touchez **Placer** sous la vignette, puis touchez la scène et confirmez **Poser**. L’exemplaire est alors sélectionné. Pour en poser plusieurs à la suite, activez **Placer** dans la palette de gauche. **Série** règle le nombre et la courbure des copies.
 
 La bibliothèque est locale à ce navigateur et à cette adresse. Retirer une vignette conserve les exemplaires présents dans les scènes. Un projet JSON contient les modèles qu’il utilise. Après ouverture sur un autre appareil, choisissez **Mes objets → Dans cette scène uniquement → Garder** pour les ajouter à sa bibliothèque.
+
+### Déplacer plusieurs objets
+
+Dans **Objets → Plusieurs**, touchez les pièces à déplacer. Une coche marque chaque pièce choisie. Touchez une pièce à nouveau pour la retirer. Le compteur au-dessus des six modes ouvre la **Liste**, pratique pour atteindre les pièces masquées. **Tout** et **Aucun** agissent sur le niveau ouvert, y compris les scans, les groupes et les copies liées. Les formes de **Modeler** et les gadgets gardent leurs propres outils.
+
+- Glissez une pièce cochée pour déplacer la sélection en conservant les écarts. Dans **Liste**, choisissez **Sol** ou **Plan de vue**. Un deuxième doigt ou **Échap** interrompt le déplacement. **Annuler** et **Rétablir** agissent sur tout le geste.
+- Après une pose en **Série**, les exemplaires créés sont sélectionnés ensemble. Si **Placer** reste actif pour enchaîner les poses, touchez **Sélectionner la série** pour reprendre la dernière.
+- À la souris, utilisez **Maj + clic** pour ajouter ou retirer une pièce, **Ctrl/⌘ + A** pour tout sélectionner et **Maj + glisser** pour déplacer dans le plan de vue.
+- **Sélect.** ou la croix de la barre revient à la sélection simple. S’il reste une seule pièce ou un seul groupe, il reste sélectionné. La sélection elle-même est temporaire.
+
+### Transformer et dupliquer ensemble
+
+Avec plusieurs objets cochés ou un groupe sélectionné, tirez la **flèche orange** pour tourner librement autour du centre commun. La **double flèche verte** agrandit ou réduit les pièces et leurs écarts dans la même proportion. Le centre correspond à la moyenne des points d’ancrage des pièces. Chaque pièce garde ses proportions locales.
+
+- Touchez une poignée pour ouvrir **Transformer ensemble**. Les angles X, Y et Z et le facteur de taille partent de la pose actuelle. La position X, Y et Z indique le centre dans la scène. Pour éviter de déformer l’ensemble, la taille s’arrête dès qu’un exemplaire atteint sa limite.
+- Vérifiez l’aperçu. **Réinitialiser** revient à la pose initiale, **Appliquer** valide tous les réglages en une fois et fermer la fiche abandonne l’aperçu.
+- **Dupliquer** sélectionne les copies à côté des originaux. Elles gardent les mêmes modèles, teintes, proportions et sous-groupes. Les gadgets restent reliés aux originaux. Si la scène manque de place, la copie entière est refusée.
+- Touchez le compteur puis **Supprimer la sélection** pour retirer les pièces après confirmation. **Annuler** rétablit les objets, leurs groupes et les connexions.
+
+### Groupes de la scène
+
+Dans **Objets → Plusieurs**, choisissez au moins deux éléments et touchez **Grouper**. Touchez le nom du groupe au-dessus des six modes pour le renommer. **Sélect.** permet ensuite de récupérer tout le groupe en touchant une de ses pièces. Le groupe figure dans les sauvegardes locales et les projets JSON.
+
+- **Entrer** permet de choisir une pièce, de la déplacer, de modifier son modèle ou d’étirer un de ses axes. Les autres objets placés s’estompent. Les nouvelles pièces rejoignent le groupe ouvert. **Sortir** remonte d’un niveau en sélectionnant le groupe. Les groupes peuvent contenir des sous-groupes.
+- Sélectionnez un groupe et des pièces voisines dans **Plusieurs**, puis **Ajouter au groupe**. Pour en sortir une pièce, entrez dans le groupe, choisissez la pièce, puis **Ajuster → Retirer du groupe**. Si une seule pièce reste, elle revient automatiquement au niveau supérieur.
+- **Dissocier** libère les membres sur place, en gardant leurs éventuels sous-groupes. Pour réunir des volumes et de la peinture dans un nouveau modèle de **Mes objets**, utilisez **Grouper des formes**.
+- Au clavier dans **Objets**, utilisez **Ctrl/⌘ + G** pour grouper, **Ctrl/⌘ + Maj + G** pour dissocier et **Ctrl/⌘ + D** pour dupliquer. **Échap** ferme d’abord la fiche ou quitte la sélection multiple, puis permet de sortir d’un groupe.
 
 ### Transformer un exemplaire
 
@@ -84,6 +111,8 @@ Dans **Objets**, touchez un exemplaire dans la scène. Si vous êtes en train de
 - Chaque geste validé se défait en une fois. Posez un deuxième doigt pour abandonner le geste et reprendre la caméra. Au clavier, **Échap** annule le geste et **Maj** règle l’angle par pas de 15° ou la taille par pas de 0,10 ×. Les autres exemplaires gardent leurs transformations.
 
 ### Précision de la sculpture
+
+Pour les détails, zoomez sur la surface, puis essayez **0,02** ou **0,01** dans **Modeler**. Le moteur réduit la fusion et ajoute des points localement pour conserver les traits fins et les creux. Un trait très fin peut occuper moins d’un pixel dans une vue éloignée. **Peindre** suit lui aussi ces petits rayons.
 
 Les cinq scènes de départ s’ouvrent à **1,00 ×**. Maintenez **Modeler** enfoncé, puis ouvrez **Précision de la scène** au bas de la fiche. Montez jusqu’à **1,55 ×** pour affiner les contours ou descendez à **0,40 ×** pour retrouver l’espacement de l’ancien 1 ×. L’éditeur recalcule toute la sculpture au relâchement. **Annuler** rétablit la précision précédente.
 
@@ -107,7 +136,17 @@ Le [guide de la phase 4](./docs/roadmap-phases-4-5.md#utiliser-le-mode-logic) d�
 
 ### Phase 5 — Scans 3DGS, fichiers et galerie locale
 
-L’import accepte les PLY non compressés et le SPLAT de 32 octets par gaussienne. Par défaut, l’éditeur adapte le scan à une étendue de 2,4 m et propose de le réduire si le budget est insuffisant. Vérifiez le nombre de points conservés avant de confirmer. Décochez les options dans **Fichiers et créations** pour conserver les coordonnées d’origine ou refuser une réduction. Les collisions reposent sur une grille de 32³ cellules. Les détails fins et les surfaces transparentes peuvent être traversés.
+Touchez le **nom du projet → Importer → Choisir ou déposer un fichier** ou déposez un PLY non compressé ou un SPLAT dans la vue. Avant de valider, faites tourner l’aperçu avec un doigt et pincez pour examiner un détail. **Recentrer** rétablit le cadrage. Le zoom de l’aperçu ne change pas la taille de l’objet.
+
+- **Maillage PLY**. L’éditeur répartit les points sur les faces selon leur aire. Il interpole les couleurs des sommets et suit le relief. Même un polygone à quatre sommets peut fournir une surface détaillée.
+- **Nuage PLY**. L’espacement local détermine la taille des points. Sans normales dans le fichier, l’éditeur estime l’orientation des surfaces suffisamment régulières.
+- **PLY gaussien ou SPLAT**. La taille relative et l’orientation des gaussiennes sont conservées. Vous pouvez réduire le nombre de points, dans la limite des données du fichier.
+
+Choisissez **Léger** (jusqu’à 50 000 points), **Équilibré** (jusqu’à 150 000) ou **Maximum**. Le curseur et le champ **Points à importer** permettent un réglage précis. L’aperçu et le nombre de places restantes se mettent à jour. **Équilibré** est proposé pour les maillages. Les autres fichiers s’ouvrent à la résolution maximale disponible. La scène entière peut contenir 500 000 points.
+
+**Importer** ajoute le scan dans **Objets** et sélectionne sa première copie. Une annulation retire l’import. Le JSON conserve les points convertis. Pour changer la résolution d’un ancien scan, réimportez son fichier source.
+
+Dans **Fichiers et créations**, décochez **Adapter le scan à la scène** pour conserver les coordonnées d’origine au lieu d’ajuster le modèle à 2,4 m. L’autre option permet de refuser les nuages qui dépassent la capacité restante. Les collisions reposent sur une grille de 32³ cellules. Les détails fins et les surfaces transparentes peuvent être traversés.
 
 La galerie utilise IndexedDB et reste propre au navigateur et à l’adresse du site. Le [guide de la phase 5](./docs/roadmap-phases-4-5.md#utiliser-les-fichiers) décrit les formats, les limites du rendu et les métadonnées de remix.
 

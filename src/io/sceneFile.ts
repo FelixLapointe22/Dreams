@@ -19,14 +19,14 @@ export function remix(parent: Genealogy): Genealogy {
 
 // Preserve the exact float data and omit derived collision grids. Base64 chunks
 // must align with triples of bytes so only the final chunk contains padding.
-function pack({ id, name, sourceCount, data }: ScanSource): StoredScan {
+function pack({ id, name, sourceCount, sourceFaces, data }: ScanSource): StoredScan {
   const bytes = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   const chunkSize = 3 * 8192;
   const chunks: string[] = [];
   for (let i = 0; i < bytes.length; i += chunkSize) {
     chunks.push(btoa(String.fromCharCode(...bytes.subarray(i, i + chunkSize))));
   }
-  return { id, name, sourceCount, encoding: SCAN_ENCODING, data: chunks.join('') };
+  return { id, name, sourceCount, ...(sourceFaces ? { sourceFaces } : {}), encoding: SCAN_ENCODING, data: chunks.join('') };
 }
 
 function unpack(scan: StoredScan): ScanAsset {
@@ -37,7 +37,7 @@ function unpack(scan: StoredScan): ScanAsset {
     throw new Error('Scène invalide (encodage du scan).');
   }
   const count = bytes.length / (Float32Array.BYTES_PER_ELEMENT * SPLAT_STRIDE);
-  check(count > 0 && Number.isInteger(count) && scan.sourceCount >= count, 'nombre de splats');
+  check(count > 0 && Number.isInteger(count) && (scan.sourceFaces || scan.sourceCount >= count), 'nombre de splats');
   const data = new Float32Array(count * SPLAT_STRIDE);
   const dst = new Uint8Array(data.buffer);
   for (let i = 0; i < bytes.length; i++) dst[i] = bytes.charCodeAt(i);
@@ -48,7 +48,8 @@ function unpack(scan: StoredScan): ScanAsset {
       vectorLength(data, i + Field.ux) > 0 &&
       vectorLength(data, i + Field.vx) > 0, 'géométrie du scan');
   }
-  return buildScanAsset({ id: scan.id, name: scan.name, sourceCount: scan.sourceCount, data });
+  const { id, name, sourceCount, sourceFaces } = scan;
+  return buildScanAsset({ id, name, sourceCount, ...(sourceFaces ? { sourceFaces } : {}), data });
 }
 
 /** v3 and early v4 projects lack one or more of the graph, scans and genealogy. */

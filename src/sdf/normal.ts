@@ -1,6 +1,6 @@
 import { evaluateField, type CompiledPrimitive } from './field.ts';
 
-const NORMAL_STEP = 0.012;
+export const NORMAL_STEP = 0.012;
 export const NORMAL_RADIUS = Math.sqrt(3) * NORMAL_STEP;
 
 /** Same tetrahedral gradient for picking, physics and projection. Accept
@@ -8,9 +8,8 @@ export const NORMAL_RADIUS = Math.sqrt(3) * NORMAL_STEP;
  * unit normal and returns the gradient magnitude in world space. */
 export function fieldNormal(
   list: readonly CompiledPrimitive[], x: number, y: number, z: number,
-  out: { x: number; y: number; z: number },
+  out: { x: number; y: number; z: number }, e = NORMAL_STEP,
 ): number {
-  const e = NORMAL_STEP;
   const d1 = evaluateField(list, x + e, y - e, z - e);
   const d2 = evaluateField(list, x - e, y - e, z + e);
   const d3 = evaluateField(list, x - e, y + e, z - e);

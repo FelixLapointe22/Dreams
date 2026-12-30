@@ -1,9 +1,11 @@
-import { SPLATS_PER_ROW, SPLAT_STRIDE } from '../layout.ts';
+import { SPLATS_PER_ROW, SPLAT_STRIDE, PREVIEW_FLAG, SURFACE_PROFILE } from '../layout.ts';
 
 export const VERTEX_SHADER = /* glsl */ `
   attribute uint aIndex;
   uniform highp sampler2D uSplats;
   uniform vec3 uCameraPos;
+  uniform vec3 uTranslation;
+  uniform mat3 uSelectionLinear;
   uniform float uTime;
   uniform float uWindStrength;
 
@@ -27,7 +29,7 @@ export const VERTEX_SHADER = /* glsl */ `
   void main() {
     // Each pair of records shares one texel between the even effect and
     // the odd center. Swizzle its two halves without padding the CPU data.
-    int id = int(aIndex);
+    int id = int(aIndex & ~${PREVIEW_FLAG}u);
     ivec2 uv = ivec2((id % ${SPLATS_PER_ROW}) * ${SPLAT_STRIDE} / 4, id / ${SPLATS_PER_ROW});
     vec4 a = texelFetch(uSplats, uv, 0);
     vec4 b = texelFetch(uSplats, uv + ivec2(1, 0), 0);
@@ -46,6 +48,11 @@ export const VERTEX_SHADER = /* glsl */ `
     vec3 center = aCenter.xyz;
     vec3 axisU = aAxisU.xyz;
     vec3 axisV = aAxisV.xyz;
+    if ((aIndex & ${PREVIEW_FLAG}u) != 0u) {
+      center = uSelectionLinear * center + uTranslation;
+      axisU = uSelectionLinear * axisU;
+      axisV = uSelectionLinear * axisV;
+    }
 
     float lenU = max(1e-5, length(axisU));
     float lenV = max(1e-5, length(axisV));
@@ -123,6 +130,25 @@ export const VERTEX_SHADER = /* glsl */ `
     vec3 finalU = mix(axisU, camRight * lenU * 0.82, grazing) * scaleMul;
     vec3 finalV = mix(axisV, camUp * lenV * 0.82, grazing) * scaleMul;
 
+    if (aAxisU.w == ${SURFACE_PROFILE}.0) {
+      if (aMaterial.y >= 0.99) {
+        // No normal available in a point-only cloud.
+        finalU = camRight * lenU;
+        finalV = camUp * lenV;
+        surfNormal = toCam;
+      } else {
+        // Keep the authored tangent plane and its transformed ellipse intact.
+        // Only widen the thin projected axis at grazing angles.
+        float spread = max(0.0, aMaterial.y - ndotv);
+        vec3 side = cross(toCam, surfNormal);
+        vec3 along = cross(surfNormal, side);
+        vec3 lift = cross(toCam, side) * spread;
+        finalU = axisU + lift * dot(along, axisU);
+        finalV = axisV + lift * dot(along, axisV);
+        if (dot(cross(dirU, dirV), toCam) < 0.0) finalV = -finalV;
+      }
+    }
+
     vec3 worldPos = center + finalU * position.x + finalV * position.y;
 
     vUv = position.xy;
@@ -174,7 +200,11 @@ export const FRAGMENT_SHADER = /* glsl */ `
 
     int pid = int(floor(vProfile + 0.5));
 
-    if (pid == 0) {
+    if (pid == ${SURFACE_PROFILE}) {
+      float r2 = dot(u, u);
+      if (r2 > 1.0) discard;
+      alpha = 1.0 - smoothstep(0.18, 1.0, r2);
+    } else if (pid == 0) {
       float r2 = dot(u, u);
       if (r2 > 1.0) discard;
       alpha = exp(-2.35 * r2) * smoothstep(1.0, 0.72, r2);

@@ -8,14 +8,14 @@ import { compileObject, type CompiledObject } from './objectGeometry.ts';
 import { partBounds, PartSelection } from './objectParts.ts';
 import type { SceneProject } from './sceneProject.ts';
 import type { EditorViewport } from './viewport/editorViewport.ts';
+import { selectionCenter } from './tools/selectionTransform.ts';
 import { ObjectStage } from './viewport/objectStage.ts';
 
 /** Look for room next to the selected object, favouring the centre of the
  * current view. Repeated duplication must not alternate between two spots. */
 function nearbyPosition(
-  selection: PlacedCloneInstance, clones: PlacedCloneInstance[], right: Vector3, target: Vector3, gap: number,
+  origin: Vector3, clones: PlacedCloneInstance[], right: Vector3, target: Vector3, gap: number,
 ): Point3 {
-  const origin = new Vector3(...selection.position);
   const forward = new Vector3(right.z, 0, -right.x);
   const occupied = new Set<string>();
   const offset = new Vector3();
@@ -216,28 +216,73 @@ export class ObjectEditor {
     return Promise.resolve(undefined);
   }
 
+  /** Navigation affects the picker only. Every structural change is one edit. */
+  groupAction(action: 'group' | 'join' | 'ungroup' | 'enter' | 'exit' | 'rename' | 'release', name = ''): void {
+    const { assembly, brush } = this.project;
+    if (!this.editor.canManageFiles || brush.mode !== 'assembly' || this.editor.logic.testing) return;
+    const { selectedGroup, groups, selection } = assembly;
+    if (action === 'exit') {
+      if (!groups.scope) return;
+      assembly.leaveGroup();
+    } else if (action === 'enter') {
+      if (!selectedGroup) return;
+      assembly.enterGroup();
+    } else {
+      if (action === 'group' && !groups.canGroup(selection) ||
+          action === 'join' && !groups.joinTarget(selection) ||
+          action === 'release' && (!groups.scope || !selection.ids.size) ||
+          (action === 'ungroup' || action === 'rename') && !selectedGroup ||
+          action === 'rename' && (!name.trim() || name.trim() === selectedGroup?.name)) return;
+      this.editor.pushUndoState();
+      if (action === 'group') assembly.groupSelection();
+      if (action === 'join') assembly.joinSelection();
+      if (action === 'ungroup') assembly.ungroupSelection();
+      if (action === 'rename') assembly.renameGroup(name);
+      if (action === 'release') assembly.releaseSelection();
+    }
+    brush.assembly.subTool = 'select';
+    this.refresh();
+  }
+
   duplicate(): void {
-    const { assembly } = this.project;
-    const original = assembly.getSelectedClone();
-    if (!original || !this.editor.canManageFiles) return;
-    const cost = assembly.splatCost(original.blueprintId, original.decorated);
+    const { assembly, brush } = this.project;
+    if (!this.editor.canManageFiles || this.editor.logic.testing || brush.mode !== 'assembly' ||
+        brush.assembly.subTool !== 'select') return;
+    const members = assembly.selectedClones;
+    if (!members.length) return;
+    const cost = members.reduce((sum, c) => sum + assembly.splatCost(c.blueprintId, c.decorated), 0);
     if (cost > this.editor.remainingSplats) {
-      this.editor.onMessage?.('Espace insuffisant pour cette copie.');
+      this.editor.onMessage?.(members.length === 1 ? 'Espace insuffisant pour cette copie.' :
+        'Espace insuffisant pour les ' + members.length + ' copies. Aucun objet ajouté.');
       return;
     }
-    const extent = assembly.object(original.blueprintId)?.bounds.getSize(new Vector3());
-    const size = localScale(original);
-    const width = extent ? Math.hypot(extent.x * size.x, extent.z * size.z) : 1.6 * Math.max(size.x, size.z);
+    const origin = selectionCenter(members);
     const right = new Vector3().setFromMatrixColumn(this.view.camera.matrixWorld, 0);
     right.y = 0;
-    const gap = MathUtils.clamp(width * .85, .35, this.view.controls.getDistance() * .28);
-    const copy = structuredClone(original);
-    copy.position = nearbyPosition(original, assembly.getClones(), right.normalize(), this.view.controls.target, gap);
-    copy.id = MathUtils.generateUUID();
+    right.normalize();
+    const forward = new Vector3(right.z, 0, -right.x);
+    const point = new Vector3();
+    let width = 0, depth = 0;
+    for (const clone of members) {
+      const extent = assembly.object(clone.blueprintId)?.bounds.getSize(new Vector3());
+      const size = localScale(clone);
+      const diameter = extent ? Math.hypot(extent.x * size.x, extent.z * size.z) : 1.6 * Math.max(size.x, size.z);
+      point.fromArray(clone.position).sub(origin);
+      width = Math.max(width, Math.abs(point.dot(right)) * 2 + diameter);
+      depth = Math.max(depth, Math.abs(point.dot(forward)) * 2 + diameter);
+    }
+    // A wide bridge is easier to pick up alongside its long edge. Constrain
+    // the offset for very large selections so the copy stays within reach.
+    const axis = width > depth * 1.25 ? forward : right;
+    const gap = MathUtils.clamp(Math.min(width, depth) * .85, .35, this.view.controls.getDistance() * .28);
+    const dest = nearbyPosition(origin, assembly.getClones(), axis, this.view.controls.target, gap);
     this.editor.pushUndoState();
-    assembly.addClones([copy]);
+    assembly.duplicateSelection(point.fromArray(dest).sub(origin));
     this.refresh();
-    if (extent) this.editor.onMessage?.(this.copies + ' exemplaires liés. Faites glisser la copie pour la déplacer.');
+    if (members.length > 1) this.editor.hint(members.length + ' copies sélectionnées. Glissez pour les déplacer.');
+    else if (assembly.object(members[0].blueprintId)) {
+      this.editor.onMessage?.(this.copies + ' exemplaires liés. Faites glisser la copie pour la déplacer.');
+    }
   }
 
   /** Bring in an immutable edition only when the user actually chooses it.

@@ -13,6 +13,7 @@ interface Press {
   start: PointerEvent;
   last: Vector2;
   started: boolean;
+  dragging?: boolean;
   adjusting: boolean;
   play: boolean;
   handle?: TransformKind;
@@ -42,7 +43,8 @@ export function bindEditorInput(
   let buffered: PointerEvent[] = [];
   const startSize = new Vector2();
   const continuous = () => brush.mode === 'paint' || (brush.mode === 'sculpt' && brush.application === 'smear');
-  const mouseStroke = () => active?.type === 'mouse' && !active.play && continuous() && strokes.active;
+  const mouseStroke = () => active?.type === 'mouse' && !active.play && strokes.active &&
+    (continuous() || strokes.movingClones);
   const placementTool = () => brush.mode === 'sculpt' && brush.application === 'stamp'
     || brush.mode === 'assembly' && !editor.objects.selection && brush.assembly.subTool === 'stamp';
 
@@ -96,7 +98,7 @@ export function bindEditorInput(
       editor.hint('Visez une sculpture pour la creuser.');
     } else {
       const result = strokes.begin(cursor, cursor.raycaster.ray,
-        camera.getWorldDirection(new Vector3()).negate(), vertical, pressure(event), editor.remainingSplats);
+        camera.getWorldDirection(new Vector3()).negate(), vertical, pressure(event), editor.remainingSplats, event.shiftKey);
       if (result === 'overBudget') editor.onMessage?.('Espace insuffisant. Retirez un objet ou réduisez la précision.');
       else preview();
     }
@@ -117,8 +119,9 @@ export function bindEditorInput(
     const pixels = radius * camera.projectionMatrix.elements[5] * rect.height / (2 * depth);
     // Half a projected radius, bounded to avoid excessive raycasts on a
     // window-sized jump. StrokeTool still enforces world-space spacing.
-    const step = Math.max(2, Math.min(10, pixels * .5));
-    const count = Math.min(64, Math.ceil(distance / step));
+    const fine = brush.radius < .08;
+    const step = Math.max(fine ? .25 : 2, Math.min(10, pixels * .5));
+    const count = Math.min(fine ? 512 : 64, Math.ceil(distance / step));
     for (let i = 1; i <= count; i++) {
       const t = i / count;
       const x = last.x + (event.clientX - last.x) * t;
@@ -151,6 +154,12 @@ export function bindEditorInput(
       buffered.push(event);
       if (distance >= 6) begin();
       return;
+    }
+    // Wait for deliberate movement before turning a selection tap into a
+    // translation. Keep last at the original press until then.
+    if (strokes.movingClones && !active.dragging) {
+      if (distance < (active.type === 'touch' ? 6 : 3)) return;
+      active.dragging = true;
     }
     // A one-pixel jitter at a silhouette can switch from a rock to the floor.
     if (strokes.active && brush.mode !== 'assembly' && distance < 2) return;
@@ -220,7 +229,7 @@ export function bindEditorInput(
       }
     }
     strokes.finish();
-    if (placement?.kind === 'stamp') editor.scheduleStrokePreview();
+    if (brush.mode === 'assembly') editor.scheduleStrokePreview();
     editor.endGesture(strokes.changed ? 'commit' : 'empty');
   }
 
@@ -336,7 +345,8 @@ export function bindEditorInput(
       // listeners still own the gesture, including over the palette and dock.
       if (event.type === 'lostpointercapture' && mouseStroke()) return;
       const released = event.type === 'pointerup';
-      if (released && !active.play && (active.handle || continuous())) move(event);
+      const selecting = brush.mode === 'assembly' && brush.assembly.subTool === 'select' && !editor.objects.selection;
+      if (released && !active.play && (active.handle || continuous() || selecting)) move(event);
       if (event.target !== dom) cursor.inside = false;
       end(!released);
     }
@@ -380,7 +390,7 @@ export function bindEditorInput(
     event.preventDefault();
     event.stopImmediatePropagation();
     if (puppet.isPossessed) puppet.handleWheel(event.deltaY);
-    else if (event.shiftKey) editor.setRadius(brush.radius * (event.deltaY < 0 ? 1.08 : .92));
+    else if (event.shiftKey) editor.stepRadius(event.deltaY < 0 ? .08 : -.08);
   }, { capture: true, passive: false, signal });
 
   window.addEventListener('keydown', event => {

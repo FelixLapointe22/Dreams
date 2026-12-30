@@ -46,7 +46,7 @@ Comparer la capture et [l’image fournie](assets/atelier-ipad.png) au même rat
 | G04 | Refaire un trait sans pression exploitable et sans survol, puis forcer le rayon constant. | Rayon maîtrisable, jamais nul par défaut. Un survol seul ne laisse aucune trace. |
 | G05 | Tracer au doigt puis interrompre par perte de capture, changement d’application ou rotation. Répéter avec un lever normal suivi de la perte de capture. À la souris, tracer rapidement en mode continu, perdre la capture et relâcher sur la barre des modes. | Un geste tactile interrompu est abandonné. Une fin normale est comptée exactement une fois. Le trait à la souris reste visible et s’annule en une fois, sans changer de mode. |
 | G06 | Alterner Créer / Vue, orbiter, utiliser la navigation à un doigt et les boutons de caméra. | Pas de marque pendant la navigation. Recentrer restaure le cadrage sans action d’historique. |
-| G07 | Déplacer la poignée hors du rail, près de Creuser. Entrer 0,46 puis 0.46. Ajuster au clavier jusqu’aux bornes. | Aucun changement d’opération. Valeur cohérente avec l’empreinte et bornes communes de 0,08 à 2,20. |
+| G07 | Déplacer la poignée hors du rail, près de Creuser. Entrer 0,46 puis 0.46. Ajuster au clavier jusqu’aux bornes. | Aucun changement d’opération. Valeur cohérente avec l’empreinte et bornes communes de 0,01 à 2,20. |
 | G08 | Poser un tampon au doigt, lever, recadrer, changer sa taille puis annuler. Recommencer et valider. | Aperçu ancré. Première tentative sans effet durable, seconde validée une fois. |
 | G09 | Faire 41 changements de contenu puis remonter l’historique de 40. Modifier ensuite la caméra puis la scène. | Limite respectée. Seul le nouveau changement de contenu efface les rétablissements. |
 
@@ -79,6 +79,8 @@ Comparer la capture et [l’image fournie](assets/atelier-ipad.png) au même rat
 | F06 | Ouvrir une autre scène avec modifications non enregistrées. Essayer Annuler, erreur de stockage et sauvegarde réussie. | La scène courante reste modifiable après chaque échec. Le succès autorise le changement. |
 | F07 | Exporter ou enregistrer juste après une longue sculpture puis annuler pendant un calcul distinct. | Vignette et géométrie complètes. Aucun retour de matière obsolète. |
 | F08 | Refuser le stockage local, vider une galerie de test et ouvrir une autre origine de test. | L’aide indique la portée locale. L’export de secours du document en mémoire reste accessible. |
+| F09 | Importer un PLY carré à quatre sommets, tourner la vue d’un demi-tour et choisir 3 781 points. Exporter puis rouvrir le JSON. | Le carré est couvert des deux côtés. Le nombre de points, les couleurs et la pose sont conservés. |
+| F10 | Passer rapidement de Léger à Maximum puis saisir une résolution. Annuler pendant le calcul. Recommencer sur un nuage sans faces. | Seul le dernier choix peut être validé. Aucun ajout après annulation. Le nuage reste limité au nombre de points du fichier. |
 
 ## Jeu et bureau
 

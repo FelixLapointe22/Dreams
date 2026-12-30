@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { evaluateField, type CompiledPrimitive, type SdfSampleResult } from './field.ts';
-import { fieldNormal } from './normal.ts';
+import { fieldNormal, NORMAL_STEP } from './normal.ts';
 
 export interface RaycastHit {
   hit: boolean;
@@ -36,7 +36,7 @@ export class SdfSurface {
     return outNormal;
   }
 
-  public raycast(origin: THREE.Vector3, direction: THREE.Vector3, maxDist = 45): RaycastHit {
+  public raycast(origin: THREE.Vector3, direction: THREE.Vector3, maxDist = 45, tolerance = .008): RaycastHit {
     const result: RaycastHit = {
       hit: false,
       point: new THREE.Vector3(),
@@ -51,14 +51,14 @@ export class SdfSurface {
       const py = origin.y + direction.y * t;
       const pz = origin.z + direction.z * t;
       const d = this.evaluateDistance(px, py, pz);
-      if (d < 0.008) {
+      if (d < tolerance) {
         result.hit = true;
         result.distance = t;
         result.point.set(px, py, pz);
-        this.evaluateNormal(px, py, pz, result.normal);
+        fieldNormal(this.compiled, px, py, pz, result.normal, Math.min(NORMAL_STEP, tolerance * 2));
         return result;
       }
-      t += Math.max(0.015, d * 0.88);
+      t += Math.max(tolerance * 1.875, d * 0.88);
       if (t > maxDist) break;
     }
     return result;

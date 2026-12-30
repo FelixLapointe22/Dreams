@@ -8,6 +8,7 @@ export type BrickPatch = Map<string, Projection | null>;
  * projection removes geometry when the last solid in a brick was carved away. */
 export function projectBricks(primitives: CompiledPrimitive[], step: number, from = 0): BrickPatch {
   const nearby: CompiledPrimitive[] = [];
+  const clipped: CompiledPrimitive[] = [];
   const indices = new Map<CompiledPrimitive, number>();
   for (let i = 0; i < primitives.length; i++) indices.set(primitives[i], i);
   const grid = samplingGrid(step);
@@ -41,8 +42,21 @@ export function projectBricks(primitives: CompiledPrimitive[], step: number, fro
           const cx = (ix + 0.5) * TILE_SIZE, cy = (iy + 0.5) * TILE_SIZE, cz = (iz + 0.5) * TILE_SIZE;
           if (from && primitiveDistance(bounds, cx, cy, cz) > influence + bounds.blend) continue;
           const d = evaluateField(primitives, cx, cy, cz, undefined, undefined, nearby, reach);
-          const tile = Math.abs(d) <= grid.radius + grid.captureBand
-            ? sampleBrick(nearby, indices, grid, ix, iy, iz) : null;
+          let tile: Projection | null = null;
+          if (Math.abs(d) <= grid.radius + grid.captureBand) {
+            // Long strokes can contain hundreds of tiny overlapping dabs.
+            // Limit their projection to the same boxes that dirty the cache.
+            clipped.length = 0;
+            const span = TILE_SIZE / 2 + padding;
+            for (const p of nearby) {
+              if (p.fineStep &&
+                (p.minX > cx + span || p.maxX < cx - span ||
+                 p.minY > cy + span || p.maxY < cy - span ||
+                 p.minZ > cz + span || p.maxZ < cz - span)) continue;
+              clipped.push(p);
+            }
+            if (clipped.length) tile = sampleBrick(clipped, indices, grid, ix, iy, iz);
+          }
           patch.set(key, tile);
         }
       }

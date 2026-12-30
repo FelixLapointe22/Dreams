@@ -176,6 +176,8 @@ export interface ScanSource {
   id: ScanId;
   name: string;
   sourceCount: number;
+  /** Meshes can generate more surface samples than the source vertex count. */
+  sourceFaces?: number;
   data: Float32Array;
 }
 
@@ -226,6 +228,13 @@ export interface AtmosphereSettings {
   windStrength: number;
 }
 
+/** Members reference placed objects or other groups. Poses stay in world space. */
+export interface CloneGroup {
+  readonly id: string;
+  readonly name: string;
+  readonly members: readonly string[];
+}
+
 export interface ScenePreset {
   id: string;
   name: string;
@@ -236,6 +245,7 @@ export interface ScenePreset {
   sculptEdits: SculptPrimitive[];
   paintStrokes: PaintStroke[];
   clones?: PlacedCloneInstance[];
+  groups?: readonly CloneGroup[];
   objects?: readonly ObjectSource[];
   logic?: LogicGraph;
 }

@@ -60,7 +60,13 @@ Sur iPad, **Choisir un fichier** est toujours disponible dans le formulaire adap
 | PLY | Ajouter un scan pris en charge au catalogue Objets. Signaler clairement un PLY compressé non pris en charge. | Géométrie statique des volumes, rubans et instances, lumière facultative. |
 | SPLAT | Ajouter un scan valide et sa première instance. Refuser un fichier incomplet. | Capture 3D statique destinée à une visionneuse compatible. |
 
-Pour un scan, afficher **Adapter à la scène** (étendue de 2,4 m) et **Adapter à la capacité disponible**. Conserver les deux options existantes cochées par défaut. Si la réduction est nécessaire, présenter les quantités avant et après puis demander **Importer la version réduite**. Si elle est refusée, garder le projet intact. Préciser que le personnage peut traverser les parties fines ou transparentes en jeu.
+Pour un scan, proposer **Adapter le scan à la scène** (étendue de 2,4 m) et **Autoriser la réduction des nuages trop denses**. Les deux options sont cochées au départ. Le choix d’un fichier et le dépôt direct ouvrent la même boîte d’import.
+
+Présenter le nom, le type détecté et les quantités d’origine. Un maillage peut produire plus de points que de sommets en répartissant les échantillons sur les faces. Un nuage ou un fichier de gaussiennes fournit au maximum son nombre de points d’origine. Dans les deux cas, la place disponible dans la scène borne le choix.
+
+À gauche, montrer le résultat de la conversion. Glisser pour tourner, pincer pour zoomer, utiliser **−**, **Recentrer** et **+** pour ajuster la vue. À droite, proposer **Léger**, **Équilibré**, **Maximum**, un curseur et le champ **Points à importer**. Sur un écran étroit, empiler l’aperçu et les réglages. Montrer en permanence la place restante et prévenir si l’import remplit la scène.
+
+Quand la résolution change, conserver le cadrage et interrompre le calcul précédent. Activer **Importer** quand le résultat correspond au choix actuel. Si un nuage est réduit, demander **Importer la version réduite**. **Annuler** revient aux fichiers en laissant le projet intact. Le personnage peut traverser les parties fines ou transparentes en jeu.
 
 Après import réussi, activer Objets, sélectionner la première instance et cadrer sa présence sans perdre le repère antérieur. Une seule annulation restaure le catalogue et les instances précédents. Un mouvement de caméra ne fait pas partie de l’historique du document.
 

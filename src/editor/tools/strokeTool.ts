@@ -2,8 +2,9 @@ import { MathUtils, Plane, Vector3, type Ray } from 'three';
 import type { PaintStroke, PlacedCloneInstance } from '../../types.ts';
 import type { SdfSurface } from '../../sdf/surface.ts';
 import type { SceneProject } from '../sceneProject.ts';
+import type { ClonePreview } from '../../splats/splatRanges.ts';
 import { coatDab, effectsDab, newPaintStroke, paintDab, sculptDab } from './brushDabs.ts';
-import { symmetryTransforms, type BrushPoint } from './brushGeometry.ts';
+import { effectiveRadius, symmetryTransforms, type BrushPoint } from './brushGeometry.ts';
 import { ColorMixer } from './colorMixer.ts';
 
 type BrushGesture =
@@ -14,18 +15,26 @@ type BrushGesture =
 type Placement =
   | { kind: 'imprint'; point: BrushPoint; pressure: number }
   | { kind: 'stamp'; start: Vector3; end: Vector3; limit: number; requested: number; preview: PlacedCloneInstance[] };
-type Gesture = BrushGesture | Placement
-  | { kind: 'move'; target: PlacedCloneInstance; offset: Vector3 };
+interface Move {
+  kind: 'move';
+  target: PlacedCloneInstance;
+  toggleOnTap: boolean;
+  anchor: Vector3 | null;
+  dragged: boolean;
+  translation?: ClonePreview;
+}
+type Gesture = BrushGesture | Placement | Move;
 
 function copyPoint(point: BrushPoint): BrushPoint {
   return { position: point.position.clone(), normal: point.normal.clone() };
 }
 
-function spacing(kind: BrushGesture['kind'], radius: number): number {
+function spacing(kind: BrushGesture['kind'], radius: number, pressure: number): number {
+  const width = effectiveRadius(kind, radius, pressure);
   switch (kind) {
-    case 'sculpt': return Math.max(0.06, radius * 0.34);
-    case 'paint': return Math.max(0.025, radius * 0.17);
-    case 'coat': case 'effects': return Math.max(0.08, radius * 0.28);
+    case 'sculpt': return Math.min(width * .75, Math.max(.06, radius * .34));
+    case 'paint': return Math.min(width * .75, Math.max(.025, radius * .17));
+    case 'coat': case 'effects': return Math.min(width * .8, Math.max(.08, radius * .28));
   }
 }
 
@@ -48,6 +57,10 @@ export class StrokeTool {
   }
 
   get active(): boolean { return !!this.gesture; }
+  get movingClones(): boolean { return this.gesture?.kind === 'move'; }
+  get translation(): ClonePreview | undefined {
+    return this.gesture?.kind === 'move' ? this.gesture.translation : undefined;
+  }
   get changed(): boolean { return this.edited; }
   get awaitingPlacement() { return this.parked; }
   get placement() {
@@ -77,6 +90,7 @@ export class StrokeTool {
 
   begin(
     point: BrushPoint, ray: Ray, viewNormal: Vector3, vertical: boolean, pressure: number, remaining: number,
+    shift = false,
   ): 'edit' | 'selection' | 'overBudget' {
     const { brush, assembly } = this.project;
     const { mode, assembly: tool } = brush;
@@ -86,14 +100,16 @@ export class StrokeTool {
     if (mode === 'assembly') {
       if (tool.subTool === 'select') {
         const target = assembly.pickClone(ray.origin, ray.direction);
-        assembly.selectedCloneId = target?.id ?? null;
+        const toggleOnTap = assembly.selection.multiple || shift;
+        if (!toggleOnTap) assembly.selectedCloneId = target?.id ?? null;
         if (!target) return 'selection';
         const normal = vertical ? viewNormal : new Vector3(0, 1, 0);
         const position = new Vector3(...target.position);
         this.plane.setFromNormalAndCoplanarPoint(normal, position);
-        const hit = ray.intersectPlane(this.plane, new Vector3());
-        if (!hit) return 'selection';
-        this.gesture = { kind: 'move', target, offset: position.sub(hit) };
+        this.gesture = {
+          kind: 'move', target, toggleOnTap, dragged: false,
+          anchor: ray.intersectPlane(this.plane, new Vector3()),
+        };
       } else {
         const cost = assembly.splatCost(tool.blueprintId);
         if (!cost || cost > remaining) return 'overBudget';
@@ -198,19 +214,35 @@ export class StrokeTool {
     g.stroke = newPaintStroke(this.project.brush);
   }
 
+  private moveClones(gesture: Move, point: Vector3): boolean {
+    gesture.dragged = true;
+    if (!gesture.anchor) return false;
+    const { assembly } = this.project;
+    let picked = false;
+    if (!gesture.translation) {
+      if (!assembly.selection.ids.has(gesture.target.id)) {
+        // A drag outside the selection must not move it. Shift-drag in
+        // single mode still picks an object and slides it in the view plane.
+        if (assembly.selection.multiple) return false;
+        assembly.selectedCloneId = gesture.target.id;
+        picked = true;
+      }
+      gesture.translation = { runs: assembly.selectedRuns(), delta: new Vector3() };
+    }
+    // Keep all authored positions unchanged until release. Only the shared
+    // delta changes during a drag, even when the selection fills the scene.
+    const delta = gesture.translation.delta.subVectors(point, gesture.anchor);
+    this.edited = delta.lengthSq() >= 1e-6;
+    if (!this.edited) delta.set(0, 0, 0);
+    return picked;
+  }
+
   /** True means the renderer needs to refresh static geometry. */
   move(point: BrushPoint, pressure: number): boolean {
     const gesture = this.gesture;
     if (!gesture) return false;
     const { brush } = this.project;
-    if (gesture.kind === 'move') {
-      const position = point.position.clone().add(gesture.offset);
-      if (position.distanceTo(new Vector3(...gesture.target.position)) < .001) return false;
-      if (!this.edited) this.checkpoint();
-      this.edited = true;
-      gesture.target.position = position.toArray();
-      return true;
-    }
+    if (gesture.kind === 'move') return this.moveClones(gesture, point.position);
     if (gesture.kind === 'stamp') {
       gesture.end = point.position.clone();
       this.updateSeries(gesture);
@@ -218,7 +250,7 @@ export class StrokeTool {
     }
     if (gesture.kind === 'imprint') return false;
     if (gesture.kind === 'paint' && !gesture.stroke.samples.length) this.last.copy(point.position);
-    else if (point.position.distanceTo(this.last) < spacing(gesture.kind, brush.radius)) return false;
+    else if (point.position.distanceTo(this.last) < spacing(gesture.kind, brush.radius, pressure)) return false;
     const changed = this.dab(gesture, point, pressure);
     if (changed) this.edited = true;
     this.last.copy(point.position);
@@ -250,6 +282,19 @@ export class StrokeTool {
     this.gesture = null;
     this.parked = null;
     this.previousAim = undefined;
+    if (gesture?.kind === 'move') {
+      const { assembly } = this.project;
+      if (gesture.toggleOnTap && !gesture.dragged) assembly.toggleClone(gesture.target.id);
+      if (gesture.translation && this.edited) {
+        this.checkpoint();
+        const { delta } = gesture.translation;
+        for (const clone of assembly.getClones()) {
+          if (!assembly.selection.ids.has(clone.id)) continue;
+          const [x, y, z] = clone.position;
+          clone.position = [x + delta.x, y + delta.y, z + delta.z];
+        }
+      }
+    }
     if (gesture?.kind === 'stamp' && gesture.preview.length) {
       this.checkpoint();
       this.project.assembly.addClones(gesture.preview);

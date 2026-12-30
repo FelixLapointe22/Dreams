@@ -8,7 +8,7 @@ const titles = {
   color: 'Couleur', movement: 'Mouvement', intensity: 'Effets', catalog: 'Catalogue',
   gadget: 'Gadgets', radius: 'Rayon du pinceau', settings: 'Réglages de l’atelier', project: 'Projet',
   library: 'Mes objets', parts: 'Formes et peinture',
-  transform: 'Transformer',
+  transform: 'Transformer', collective: 'Transformer ensemble',
 };
 type Page = keyof typeof titles;
 const inlineSections = ['section-pigment', 'section-coat-material', 'section-style-flecks'];
@@ -59,7 +59,8 @@ export class ToolSheet {
     }, { capture: true, signal });
     window.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || !this.page || document.querySelector('dialog[open]')) return;
-      if (event.target instanceof HTMLInputElement && event.target.closest('.pose-value')) return;
+      if (event.target instanceof HTMLInputElement && event.target.id === 'group-name') return;
+      if (this.page !== 'collective' && event.target instanceof HTMLInputElement && event.target.closest('.pose-value')) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       this.close(true);
@@ -144,7 +145,8 @@ export class ToolSheet {
   }
 
   open(page: Page, opener: HTMLElement): void {
-    if (this.page && page !== this.page) this.onClose?.();
+    if (page === 'collective' && this.editor.assembly.selection.ids.size < 2) return;
+    if (this.page && page !== this.page) this.leavePage();
     this.restoreSections();
     const top = page === 'project' || page === 'settings';
     const tool = page === this.editor.brush.mode;
@@ -171,12 +173,18 @@ export class ToolSheet {
     this.closeButton.focus({ preventScroll: true });
   }
 
+  private leavePage(): void {
+    this.editor.handles.adjustment = undefined;
+    this.editor.handles.invalidate();
+    this.onClose?.();
+  }
+
   close(restoreFocus = false): void {
     if (!this.page) return;
     this.page = null;
     this.root.hidden = true;
+    this.leavePage();
     if (this.opener?.matches('[data-handle]')) this.editor.handles.sync();
-    this.onClose?.();
     this.restoreSections();
     this.updateTriggers();
     if (restoreFocus) {
@@ -190,6 +198,8 @@ export class ToolSheet {
     const grouping = !!this.editor.objects.selection;
     if (brush.mode !== this.mode || puppet.isPossessed || (logic.testing && this.page === 'gadget') ||
         this.page === 'parts' && !grouping || this.page === 'assembly' && grouping ||
+        this.page === 'collective' && (this.editor.handles.adjustment?.selection !== this.editor.assembly.selection ||
+          brush.assembly.subTool !== 'select') ||
         this.page === 'transform' && (!this.editor.assembly.selectedCloneId || brush.assembly.subTool !== 'select')) this.close();
     this.mode = brush.mode;
     if (this.page === 'project') this.title.textContent = this.editor.projectName;

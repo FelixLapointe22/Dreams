@@ -74,7 +74,7 @@ test('six modes, quick pickers, long press, precise size, escape and a single sh
   const radius = page.locator('#radius-btn');
   await radius.tap();
   const input = page.locator('#radius-input');
-  for (const [value, text] of [['0,71', '0,71'], ['0.46', '0,46'], ['7', '2,20'], ['0.01', '0,08']]) {
+  for (const [value, text] of [['0,71', '0,71'], ['0.46', '0,46'], ['7', '2,20'], ['0,02', '0,02'], ['0', '0,01']]) {
     await input.fill(value);
     await input.press('Enter');
     await expect(radius).toHaveText(text);
@@ -83,7 +83,7 @@ test('six modes, quick pickers, long press, precise size, escape and a single sh
   await page.keyboard.press('Escape');
   await expect(radius).toBeFocused();
   const rail = page.locator('#rail-radius');
-  for (const [key, expected] of [['ArrowUp','0,47'],['End','2,20'],['ArrowDown','2,19'],['Home','0,08']]) {
+  for (const [key, expected] of [['ArrowUp','0,47'],['End','2,20'],['ArrowDown','2,19'],['Home','0,01']]) {
     await rail.press(key);
     await expect(rail).toHaveAttribute('aria-valuetext', expected);
     await expect(radius).toHaveText(expected);
@@ -304,6 +304,206 @@ test('place a two-point series, select by name and edit a single clone without t
   expect(adjusted.clones.at(-1)).toEqual(placed.clones.at(-1));
   for (let i = 0; i < 3; i++) await page.locator('#undo-btn').tap();
   expect(await exportProject(page)).toEqual(placed);
+});
+
+async function bridge(page, repeated = false) {
+  await page.locator('#project-btn').tap();
+  await page.locator('#preset-select').selectOption('scene-vierge');
+  await mode(page, 'assembly').tap();
+  if (repeated) await page.locator('#asm-tool-stamp').tap();
+  else {
+    await page.locator('#catalog-btn').tap();
+    await page.locator('#bp-floating-pad-btn').tap();
+  }
+  await page.locator('#asm-settings').tap();
+  const copies = page.locator('#slider-multiclone-count');
+  await copies.press('Home');
+  for (let i = 1; i < 6; i++) await copies.press('ArrowRight');
+  await page.locator('[data-series=points]').tap();
+  await closeSheet(page);
+  await page.touchscreen.tap(300, 435);
+  await page.touchscreen.tap(890, 435);
+  await expect(page.locator('#action-confirm')).toHaveText('Poser 6');
+  await page.locator('#action-confirm').tap();
+  if (repeated) {
+    await expect(page.locator('#asm-tool-stamp')).toHaveAttribute('aria-pressed', 'true');
+    await page.locator('#select-series-btn').tap();
+  }
+  await expect(page.locator('#multi-list-btn')).toHaveText('6 objets');
+  await expect(page.locator('#asm-tool-multi')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#selection-marks .selection-ticks')).toHaveAttribute('d', /^(M[^M]+){6}$/);
+  await expect(page.locator('#rotate-handle')).toBeVisible();
+  await expect(page.locator('#scale-handle')).toBeVisible();
+  await expect(page.locator('#duplicate-object-btn')).toBeHidden();
+  return exportProject(page);
+}
+
+function translation(before, after, first = 0) {
+  const delta = after.clones[first].position.map((v, i) => v - before.clones[first].position[i]);
+  expect(Math.hypot(...delta)).toBeGreaterThan(.2);
+  expect(after.clones).toHaveLength(before.clones.length);
+  for (const [index, clone] of before.clones.entries()) {
+    const moved = after.clones[index];
+    expect({ ...moved, position: clone.position }).toEqual(clone);
+    clone.position.forEach((v, i) => expect(moved.position[i]).toBeCloseTo(v + (index < first ? 0 : delta[i]), 6));
+  }
+  return delta;
+}
+
+test('move a bridge of six by touch, then five, preserving the curve and one undo per gesture', async ({ page }, info) => {
+  const original = await bridge(page);
+  expect(original.clones).toHaveLength(6);
+  const count = page.locator('#multi-list-btn');
+  const touch = await touches(page);
+  const drag = async (preview = false) => {
+    const marks = page.locator('.selection-dots');
+    await touch('Start', [890, 405]);
+    for (const point of [[855, 417], [837, 473]]) {
+      const before = await marks.getAttribute('d');
+      await touch('Move', point);
+      await expect(marks).not.toHaveAttribute('d', before);
+    }
+    const during = await marks.getAttribute('d');
+    if (preview) await page.screenshot({ path: info.outputPath('pont-apercu.png'), animations: 'disabled' });
+    await touch('End');
+    await expect(marks).toHaveAttribute('d', during);
+  };
+  await page.screenshot({ path: info.outputPath('pont-six.png'), animations: 'disabled' });
+  await drag(true);
+  const moved = await exportProject(page);
+  const delta = translation(original, moved);
+  expect(delta[1]).toBeCloseTo(0, 6);
+  await expect(count).toHaveText('6 objets');
+  await page.locator('#undo-btn').tap();
+  expect(await exportProject(page)).toEqual(original);
+  await page.locator('#redo-btn').tap();
+  expect(await exportProject(page)).toEqual(moved);
+  await page.locator('#undo-btn').tap();
+  await page.touchscreen.tap(300, 405);
+  await expect(count).toHaveText('5 objets');
+  await expect(page.locator('#selection-marks .selection-ticks')).toHaveAttribute('d', /^(M[^M]+){5}$/);
+  await expect(page.locator('#redo-btn')).toBeEnabled();
+  await page.keyboard.press('Delete');
+  await expect(page.locator('#decision-title')).toContainText('5 objets');
+  await page.locator('#decision-dialog [value=cancel]').tap();
+  expect(await exportProject(page)).toEqual(original);
+  await drag();
+  const five = await exportProject(page);
+  translation(original, five, 1);
+  await page.screenshot({ path: info.outputPath('pont-cinq.png'), animations: 'disabled' });
+  await page.locator('#undo-btn').tap();
+  await expect(count).toHaveText('5 objets');
+  expect(await exportProject(page)).toEqual(original);
+  // The second contact cancels an already visible translation.
+  await touch('Start', [890, 405]);
+  await touch('Move', [830, 450]);
+  await touch('Start', [830, 450], [510, 420]);
+  await touch('End');
+  await expect(count).toHaveText('5 objets');
+  await expect(page.locator('#redo-btn')).toBeEnabled();
+  expect(await exportProject(page)).toEqual(original);
+  await page.locator('#redo-btn').tap();
+  expect(await exportProject(page)).toEqual(five);
+});
+
+test('recover repeated placement, refine from the list and return to single-object editing', async ({ page }, info) => {
+  const placed = await bridge(page, true);
+  const count = page.locator('#multi-list-btn');
+  await page.locator('#object-dock [data-clones=none]').tap();
+  await expect(count).toHaveText('0 objet');
+  await count.tap();
+  const checks = page.locator('#clone-list input');
+  await expect(checks).toHaveCount(6);
+  await page.locator('#multi-options [data-clones=all]').tap();
+  await checks.nth(1).uncheck();
+  await expect(page.locator('#multi-count')).toHaveText('5 sur 6');
+  await expect(page.locator('#clone-list input:checked')).toHaveCount(5);
+  await expect(page.locator('#transform-options')).toBeHidden();
+  await expect(page.locator('#delete-clone-btn')).toBeHidden();
+  await page.screenshot({ path: info.outputPath('pont-liste.png'), animations: 'disabled' });
+  await closeSheet(page);
+  await expect(count).toHaveText('5 objets');
+  await page.locator('#object-dock [data-clones=none]').tap();
+  await page.touchscreen.tap(300, 405);
+  await expect(count).toHaveText('1 objet');
+  await page.locator('#leave-multi-btn').tap();
+  await expect(page.locator('#rotate-handle')).toBeVisible();
+  await expect(page.locator('#selection-marks')).toBeHidden();
+  await expect(page.locator('#duplicate-object-btn')).toBeVisible();
+  expect(await exportProject(page)).toEqual(placed);
+  await page.locator('#undo-btn').tap();
+  expect((await exportProject(page)).clones).toHaveLength(0);
+});
+
+test('Shift-click toggles without dragging, fast release moves the selection and Shift-drag keeps the view plane', async ({ page }) => {
+  const placed = await bridge(page);
+  await page.locator('#asm-tool-select').click();
+  await page.mouse.click(300, 405);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(890, 405);
+  await page.keyboard.up('Shift');
+  await expect(page.locator('#multi-list-btn')).toHaveText('2 objets');
+  await page.keyboard.press('Control+a');
+  await expect(page.locator('#multi-list-btn')).toHaveText('6 objets');
+  const device = await page.context().newCDPSession(page);
+  await device.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 300, y: 405, button: 'left', buttons: 1 });
+  await device.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 350, y: 445, button: 'left', buttons: 0 });
+  const floor = translation(placed, await exportProject(page));
+  expect(floor[1]).toBeCloseTo(0, 6);
+  await page.locator('#undo-btn').click();
+  await page.keyboard.down('Shift');
+  await page.mouse.move(300, 405);
+  await page.mouse.down();
+  await page.mouse.move(350, 445, { steps: 7 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  const view = translation(placed, await exportProject(page));
+  expect(Math.abs(view[1])).toBeGreaterThan(.1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#asm-tool-select')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('multiple selection stays compact, excludes the scenery and disappears during play', async ({ page }, info) => {
+  const initial = await exportProject(page);
+  await mode(page, 'assembly').tap();
+  await page.locator('#asm-tool-multi').tap();
+  await page.locator('#object-dock [data-clones=all]').tap();
+  const count = page.locator('#multi-list-btn');
+  await expect(count).toHaveText(initial.clones.length + ' objets');
+  await expect(page.locator('#undo-btn')).toBeDisabled();
+  await expect(page.locator('#selection-marks')).toBeVisible();
+  await openFiles(page);
+  const selected = await download(page, 'splat');
+  await page.locator('#close-files').tap();
+  await page.locator('#object-dock [data-clones=none]').tap();
+  await openFiles(page);
+  const unselected = await download(page, 'splat');
+  await page.locator('#close-files').tap();
+  expect(selected.equals(unselected)).toBe(true);
+  await page.locator('#object-dock [data-clones=all]').tap();
+  await page.locator('#possess-play-btn').tap();
+  await expect(page.locator('#selection-marks')).toBeHidden();
+  await expect(page.locator('#object-dock')).toBeHidden();
+  await page.locator('#unpossess-btn').tap();
+  await expect(count).toBeVisible();
+  for (const [width, height] of [[1194,834], [834,1194], [1024,768], [390,844], [320,568], [320,520], [844,390]]) {
+    await page.setViewportSize({ width, height });
+    const palette = await page.locator('#palette').boundingBox();
+    const dock = await page.locator('#object-dock').boundingBox();
+    expect(dock.x).toBeGreaterThanOrEqual(0);
+    expect(dock.x + dock.width).toBeLessThanOrEqual(width);
+    expect(palette.y + palette.height <= dock.y || palette.x + palette.width <= dock.x).toBe(true);
+    await count.tap();
+    await expect(page.locator('#clone-list input:checked')).toHaveCount(initial.clones.length);
+    expect(await page.locator('#sheet-body').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await closeSheet(page);
+    if (width === 834 || height === 568) {
+      await page.screenshot({ path: info.outputPath('selection-' + width + '.png'), animations: 'disabled' });
+    }
+  }
+  expect(await exportProject(page)).toEqual(initial);
+  await mode(page, 'sculpt').tap();
+  await expect(page.locator('#selection-marks')).toBeHidden();
 });
 
 test('the gadget palette adds a timer, wires a destination, tests and records a sky keyframe', async ({ page }) => {
@@ -642,7 +842,7 @@ test('a scan over the limit needs explicit approval and can be undone as one ope
   };
   const input = page.locator('#scene-file');
   const choose = () => input.setInputFiles(fixture);
-  const dialog = page.locator('#decision-dialog');
+  const dialog = page.locator('#scan-dialog');
   await page.locator('#scan-reduce').uncheck();
   await choose();
   await expect(page.locator('#file-status')).toContainText('Activez la réduction');
@@ -651,6 +851,9 @@ test('a scan over the limit needs explicit approval and can be undone as one ope
   await expect(dialog).toContainText('Jardin dense.splat');
   const budget = (await page.locator('#file-budget').innerText()).replace(/\D/g, '');
   expect((await dialog.innerText()).replace(/\D/g, '')).toContain(budget);
+  await expect(page.locator('#scan-samples')).toHaveValue(budget);
+  await expect(page.locator('#scan-max')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#scan-budget')).toContainText('pleine');
   await dialog.getByText('Annuler').tap();
   await expect(page.locator('#files-dialog')).toBeVisible();
   await expect(page.locator('#file-status')).toContainText('Import annulé');

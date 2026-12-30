@@ -39,7 +39,9 @@ export class EditorCursor implements BrushPoint {
       return;
     }
 
-    const surface = (drag?.dragSurface ?? sdf).raycast(ray.origin, ray.direction, MAX_PICK_DISTANCE);
+    // Keep the contact error below the radius of a fine incision.
+    const tolerance = mode === 'assembly' || mode === 'logic' ? .008 : Math.min(.008, this.project.brush.radius * .08);
+    const surface = (drag?.dragSurface ?? sdf).raycast(ray.origin, ray.direction, MAX_PICK_DISTANCE, tolerance);
     if ((placingScan || mode === 'logic' || mode === 'paint' || mode === 'coat') && surfaceSnap) {
       const hit = assembly.raycastClones(ray, surface.hit ? surface.distance : MAX_PICK_DISTANCE);
       if (hit) {

@@ -50,3 +50,23 @@ test('file tasks preserve editable data, transfer disposable buffers and always 
   await assert.rejects(runFileTask('save', { scene: { ...scene, invalid: () => {} } }), { name: 'DataCloneError' });
   assert.equal(terminated, 6);
 });
+test('cancelling a resolution change terminates the pending worker and skips cancelled jobs', async t => {
+  const original = globalThis.Worker;
+  t.after(() => {
+    if (original) globalThis.Worker = original;
+    else delete globalThis.Worker;
+  });
+  let started = 0, stopped = 0;
+  globalThis.Worker = class {
+    postMessage() { started++; }
+    terminate() { stopped++; }
+  };
+  const controller = new AbortController();
+  const request = { file: new File(['ply'], 'large.ply'), format: 'ply', options: { samples: 50000 } };
+  const first = runFileTask('scan', request, controller.signal);
+  controller.abort();
+  await assert.rejects(first, { name: 'AbortError' });
+  await assert.rejects(runFileTask('scan', request, controller.signal), { name: 'AbortError' });
+  assert.equal(started, 1);
+  assert.equal(stopped, 1);
+});

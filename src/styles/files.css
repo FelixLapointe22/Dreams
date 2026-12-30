@@ -1,5 +1,5 @@
 /* Documents and the local creation library */
-#files-dialog {
+:is(#files-dialog, #scan-dialog) {
   width: min(854px, calc(100vw - 24px));
   max-width: none;
   max-height: calc(100dvh - 28px);
@@ -13,7 +13,7 @@
   font-size: 14px;
 }
 
-#files-dialog[open] {
+:is(#files-dialog, #scan-dialog)[open] {
   display: flex;
   flex-direction: column;
 }
@@ -23,7 +23,7 @@
   backdrop-filter: blur(5px);
 }
 
-#files-dialog :focus-visible {
+:is(#files-dialog, #scan-dialog) :focus-visible {
   outline: 2px solid var(--peach);
   outline-offset: 2px;
 }

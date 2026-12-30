@@ -12,7 +12,7 @@ import {
 import { screenCoverage } from './coverage.ts';
 import { BrickPacking } from './brickPacking.ts';
 import { SplatAtlas } from './splatAtlas.ts';
-import { SplatRanges } from './splatRanges.ts';
+import { SplatRanges, type ClonePreview } from './splatRanges.ts';
 import { writePaintSplats, type PackedStroke } from './paintSplats.ts';
 import { SKYDOME_VERT, SKYDOME_FRAG } from './shaders/sky.ts';
 import { VERTEX_SHADER, FRAGMENT_SHADER } from './shaders/splat.ts';
@@ -58,6 +58,37 @@ const SKY_THEMES: Record<SkyThemeId, SkyPalette> = {
 
 type CloneWriter = (data: Float32Array, start: number, limit: number, reuse: CloneReuse) => number;
 
+export function createSplatMaterial(texture: THREE.DataTexture): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: VERTEX_SHADER,
+    fragmentShader: FRAGMENT_SHADER,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.OneFactor,
+    blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    uniforms: {
+      uSplats: { value: texture },
+      uSelectionLinear: { value: new THREE.Matrix3() },
+      uTranslation: { value: new THREE.Vector3() },
+      uCameraPos: { value: new THREE.Vector3() },
+      uTime: { value: 0 },
+      uWindStrength: { value: 0.85 },
+      uSunDir: { value: new THREE.Vector3(0.62, 0.78, 0.44).normalize() },
+      uSunColor: { value: SKY_THEMES.dusk.sun.clone() },
+      uSkyColor: { value: new THREE.Color('#6f8aa3') },
+      uGroundColor: { value: new THREE.Color('#3b2c23') },
+      uFogColor: { value: SKY_THEMES.dusk.fog.clone() },
+      uSunIntensity: { value: 1.05 },
+      uFogDensity: { value: 0.28 },
+      uStudioLighting: { value: 0.0 },
+    },
+  });
+}
+
 export class HybridSplatRenderer {
   public readonly mesh: THREE.Mesh;
   public readonly skyDome: THREE.Mesh;
@@ -96,32 +127,7 @@ export class HybridSplatRenderer {
     this.skyDome.frustumCulled = false;
     this.skyDome.renderOrder = -10;
 
-    this.material = new THREE.ShaderMaterial({
-      vertexShader: VERTEX_SHADER,
-      fragmentShader: FRAGMENT_SHADER,
-      transparent: true,
-      depthTest: true,
-      depthWrite: false,
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.OneFactor,
-      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-      uniforms: {
-        uSplats: { value: this.atlas.texture },
-        uCameraPos: { value: new THREE.Vector3() },
-        uTime: { value: 0 },
-        uWindStrength: { value: 0.85 },
-        uSunDir: { value: new THREE.Vector3(0.62, 0.78, 0.44).normalize() },
-        uSunColor: { value: SKY_THEMES.dusk.sun.clone() },
-        uSkyColor: { value: new THREE.Color('#6f8aa3') },
-        uGroundColor: { value: new THREE.Color('#3b2c23') },
-        uFogColor: { value: SKY_THEMES.dusk.fog.clone() },
-        uSunIntensity: { value: 1.05 },
-        uFogDensity: { value: 0.28 },
-        uStudioLighting: { value: 0.0 },
-      },
-    });
+    this.material = createSplatMaterial(this.atlas.texture);
 
     this.mesh = new THREE.Mesh(this.atlas.geometry, this.material);
     this.mesh.frustumCulled = false;
@@ -268,15 +274,22 @@ export class HybridSplatRenderer {
     this.atlas.changed(avatar.start, avatar.count);
   }
 
-  public update(camera: THREE.Camera, elapsedSeconds: number): void {
+  public update(camera: THREE.Camera, elapsedSeconds: number, preview?: ClonePreview): void {
     this.material.uniforms.uCameraPos.value.copy(camera.position);
     this.material.uniforms.uTime.value = elapsedSeconds;
     this.skyDome.position.copy(camera.position);
 
     const direction = camera.getWorldDirection(this.cameraDirection);
-    this.coverage = screenCoverage(camera, this.atlas.data, this.ranges.drawOrder, this.sceneCount);
+    const ranges = preview ? this.ranges.preview(preview) : this.ranges.drawOrder;
+    if (preview) {
+      this.material.uniforms.uTranslation.value.copy(preview.delta);
+      const basis: THREE.Matrix3 = this.material.uniforms.uSelectionLinear.value;
+      if (preview.linear) basis.copy(preview.linear);
+      else basis.identity();
+    }
+    this.coverage = screenCoverage(camera, this.atlas.data, ranges, this.sceneCount);
     const t0 = performance.now();
-    if (this.atlas.update(direction, this.ranges.drawOrder)) {
+    if (this.atlas.update(direction, ranges)) {
       this.lastSortMs = performance.now() - t0;
     }
   }

@@ -13,7 +13,9 @@ self.onmessage = ({ data }: MessageEvent<ProjectionRequest>) => {
   const patch = projectBricks(primitives, data.step, data.from);
   const transfer: Transferable[] = [];
   for (const p of patch.values()) {
-    if (p) transfer.push(p.samples.buffer, p.weights.offsets.buffer, p.weights.values.buffer);
+    if (!p) continue;
+    transfer.push(p.samples.buffer, p.weights.offsets.buffer, p.weights.values.buffer);
+    if (p.levels) transfer.push(p.levels.buffer);
   }
   self.postMessage(patch, { transfer });
 };

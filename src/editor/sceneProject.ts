@@ -1,7 +1,7 @@
 import { InteractionSettings } from './interactionSettings.ts';
 import type { LogicGraph, Point3 } from '../logic/logicTypes.ts';
 import type {
-  AssemblyToolSettings, AtmosphereSettings, CsgOp, ElementCatalogId, ObjectSource, PaintStroke,
+  AssemblyToolSettings, AtmosphereSettings, CloneGroup, CsgOp, ElementCatalogId, ObjectSource, PaintStroke,
   PlacedCloneInstance, ScenePreset, SculptPrimitive,
 } from '../types.ts';
 import type { ScanAsset } from '../io/scanCollision.ts';
@@ -11,6 +11,7 @@ import type { ProjectionQueue } from '../sdf/projectionQueue.ts';
 import { createDraft, prepareObject, type ObjectDraft, type ObjectRequest } from './objectDraft.ts';
 import { geometryCount } from './objectGeometry.ts';
 import { AssemblySystem } from './assemblySystem.ts';
+import { insertMembers, type CloneSelection } from './cloneGroups.ts';
 import { createAtmosphereSettings, createBrushSettings, createGuideSettings } from './editorSettings.ts';
 
 const HISTORY_LIMIT = 40;
@@ -30,7 +31,8 @@ interface Snapshot {
   clones: PlacedCloneInstance[];
   logic: LogicGraph;
   selectedGadgetId: string | null;
-  selectedCloneId: string | null;
+  cloneSelection: CloneSelection;
+  groups: readonly CloneGroup[];
   blueprintId: ElementCatalogId;
   scans: readonly ScanAsset[];
   objects: readonly ObjectSource[];
@@ -136,8 +138,9 @@ export class SceneProject {
     }
     this.focus(change?.surface ?? sdf);
     this.paintStrokes = change?.strokes ?? before.paintStrokes;
-    this.assembly.selectedCloneId = change?.selected ?? before.selectedCloneId;
-    this.assembly.setClones(change?.clones ?? before.clones);
+    const groups = change?.selected ? insertMembers(before.groups, before.cloneSelection.scope, [change.selected]) : before.groups;
+    this.assembly.setClones(change?.clones ?? before.clones, before.cloneSelection, groups);
+    if (change?.selected) this.assembly.selectedCloneId = change.selected;
     Object.assign(this.atmosphere, before.atmosphere);
     this.brush.sculptureDetail = before.detail;
     this.brush.mode = 'assembly';
@@ -170,15 +173,14 @@ export class SceneProject {
     Object.assign(this.atmosphere, scene.atmosphere);
     this.sdf.setPrimitives(scene.sculptEdits, scene.sculptureDetail);
     this.paintStrokes = structuredClone(scene.paintStrokes);
-    this.assembly.setClones(scene.clones ?? []);
-    this.assembly.selectedCloneId = null;
+    this.assembly.setClones(scene.clones ?? [], undefined, scene.groups);
   }
 
   /** Scans are immutable shared sources. Their collision grids are derived data. */
   document(logic: AuthoredLogic): SceneDocument {
     if (this.studio) throw new Error('Terminez votre objet avant d’enregistrer la scène.');
     const clones = this.assembly.getClones();
-    const scans = this.assembly.scans.map(({ id, name, sourceCount, data }) => ({ id, name, sourceCount, data }));
+    const scans = this.assembly.scans.map(({ grid, radius, ...source }) => source);
     const elements = [...new Set([...clones.map(c => c.blueprintId), ...scans.map(s => s.id)])];
     const objects = this.assembly.objects.filter(source => elements.includes(source.id));
     return {
@@ -189,6 +191,7 @@ export class SceneProject {
       atmosphere: this.atmosphere, sculptureDetail: this.brush.sculptureDetail,
       sculptEdits: this.sdf.getPrimitives(), paintStrokes: this.paintStrokes, clones, scans,
       ...(objects.length ? { objects } : {}),
+      ...(this.assembly.groups.records.length ? { groups: this.assembly.groups.records } : {}),
     };
   }
 
@@ -228,7 +231,8 @@ export class SceneProject {
       clones: structuredClone(this.assembly.getClones()),
       logic: structuredClone(logic.graph),
       selectedGadgetId: logic.selectedId,
-      selectedCloneId: this.assembly.selectedCloneId,
+      cloneSelection: this.assembly.selection,
+      groups: this.assembly.groups.records,
       blueprintId: this.brush.assembly.blueprintId,
       scans: this.assembly.scans,
       objects: this.assembly.objects,
@@ -279,8 +283,7 @@ export class SceneProject {
     this.assembly.setScans(entry.scans);
     this.assembly.setObjects(entry.objects);
     this.brush.assembly.blueprintId = entry.blueprintId;
-    this.assembly.selectedCloneId = entry.selectedCloneId;
-    this.assembly.setClones(entry.clones);
+    this.assembly.setClones(entry.clones, entry.cloneSelection, entry.groups);
     logic.load(entry.logic);
     logic.select(entry.selectedGadgetId);
   }

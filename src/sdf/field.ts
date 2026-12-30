@@ -1,5 +1,5 @@
 import type { PrimitiveType, SculptPrimitive, SplatEffectId, SplatProfileId } from '../types.ts';
-import { type Bounds, primitiveExtent } from './bounds.ts';
+import { type Bounds, MIN_SCULPT_RADIUS, primitiveExtent } from './bounds.ts';
 
 const TYPE_TO_CODE = {
   sphere: 0,
@@ -52,6 +52,7 @@ export interface CompiledPrimitive extends Material, Bounds {
   sy: number;
   sz: number;
   minScale: number;
+  fineStep: number;
   blend: number;
 }
 
@@ -63,9 +64,11 @@ export function compilePrimitive(p: SculptPrimitive): CompiledPrimitive {
   const inv = length ? 1 / length : 0;
   const x = -qx * inv, y = -qy * inv, z = -qz * inv, w = length ? qw * inv : 1;
 
-  const sx = Math.max(0.04, p.scale[0]);
-  const sy = Math.max(0.04, p.scale[1]);
-  const sz = Math.max(0.04, p.scale[2]);
+  // Thin axes on authored non-uniform scenery retain their old tolerance.
+  const floor = p.scale[0] === p.scale[1] && p.scale[1] === p.scale[2] ? MIN_SCULPT_RADIUS : .04;
+  const sx = Math.max(floor, p.scale[0]);
+  const sy = Math.max(floor, p.scale[1]);
+  const sz = Math.max(floor, p.scale[2]);
   const maxAxis = primitiveExtent(p);
 
   return {
@@ -87,6 +90,9 @@ export function compilePrimitive(p: SculptPrimitive): CompiledPrimitive {
     sy,
     sz,
     minScale: Math.min(sx, sy, sz),
+    // Below the old minimum brush size, resolve the whole tip. On a torus
+    // the tube is much thinner than the outer radius.
+    fineStep: sx < .07 && sx === sy && sy === sz ? sx * (p.type === 'torus' ? .36 : .72) : 0,
     blend: Math.max(0.005, p.blend),
     r: p.color[0],
     g: p.color[1],
@@ -275,6 +281,19 @@ export function sampleMaterial(
   }
 }
 
+/** A long row of tiny overlapping spheres hands off from one dominant
+ * sphere to the next. Their distances change together. Bound the difference
+ * of squared distances on the whole ball (an affine function), then divide
+ * by an upper bound on their sum. This avoids retaining a long, distant
+ * prefix for every sample while keeping the same smooth minimum. */
+function replacesSphere(a: CompiledPrimitive, b: CompiledPrimitive, previous: number, next: number, radius: number): boolean {
+  if (a.typeCode !== 0 || b.typeCode !== 0 || a.isSub || b.isSub ||
+      a.sx !== b.sx || a.sx !== a.sy || a.sy !== a.sz || b.sx !== b.sy || b.sy !== b.sz) return false;
+  const sum = previous + next + 2 * a.sx;
+  const span = Math.sqrt((a.px - b.px) ** 2 + (a.py - b.py) ** 2 + (a.pz - b.pz) ** 2);
+  return (previous - next) * sum - 2 * radius * span > b.blend * (sum + 2 * radius);
+}
+
 /**
  * Physics, picking, normals and surface sampling must agree on the same CSG field.
  * Only surface sampling supplies a material destination. The hot path allocates nothing.
@@ -297,7 +316,8 @@ export function evaluateField(
       const delta = primitive.isSub ? d + distance : d - distance;
       const margin = k + 2 * radius;
       if (delta >= margin) continue;
-      if (!primitive.isSub && delta < -margin) nearby.length = 0;
+      if (!primitive.isSub && (delta < -margin || (nearby.length === 1 && delta < -k &&
+        replacesSphere(nearby[0], primitive, distance, d, radius)))) nearby.length = 0;
       nearby.push(primitive);
     }
     if (distance > 9e4) {

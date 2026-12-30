@@ -1,8 +1,19 @@
+import type { Matrix3, Vector3 } from 'three';
 import { AVATAR_SPLATS, SCENE_SPLATS, SPLAT_STRIDE } from '../types.ts';
 
 export interface SplatRange {
   start: number;
   count: number;
+  translation?: Vector3;
+  linear?: Matrix3;
+}
+
+export interface ClonePreview {
+  readonly delta: Vector3;
+  /** Selection-space rotation and uniform scale. A plain drag needs no matrix. */
+  readonly linear?: Matrix3;
+  /** Contiguous selected runs relative to the beginning of the clone layer. */
+  readonly runs: readonly SplatRange[];
 }
 
 /** Keep each layer in place until it runs into the next one. Redistribute
@@ -43,6 +54,25 @@ export class SplatRanges {
     this.drawOrder.length = 0;
     for (const run of runs) this.drawOrder.push(run);
     this.drawOrder.push(this.paint, this.clones, this.avatar);
+  }
+
+  /** Only split the clone layer for the draw. The atlas and export ranges
+   * keep their authored layout until the pointer is released. */
+  preview({ delta, linear, runs }: ClonePreview): SplatRange[] {
+    const ranges = this.drawOrder.slice(0, -2);
+    let cursor = this.clones.start;
+    const end = cursor + this.clones.count;
+    for (const run of runs) {
+      const start = this.clones.start + run.start;
+      if (start >= end) break;
+      if (start > cursor) ranges.push({ start: cursor, count: start - cursor });
+      const count = Math.min(run.count, end - start);
+      ranges.push({ start, count, translation: delta, linear });
+      cursor = start + count;
+    }
+    if (cursor < end) ranges.push({ start: cursor, count: end - cursor });
+    ranges.push(this.avatar);
+    return ranges;
   }
 
   get sculptLimit(): number {

@@ -1,4 +1,5 @@
 import type { DreamsEditorController } from '../editor/editorController';
+import { DEFAULT_RADIUS, MAX_RADIUS, MIN_RADIUS } from '../editor/tools/brushGeometry';
 import { SPLAT_EFFECTS, SPLAT_PROFILES, type CoatChannels, type PrimitiveType } from '../types';
 import { bindSlider, buttons, byId, createCard, decimal, describe, fillTrack, multiplier, percent, pressed, symbol } from './controls';
 import { icon, MOVEMENTS } from './icons';
@@ -28,10 +29,14 @@ function bindRadius(editor: DreamsEditorController): () => void {
   const feedback = byId('radius-feedback');
   const field = byId('radius-input', 'input');
   const draw = bindSlider('radius', () => editor.brush.radius, value => editor.setRadius(value), decimal);
-  // Reserve half the track for small brushes; keep the sheet linear in world units.
+  // Give the seven finest steps a quarter of the thumb travel. The default
+  // stays at the centre and the sheet remains linear in world units.
+  const fine = .08;
   rail.oninput = () => {
-    const t = rail.valueAsNumber / 50;
-    editor.setRadius(t <= 1 ? .08 + t * .38 : .46 + (t - 1) * 1.74);
+    const t = rail.valueAsNumber / 25;
+    editor.setRadius(t <= 1 ? MIN_RADIUS + t * (fine - MIN_RADIUS) :
+      t <= 2 ? fine + (t - 1) * (DEFAULT_RADIUS - fine) :
+      DEFAULT_RADIUS + (t - 2) / 2 * (MAX_RADIUS - DEFAULT_RADIUS));
   };
   // The rail uses a curved scale. Let keyboard users step in world units
   // without the slider rounding each small movement back to the same radius.
@@ -43,8 +48,8 @@ function bindRadius(editor: DreamsEditorController): () => void {
       case 'ArrowDown': case 'ArrowLeft': value -= step; break;
       case 'PageUp': value += .1; break;
       case 'PageDown': value -= .1; break;
-      case 'Home': value = Number(byId('slider-radius', 'input').min); break;
-      case 'End': value = Number(byId('slider-radius', 'input').max); break;
+      case 'Home': value = MIN_RADIUS; break;
+      case 'End': value = MAX_RADIUS; break;
       default: return;
     }
     event.preventDefault();
@@ -60,13 +65,17 @@ function bindRadius(editor: DreamsEditorController): () => void {
   };
   byId('radius-minus').onclick = () => editor.setRadius(editor.brush.radius - .01);
   byId('radius-plus').onclick = () => editor.setRadius(editor.brush.radius + .01);
-  byId('radius-reset').onclick = () => editor.setRadius(.46);
+  byId('radius-reset').onclick = () => editor.setRadius(DEFAULT_RADIUS);
 
   return () => {
     draw();
     const { radius } = editor.brush;
     const text = decimal(radius);
-    rail.value = String(radius <= .46 ? (radius - .08) * 50 / .38 : 50 + (radius - .46) * 50 / 1.74);
+    rail.value = String(radius <= fine ? (radius - MIN_RADIUS) * 25 / (fine - MIN_RADIUS) :
+      radius <= DEFAULT_RADIUS ? 25 + (radius - fine) * 25 / (DEFAULT_RADIUS - fine) :
+      50 + (radius - DEFAULT_RADIUS) * 50 / (MAX_RADIUS - DEFAULT_RADIUS));
+    byId('radius-minus', 'button').disabled = radius <= MIN_RADIUS;
+    byId('radius-plus', 'button').disabled = radius >= MAX_RADIUS;
     fillTrack(rail, text);
     label.textContent = feedback.textContent = text;
     feedback.style.top = 71 - .62 * rail.valueAsNumber + 'px';

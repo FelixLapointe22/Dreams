@@ -3,6 +3,7 @@ import type { DreamsEditorController } from '../editor/editorController';
 import type { ObjectPart, PartSelection } from '../editor/objectParts';
 import { buttons, byId, describe } from './controls';
 import { decide } from './decision';
+import { bindCollectivePanel } from './collectivePanel';
 import { bindLibrary } from './objectLibraryPanel';
 import type { ToolSheet } from './toolSheet';
 
@@ -11,11 +12,14 @@ const button = (id: string) => byId(id, 'button');
 export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet): () => void {
   const { objects, assembly, brush } = editor;
   const library = bindLibrary(editor, sheet);
+  const openCollective = bindCollectivePanel(editor, sheet);
   editor.handles.onAdjust = (kind, opener) => {
-    sheet.open('transform', opener);
+    const collective = assembly.selection.ids.size > 1;
+    sheet.open(collective ? 'collective' : 'transform', opener);
     const size = editor.handles.scaleField;
     const suffix = size === 'scale' ? '' : '-' + size.slice(-1).toLowerCase();
-    const field = byId(kind === 'rotate' ? 'clone-rot-value' : 'clone-scale' + suffix + '-value', 'input');
+    const field = byId(collective ? (kind === 'rotate' ? 'selection-rot-y' : 'selection-scale') :
+      kind === 'rotate' ? 'clone-rot-value' : 'clone-scale' + suffix + '-value', 'input');
     field.focus({ preventScroll: true });
     field.select();
     field.scrollIntoView({ block: 'nearest' });
@@ -37,8 +41,9 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
   const checks = new Map<ObjectPart, HTMLInputElement>();
 
   sheet.onOpen = page => {
-    if (page === 'library' || page === 'parts') byId('studio-message').classList.add('hidden');
+    if (page === 'library' || page === 'parts' || page === 'collective' || page === 'assembly') byId('studio-message').classList.add('hidden');
     if (page === 'library') void library.open();
+    if (page === 'collective') openCollective();
   };
   function beginGroup() {
     sheet.close();
@@ -53,9 +58,32 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
   }
   for (const b of [start, ...buttons('[data-create-object]')]) b.onclick = beginNew;
   for (const b of [group, ...buttons('[data-start-group]')]) b.onclick = beginGroup;
-  for (const b of [copy, button('copy-model-btn')]) b.onclick = () => {
+  for (const b of [copy, button('copy-model-btn'), ...buttons('[data-copy-selection]')]) b.onclick = () => {
     sheet.close();
     objects.duplicate();
+  };
+  for (const b of buttons('[data-group-action]')) {
+    const action = b.dataset.groupAction as Parameters<typeof objects.groupAction>[0];
+    b.onclick = () => {
+      sheet.close();
+      objects.groupAction(action);
+    };
+  }
+  button('delete-selection-btn').onclick = () => {
+    sheet.close();
+    void editor.deleteSelectedClone();
+  };
+  const groupName = byId('group-name', 'input');
+  groupName.onchange = () => {
+    objects.groupAction('rename', groupName.value);
+    groupName.value = assembly.selectedGroup?.name ?? '';
+  };
+  groupName.onfocus = () => groupName.select();
+  groupName.onkeydown = e => {
+    if (e.isComposing || e.key !== 'Enter' && e.key !== 'Escape') return;
+    e.preventDefault();
+    if (e.key === 'Escape') groupName.value = assembly.selectedGroup?.name ?? '';
+    groupName.blur();
   };
   for (const b of [edit, button('edit-model-btn')]) b.onclick = async () => {
     const clone = assembly.getSelectedClone();
@@ -172,6 +200,13 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
     const { draft, selection, busy } = objects;
     const visible = brush.mode === 'assembly' && !editor.puppet.isPossessed && !editor.pendingPlacement;
     dock.hidden = !visible || !!selection;
+    const scope = assembly.groups.scope;
+    const exit = button('scope-exit-btn');
+    exit.hidden = dock.hidden || !scope;
+    if (scope) {
+      describe(exit, 'Sortir de « ' + scope.name + ' »');
+      exit.querySelector('span')!.textContent = scope.name;
+    }
     grouping.hidden = !visible || !selection;
     byId('app').classList.toggle('object-workshop', !!draft);
     byId('app').classList.toggle('grouping', !!selection);
@@ -193,7 +228,38 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
     const clone = brush.assembly.subTool === 'select' ? assembly.getSelectedClone() : null;
     const personal = clone && assembly.object(clone.blueprintId);
     const scan = clone?.blueprintId.startsWith('scan-');
-    group.hidden = !!clone;
+    const multiple = (assembly.selection.multiple || !!assembly.selectedGroup) && brush.assembly.subTool === 'select';
+    const many = assembly.selection.ids.size > 1;
+    const selectedGroup = assembly.selectedGroup;
+    const canGroup = assembly.groups.canGroup(assembly.selection);
+    const multiActions = byId('multi-actions');
+    multiActions.classList.toggle('many', many);
+    multiActions.classList.toggle('single-group', !assembly.selection.multiple);
+    button('group-selection-btn').hidden = !canGroup;
+    button('enter-group-btn').hidden = !selectedGroup;
+    button('dissolve-group-btn').hidden = !selectedGroup || assembly.selection.multiple;
+    const join = assembly.groups.joinTarget(assembly.selection);
+    button('join-selection-btn').hidden = !join;
+    const addButton = button('join-group-btn');
+    addButton.hidden = !join;
+    if (join) addButton.textContent = 'Ajouter à « ' + join.name + ' »';
+    button('duplicate-selection-btn').hidden = !many;
+    describe(button('leave-multi-btn'), assembly.selection.multiple ? 'Revenir à la sélection simple' : 'Désélectionner le groupe');
+    byId('collective-actions').hidden = byId('remove-selection').hidden = !many;
+    byId('group-name-field').hidden = !selectedGroup;
+    byId('group-structure').hidden = !selectedGroup && !canGroup;
+    byId('group-structure').querySelector<HTMLElement>('[data-group-action=group]')!.hidden = !canGroup;
+    byId('group-structure').querySelector<HTMLElement>('[data-group-action=enter]')!.hidden = !selectedGroup;
+    button('ungroup-selection-btn').hidden = !selectedGroup;
+    button('release-members-btn').hidden = !scope || !assembly.selection.ids.size;
+    button('scope-row').hidden = !scope;
+    if (scope) button('scope-row').querySelector('span')!.textContent = 'Sortir de « ' + scope.name + ' »';
+    if (document.activeElement !== groupName) groupName.value = selectedGroup?.name ?? '';
+    const resumeSeries = brush.assembly.subTool === 'stamp' && assembly.selection.ids.size > 1;
+    start.hidden = button('my-objects-btn').hidden = multiple || resumeSeries;
+    group.hidden = multiple || resumeSeries || !!clone;
+    byId('multi-actions').hidden = !multiple;
+    button('select-series-btn').hidden = !resumeSeries;
     edit.hidden = button('edit-model-btn').hidden = !clone || !!scan;
     start.classList.toggle('object-primary', edit.hidden);
     edit.classList.toggle('object-primary', !edit.hidden);

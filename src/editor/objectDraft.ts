@@ -85,7 +85,6 @@ interface World {
   detail: number;
   paintStrokes: ObjectParts['paintStrokes'];
   clones: PlacedCloneInstance[];
-  selectedCloneId: string | null;
 }
 
 /** Validate the whole resulting scene before touching history, the library or
@@ -117,7 +116,7 @@ export function prepareObject(
     delete updated.decorated;
     return updated;
   });
-  let selected = world.selectedCloneId;
+  let selected: string | undefined;
   if (!targets.size) {
     const added = instance(source.id, draft.position);
     clones.push(added);
