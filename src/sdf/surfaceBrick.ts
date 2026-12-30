@@ -39,7 +39,7 @@ export class SurfaceBrick implements SplatBufferChunk {
   get sources(): ReadonlySet<number> { return this.projection.weights.sources; }
 
   shade(primitives: readonly CompiledPrimitive[]): void {
-    const { samples, cellStep, weights } = this.projection;
+    const { samples, cellStep, levels, weights } = this.projection;
     const data = this.data;
     const nVec = new THREE.Vector3();
     const uVec = new THREE.Vector3();
@@ -90,7 +90,8 @@ export class SurfaceBrick implements SplatBufferChunk {
         tvz *= invLen;
       }
 
-      const baseRadius = cellStep * 1.12 * sampleOut.looseness;
+      const step = levels ? cellStep / (1 << levels[i / POINT_STRIDE]) : cellStep;
+      const baseRadius = step * 1.12 * sampleOut.looseness;
       const { width, height, thickness, opacity } = FOOTPRINTS[sampleOut.profile];
       const rx = baseRadius * width;
       const ry = baseRadius * height;

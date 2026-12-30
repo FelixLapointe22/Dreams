@@ -239,7 +239,10 @@ function creerJardin(s, ui) {
     }
     fond.restore();
   }
-  function rayon() {return 12+88*Math.pow(s.rayon/.46,.68)*.45;}
+  function rayon() {
+    const taille=12+88*Math.pow(s.rayon/.46,.68)*.45;
+    return taille*Math.min(1,s.rayon/.08);
+  }
   function copies(a,b) {
     const n=ecart(a,b)*k<12?1:s.copies;
     return Array.from({length:n},(_,i)=>{

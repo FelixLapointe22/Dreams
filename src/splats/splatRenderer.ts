@@ -12,7 +12,7 @@ import {
 import { screenCoverage } from './coverage.ts';
 import { BrickPacking } from './brickPacking.ts';
 import { SplatAtlas } from './splatAtlas.ts';
-import { SplatRanges } from './splatRanges.ts';
+import { SplatRanges, type ClonePreview } from './splatRanges.ts';
 import { writePaintSplats, type PackedStroke } from './paintSplats.ts';
 import { SKYDOME_VERT, SKYDOME_FRAG } from './shaders/sky.ts';
 import { VERTEX_SHADER, FRAGMENT_SHADER } from './shaders/splat.ts';
@@ -109,6 +109,8 @@ export class HybridSplatRenderer {
       blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
       uniforms: {
         uSplats: { value: this.atlas.texture },
+        uSelectionLinear: { value: new THREE.Matrix3() },
+        uTranslation: { value: new THREE.Vector3() },
         uCameraPos: { value: new THREE.Vector3() },
         uTime: { value: 0 },
         uWindStrength: { value: 0.85 },
@@ -268,15 +270,22 @@ export class HybridSplatRenderer {
     this.atlas.changed(avatar.start, avatar.count);
   }
 
-  public update(camera: THREE.Camera, elapsedSeconds: number): void {
+  public update(camera: THREE.Camera, elapsedSeconds: number, preview?: ClonePreview): void {
     this.material.uniforms.uCameraPos.value.copy(camera.position);
     this.material.uniforms.uTime.value = elapsedSeconds;
     this.skyDome.position.copy(camera.position);
 
     const direction = camera.getWorldDirection(this.cameraDirection);
-    this.coverage = screenCoverage(camera, this.atlas.data, this.ranges.drawOrder, this.sceneCount);
+    const ranges = preview ? this.ranges.preview(preview) : this.ranges.drawOrder;
+    if (preview) {
+      this.material.uniforms.uTranslation.value.copy(preview.delta);
+      const basis: THREE.Matrix3 = this.material.uniforms.uSelectionLinear.value;
+      if (preview.linear) basis.copy(preview.linear);
+      else basis.identity();
+    }
+    this.coverage = screenCoverage(camera, this.atlas.data, ranges, this.sceneCount);
     const t0 = performance.now();
-    if (this.atlas.update(direction, this.ranges.drawOrder)) {
+    if (this.atlas.update(direction, ranges)) {
       this.lastSortMs = performance.now() - t0;
     }
   }

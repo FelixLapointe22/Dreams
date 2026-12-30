@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { AVATAR_SPLATS, SCENE_SPLATS, SPLAT_STRIDE } from '../src/types.ts';
-import { Field, SCAN_ENCODING, SPLATS_PER_ROW } from '../src/splats/layout.ts';
+import { Field, SCAN_ENCODING, SPLATS_PER_ROW, PREVIEW_FLAG } from '../src/splats/layout.ts';
 import { SplatAtlas } from '../src/splats/splatAtlas.ts';
 import { DepthSorter } from '../src/splats/depthSorter.ts';
 import { writePaintSplats } from '../src/splats/paintSplats.ts';
@@ -309,6 +309,53 @@ test('the depth cache keeps material changes in order and rejects displaced geom
   assert.equal(sorter.updateCenters(raw, 0, 1), true);
   sorter.sort(direction, [{ start: 0, count: 5 }]);
   assert.equal(record(raw, sorter.order[0])[Field.z], -10);
+});
+
+test('a drag sorts disjoint runs in preview space without moving the sculpture, avatar or stored centres', () => {
+  const renderer = new HybridSplatRenderer();
+  const camera = new PerspectiveCamera();
+  const stone = new Float32Array(SPLAT_STRIDE);
+  stone[Field.z] = -6;
+  let base, avatar;
+  renderer.syncSplats([{ count: 1, data: stone }].values(), [], null, (raw, start) => {
+    base = start;
+    for (const [i, z] of [-5, -4, -3, -2].entries()) {
+      const part = record(raw, start + i);
+      part[Field.z] = z;
+      part[Field.ux] = part[Field.vy] = .05;
+    }
+    return 4;
+  }, 4);
+  renderer.updateDynamicTail((raw, start) => {
+    avatar = start;
+    record(raw, start)[Field.z] = -1;
+    return 1;
+  });
+  renderer.update(camera, 0);
+  const attribute = renderer.mesh.geometry.getAttribute('aIndex');
+  const texture = renderer.mesh.material.uniforms.uSplats.value;
+  const order = () => Array.from(attribute.array.slice(0, 6));
+  const initial = order(), version = texture.version;
+  assert.deepEqual(initial, [0, base, base + 1, base + 2, base + 3, avatar]);
+  const move = { delta: new Vector3(0, 0, -4), runs: [{ start: 0, count: 1 }, { start: 2, count: 1 }] };
+  renderer.update(camera, 1, move);
+  const marked = i => (base + i) | PREVIEW_FLAG;
+  assert.deepEqual(order(), [marked(0), marked(2), 0, base + 1, base + 3, avatar]);
+  const sequence = attribute.version, coverage = renderer.coverage;
+  move.delta.x = 100;
+  renderer.update(camera, 2, move);
+  assert.equal(attribute.version, sequence);
+  assert.ok(renderer.coverage < coverage);
+  assert.deepEqual(renderer.mesh.material.uniforms.uTranslation.value, move.delta);
+  move.delta.z = 0;
+  renderer.update(camera, 3, move);
+  assert.deepEqual(order(), [0, marked(0), base + 1, marked(2), base + 3, avatar]);
+  assert.equal(texture.version, version);
+  assert.equal(record(renderer.captureScene(() => {}).data, 1)[Field.z], -5);
+  renderer.update(camera, 4);
+  assert.deepEqual(order(), initial);
+  assert.equal(texture.version, version);
+  renderer.dispose();
 });
 
 test('camera movement and a changed clone transform invalidate the retained depth order', () => {

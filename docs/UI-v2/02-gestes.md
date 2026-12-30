@@ -67,13 +67,13 @@ La forme de l’empreinte suit celle du pinceau. Ajouter utilise un contour plei
 
 Le nombre du rail indique le **rayon de base** du pinceau en unités du monde. La pression ne réécrit pas le curseur. Avec une pression exploitable, reprendre les courbes différenciées du moteur pour la sculpture, la peinture et les retouches. Offrir une option de rayon constant. Avec la souris, le doigt et les sources sans pression exploitable, prendre la taille nominale. Une valeur médiane isolée ne prouve pas l’absence de capteur.
 
-Le champ actuel s’arrête à 1,80 tandis que le clavier et la molette atteignent 2,20. Unifier à **0,08–2,20** et conserver deux décimales à l’affichage. Pour avoir **0,46** près du milieu comme dans l’image, proposer une piste en deux segments linéaires, avec davantage de course pour les petites tailles.
+Le rail, le champ numérique, le clavier et la molette couvrent **0,01 à 2,20**. Le premier quart de la course est consacré aux rayons de **0,01 à 0,08** pour les détails. Le milieu reste à **0,46**. Afficher deux décimales.
 
 | Course depuis le bas | 0 % | 25 % | 50 % | 75 % | 100 % |
 | --- | --- | --- | --- | --- | --- |
-| Rayon | 0,08 | 0,27 | 0,46 | 1,33 | 2,20 |
+| Rayon | 0,01 | 0,08 | 0,46 | 1,33 | 2,20 |
 
-Le réglage numérique accepte virgule et point, avec pas fin de 0,01 et retour au rayon initial proposé dans la fiche. Conserver une seule valeur dans le moteur. Les deux segments et leur inverse ne concernent que la conversion position–valeur. L’aide vocale lit le rayon réel.
+Le réglage numérique accepte virgule et point, avec pas fin de 0,01 et retour au rayon initial proposé dans la fiche. Conserver une seule valeur dans le moteur. Les trois segments et leur inverse ne concernent que la conversion position–valeur. L’aide vocale lit le rayon réel.
 
 ## Interruptions
 

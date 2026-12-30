@@ -217,8 +217,118 @@ test('assembly gestures clamp previews to the available budget and never commit 
   assert.equal(scene.assembly.getClones().length, 0);
   tools.finish();
   assert.equal(scene.assembly.getClones().length, 2);
+  assert.deepEqual([...scene.assembly.selection.ids], scene.assembly.getClones().map(c => c.id));
   assert.ok(step('undo'));
   assert.equal(scene.assembly.getClones().length, 0);
+});
+
+function placeBridge() {
+  const setupResult = setup();
+  const { scene, begin, tools } = setupResult;
+  scene.brush.mode = 'assembly';
+  scene.interaction.selectAfterPlacement = true;
+  Object.assign(scene.brush.assembly, {
+    multiCloneCount: 6, cloneArcHeight: .8, instanceStretch: { scaleY: 1.5 }, instanceRotationX: 10,
+  });
+  begin(point());
+  tools.move(point(10), 1);
+  tools.finish();
+  return setupResult;
+}
+
+test('a placed series moves from one shared anchor with a single history entry for all selected poses', () => {
+  const { scene, tools, begin, logic, step } = placeBridge();
+  const { assembly } = scene;
+  const bridge = structuredClone(assembly.getClones());
+  const ids = bridge.map(c => c.id);
+  assert.equal(bridge.length, 6);
+  assert.equal(scene.brush.assembly.subTool, 'select');
+  assert.deepEqual([...assembly.selection.ids], ids);
+  assert.equal(assembly.getSelectedClone(), null);
+  assert.equal(assembly.deleteSelectedClone(), false);
+  const cost = assembly.splatCost('floating-pad');
+  assert.deepEqual(assembly.selectedRuns(), [{ start: 0, count: 6 * cost }]);
+  const drag = (dx, dz) => {
+    scene.beginGesture();
+    begin(point());
+    for (let n = 1; n <= 50; n++) tools.move(point(dx * n / 50, 0, dz * n / 50), 1);
+    assert.deepEqual(assembly.getClones(), bridge);
+    assert.deepEqual(tools.translation.delta.toArray(), [dx, 0, dz]);
+    tools.finish();
+    assert.equal(tools.translation, undefined);
+    scene.endGesture('commit', logic);
+  };
+  drag(1.125, -2);
+  const shifted = bridge.map(c => ({ ...c, position: [c.position[0] + 1.125, c.position[1], -2] }));
+  assert.deepEqual(assembly.getClones(), shifted);
+  assert.ok(step('undo'));
+  assert.deepEqual(assembly.getClones(), bridge);
+  assert.deepEqual([...assembly.selection.ids], ids);
+  assert.ok(step('redo'));
+  assert.deepEqual(assembly.getClones(), shifted);
+  assert.ok(step('undo'));
+  // A tap removes a member at release without consuming redo.
+  begin(point());
+  assert.equal(assembly.selection.ids.size, 6);
+  tools.finish();
+  assert.deepEqual([...assembly.selection.ids], ids.slice(1));
+  assert.equal(scene.canRedo, true);
+  // Pulling an unselected object must not move or toggle any member.
+  begin(point());
+  assert.equal(tools.move(point(1), 1), false);
+  tools.finish();
+  assert.deepEqual(assembly.getClones(), bridge);
+  assert.deepEqual([...assembly.selection.ids], ids.slice(1));
+  assembly.toggleClone(ids[0]);
+  assembly.toggleClone(ids[2]);
+  assert.deepEqual(assembly.selectedRuns(), [{ start: 0, count: 2 * cost }, { start: 3 * cost, count: 3 * cost }]);
+  assembly.toggleClone(ids[2]);
+  assembly.toggleClone(ids[5]);
+  drag(1.125, -2);
+  assert.deepEqual(assembly.getClones(), [...shifted.slice(0, 5), bridge[5]]);
+  assert.equal(scene.canRedo, false);
+  assert.ok(step('undo'));
+  assert.deepEqual(assembly.getClones(), bridge);
+  assert.deepEqual(assembly.selection.ids, new Set(ids.slice(0, 5)));
+  assert.ok(step('undo'));
+  assert.equal(assembly.getClones().length, 0);
+  assert.equal(assembly.selection.ids.size, 0);
+});
+
+test('multiple selection is transient across saves, preserved across the workshop and safe on interruption', () => {
+  const { scene, tools, begin, logic, step } = placeBridge();
+  const { assembly } = scene;
+  const bridge = structuredClone(assembly.getClones());
+  const document = serializeScene(scene.document(logic));
+  scene.markSaved(logic);
+  assembly.selectClones([bridge[0].id, bridge[0].id, 'missing', bridge[1].id]);
+  const ids = new Set(bridge.slice(0, 2).map(c => c.id));
+  assert.deepEqual(assembly.selection.ids, ids);
+  assert.equal(scene.hasUnsavedChanges(logic), false);
+  assert.equal(serializeScene(scene.document(logic)), document);
+  scene.beginObject({ kind: 'new', position: [0, 0, 0] }, logic);
+  assert.equal(assembly.selection.ids.size, 0);
+  scene.finishObject(false);
+  assert.deepEqual(assembly.selection.ids, ids);
+  scene.beginGesture();
+  begin(point());
+  tools.move(point(0, 1, 2), 1);
+  tools.finish();
+  scene.endGesture('commit', logic);
+  assert.ok(step('undo'));
+  scene.beginGesture();
+  begin(point());
+  tools.move(point(-3, 0, 1), 1);
+  tools.abort();
+  scene.endGesture('cancel', logic);
+  assert.deepEqual(assembly.getClones(), bridge);
+  assert.deepEqual(assembly.selection.ids, ids);
+  assert.equal(scene.canRedo, true);
+  assert.equal(scene.hasUnsavedChanges(logic), false);
+  scene.load(parseScene(document));
+  assert.deepEqual(assembly.getClones(), bridge);
+  assert.equal(assembly.selection.ids.size, 0);
+  assert.equal(assembly.selection.multiple, false);
 });
 
 test('overlapping tints keep earlier paint and sculpt history intact', () => {

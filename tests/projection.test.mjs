@@ -281,3 +281,74 @@ test('a rejected preparation falls back to the same surface without blocking fut
   assert.deepEqual(tiles(sdf), reference(sdf));
   queue.dispose();
 });
+
+test('a 0.01 brush resolves all five tips at tile seams without a full-scene density change', () => {
+  const position = [1.6, -1.6 / 3, .0006];
+  const center = new Vector3(...position);
+  for (const type of ['sphere', 'capsule', 'box', 'torus', 'cylinder']) {
+    const sdf = new SdfEngine();
+    const brush = sphere(0, { type, scale: [.01, .01, .01], position, blend: .00375 });
+    for (const detail of [.4, 1, 1.55]) {
+      sdf.setPrimitives([brush], detail);
+      const points = tiles(sdf);
+      let count = 0;
+      for (const data of points) {
+        for (let i = 0; i < data.length; i += SPLAT_STRIDE) {
+          const p = new Vector3().fromArray(data, i + Field.x);
+          assert.ok(p.distanceTo(center) < .016, type + ' exceeds brush volume');
+          assert.ok(vectorLength(data, i + Field.ux) < .013);
+          assert.ok(Math.abs(sdf.evaluateDistance(p.x, p.y, p.z)) < .002);
+          count++;
+        }
+      }
+      assert.ok(count >= 12, type + ' produced only ' + count + ' points at ' + detail);
+    }
+  }
+});
+
+test('a fine surface cut is local, stays hollow and has identical incremental and rebuilt samples', () => {
+  const sdf = new SdfEngine();
+  const floor = sphere(0, { type: 'box', scale: [1, 1, 1] });
+  sdf.setPrimitives([floor, sphere(3)]);
+  const far = () => tiles(sdf).filter(data => data[0] > 2);
+  const original = far();
+  const origin = new Vector3(0, 1.1, 0);
+  const down = new Vector3(0, -1, 0);
+  const top = () => sdf.raycast(origin, down, 1, .0008).point.y;
+  const surface = top();
+  const cut = sphere(0, { op: 'sub', position: [0, surface, 0], scale: [.01, .01, .01], blend: .00375 });
+  sdf.appendPrimitives([cut]);
+  assert.ok(Math.abs(top() - (surface - .01)) < .001);
+  assert.ok(sdf.evaluateDistance(0, surface - .005, 0) > 0);
+  assert.ok(sdf.evaluateDistance(.02, surface - .005, 0) < 0);
+  assert.deepEqual(far(), original);
+  const actual = tiles(sdf);
+  assert.ok(actual.some(data => {
+    for (let i = 0; i < data.length; i += SPLAT_STRIDE) {
+      const r = Math.hypot(data[i + Field.x], data[i + Field.z]);
+      if (r < .008 && Math.abs(data[i + Field.y] - (surface - .01)) < .004) return true;
+    }
+    return false;
+  }));
+  assert.deepEqual(actual, reference(sdf, 1));
+});
+
+test('discarding distant dabs on a fine line keeps the exact local field, including bends and mixed cuts', () => {
+  const edits = Array.from({ length: 90 }, (_, i) => sphere((i - 50) * .01, {
+    position: [(i - 50) * .01, .012 * Math.sin(i / 6), 0],
+    scale: [.01, .01, .01], blend: .005, op: i === 84 ? 'sub' : 'add',
+  }));
+  const list = edits.map(compilePrimitive), subset = [];
+  for (const [i, { position: [x, y, z] }] of edits.entries()) {
+    evaluateField(list, x, y, z, undefined, undefined, subset, .018);
+    if (i === 48) assert.ok(subset.length < list.length / 2);
+    for (let j = 0; j < 32; j++) {
+      const p = [x + .012 * Math.cos(j), y + .012 * Math.sin(j), .01 * Math.cos(j * 4)];
+      assert.equal(evaluateField(subset, ...p), evaluateField(list, ...p));
+    }
+  }
+  const sdf = new SdfEngine();
+  sdf.setPrimitives(edits.slice(0, 63));
+  sdf.appendPrimitives(edits.slice(63));
+  assert.deepEqual(tiles(sdf), reference(sdf, 1));
+});

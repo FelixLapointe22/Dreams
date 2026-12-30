@@ -1,4 +1,5 @@
 import type { AtmosphereSettings, BrushSettings, GuideSettings } from '../types.ts';
+import { DEFAULT_RADIUS } from './tools/brushGeometry.ts';
 
 // Fresh nested settings for every studio, including the palette and assembly tool.
 export function createBrushSettings(): BrushSettings {
@@ -7,7 +8,7 @@ export function createBrushSettings(): BrushSettings {
     primitive: 'sphere',
     op: 'add',
     application: 'smear',
-    radius: 0.46,
+    radius: DEFAULT_RADIUS,
     blend: 0.24,
     profile: 0,
     colorHex: '#d47c4b',

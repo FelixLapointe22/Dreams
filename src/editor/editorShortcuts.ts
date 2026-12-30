@@ -33,7 +33,11 @@ export function editorShortcut(editor: DreamsEditorController, event: KeyboardEv
     if (editor.pendingPlacement) editor.resolvePlacement(false);
     else if (editor.objects.selection) editor.objects.cancelSelection();
     else if (editor.objects.draft) document.getElementById('cancel-object-btn')?.click();
-    else if (brush.mode === 'logic') {
+    else if (brush.mode === 'assembly' && brush.assembly.subTool === 'select' && editor.assembly.selection.multiple) {
+      document.getElementById('leave-multi-btn')?.click();
+    } else if (brush.mode === 'assembly' && editor.assembly.groups.scope) {
+      editor.objects.groupAction('exit');
+    } else if (brush.mode === 'logic') {
       logic.cancelTool();
       editor.refreshUi();
     }
@@ -43,6 +47,20 @@ export function editorShortcut(editor: DreamsEditorController, event: KeyboardEv
 
   const key = event.key.toLowerCase();
   if (event.metaKey || event.ctrlKey) {
+    if (brush.mode === 'assembly' && brush.assembly.subTool === 'select' && (key === 'd' || key === 'g')) {
+      event.preventDefault();
+      if (event.repeat) return;
+      if (key === 'd') editor.objects.duplicate();
+      else editor.objects.groupAction(event.shiftKey ? 'ungroup' : 'group');
+      return;
+    }
+    if (key === 'a' && brush.mode === 'assembly' && brush.assembly.subTool === 'select') {
+      event.preventDefault();
+      editor.assembly.selectAllClones();
+      editor.scheduleStrokePreview();
+      editor.refreshUi();
+      return;
+    }
     if (key === 'z' || key === 'y') {
       event.preventDefault();
       if (key === 'y' || event.shiftKey) editor.redo();
@@ -59,7 +77,7 @@ export function editorShortcut(editor: DreamsEditorController, event: KeyboardEv
     const next = modes[key];
     if (next !== brush.mode) editor.setMode(next);
   } else if (key === '[' || key === ']') {
-    editor.setRadius(brush.radius * (key === '[' ? 0.88 : 1.14));
+    editor.stepRadius(key === '[' ? -.12 : .14);
   } else if (key === 'x') {
     brush.op = brush.op === 'add' ? 'sub' : 'add';
     editor.rebuildGhostMeshes();

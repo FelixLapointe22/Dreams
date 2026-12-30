@@ -1,5 +1,10 @@
 import { Quaternion, Vector3 } from 'three';
+import { MIN_SCULPT_RADIUS } from '../../sdf/bounds.ts';
 import type { EditorMode, GuideSettings } from '../../types.ts';
+
+export const MIN_RADIUS = MIN_SCULPT_RADIUS;
+export const DEFAULT_RADIUS = .46;
+export const MAX_RADIUS = 2.2;
 
 export interface BrushPoint {
   position: Vector3;
@@ -8,9 +13,9 @@ export interface BrushPoint {
 
 /** Shared by the live footprint and the dab committed to the document. */
 export function effectiveRadius(mode: EditorMode, radius: number, pressure: number): number {
-  if (mode === 'sculpt') return Math.max(.07, radius * (.4 + .6 * pressure));
-  if (mode === 'paint') return Math.max(.025, radius * .34 * (.35 + .65 * pressure));
-  return Math.max(.1, radius * (.5 + .5 * pressure));
+  if (mode === 'sculpt') return Math.max(MIN_RADIUS, radius * (.4 + .6 * pressure));
+  if (mode === 'paint') return .34 * Math.max(MIN_RADIUS, radius * (.35 + .65 * pressure));
+  return Math.max(MIN_RADIUS, radius * (.5 + .5 * pressure));
 }
 
 export function brushOrientation(mode: EditorMode, snap: boolean, normal: Vector3): Quaternion {

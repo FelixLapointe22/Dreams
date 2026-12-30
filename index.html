@@ -23,6 +23,9 @@
     </section>
     <div id="app" inert>
       <main id="viewport-container" aria-label="Canevas de création et de jeu 3D">
+        <div id="selection-marks" aria-hidden="true" hidden>
+          <svg><path class="selection-dots"/><path class="selection-ticks"/></svg>
+        </div>
         <div id="object-handles" role="group" aria-label="Transformer la sélection" hidden>
           <svg class="handle-guides" aria-hidden="true">
             <path class="turn-track"/>
@@ -116,6 +119,7 @@
             <button id="catalog-btn" data-sheet="catalog" aria-label="Catalogue"><canvas width="112" height="88" aria-hidden="true"></canvas><span hidden></span><svg class="arrow" aria-hidden="true"><use href="#chevron"/></svg></button>
             <button id="asm-tool-stamp" class="tool" data-assembly="stamp"><svg aria-hidden="true"><use href="#placer"/></svg>Placer</button>
             <button id="asm-tool-select" class="tool" data-assembly="select" aria-label="Sélectionner"><svg aria-hidden="true"><use href="#selection"/></svg>Sélect.</button>
+            <button id="asm-tool-multi" class="tool" data-assembly="multi" aria-label="Sélectionner plusieurs objets" title="Sélection multiple · Maj + clic"><svg aria-hidden="true"><use href="#multiselect"/></svg>Plusieurs</button>
             <button class="tool" id="asm-settings" data-sheet="tool" aria-label="Réglages des objets"><svg aria-hidden="true"><use href="#pile"/></svg><span>Série</span></button>
           </div>
           <div data-rail="parts" hidden>
@@ -173,9 +177,24 @@
         <button id="action-mute" hidden></button>
       </section>
 
+      <button id="scope-exit-btn" class="floating" data-group-action="exit" hidden>
+        <svg aria-hidden="true"><use href="#retour"/></svg>Sortir<span></span>
+      </button>
       <section id="object-dock" class="floating" aria-label="Actions sur les objets" hidden>
+        <button id="select-series-btn" class="object-primary" hidden><svg aria-hidden="true"><use href="#multiselect"/></svg><span>Sélectionner la série</span></button>
+        <div id="multi-actions" hidden>
+          <button id="multi-list-btn" class="object-primary" data-sheet="tool" title="Objets de la scène"><svg aria-hidden="true"><use href="#liste"/></svg><span aria-live="polite"></span></button>
+          <button data-clones="all">Tout</button>
+          <button data-clones="none">Aucun</button>
+          <button id="join-selection-btn" data-group-action="join" aria-label="Ajouter au groupe" hidden><svg aria-hidden="true"><use href="#plus"/></svg><span>Ajouter<span> au groupe</span></span></button>
+          <button id="group-selection-btn" data-group-action="group" hidden><svg aria-hidden="true"><use href="#grouper"/></svg>Grouper</button>
+          <button id="enter-group-btn" data-group-action="enter" hidden><svg aria-hidden="true"><use href="#entrer"/></svg>Entrer</button>
+          <button id="duplicate-selection-btn" data-copy-selection hidden><svg aria-hidden="true"><use href="#dupliquer"/></svg>Dupliquer</button>
+          <button id="dissolve-group-btn" data-group-action="ungroup" hidden>Dissocier</button>
+          <button id="leave-multi-btn" aria-label="Revenir à la sélection simple" title="Revenir à la sélection simple"><svg aria-hidden="true"><use href="#croix"/></svg></button>
+        </div>
         <button id="new-object-btn" class="object-primary"><svg aria-hidden="true"><use href="#plus"/></svg>Nouvel objet</button>
-        <button id="group-shapes-btn"><svg aria-hidden="true"><use href="#grouper"/></svg>Grouper</button>
+        <button id="group-shapes-btn" title="Grouper des formes sculptées et des traits de peinture"><svg aria-hidden="true"><use href="#grouper"/></svg>Grouper</button>
         <button id="edit-object-btn" hidden><svg aria-hidden="true"><use href="#crayon"/></svg><span>Modifier</span><small id="linked-count" hidden></small></button>
         <button id="duplicate-object-btn" hidden><svg aria-hidden="true"><use href="#dupliquer"/></svg>Dupliquer</button>
         <button id="my-objects-btn" data-sheet="library"><svg aria-hidden="true"><use href="#bibliotheque"/></svg>Mes objets</button>
@@ -315,6 +334,9 @@
                 <p>Retouchez le mode actif ou maintenez son icône pour ouvrir ses réglages. Touchez le décor pour fermer une fiche.</p>
                 <p>En mode Vue, un doigt tourne autour du jardin. Pincez à deux doigts pour zoomer ou glissez-les pour recadrer.</p>
                 <p>Souris · Clic droit ou Alt pour tourner, bouton du milieu pour déplacer, molette pour zoomer. Maj et molette ajustent le rayon.</p>
+                <p>Objets → Plusieurs · Touchez une pièce pour l’ajouter ou la retirer, puis glissez une pièce cochée pour déplacer la sélection. Maj + clic modifie la sélection. ⌘ ou Ctrl + A sélectionne tous les objets.</p>
+                <p>Glissez les poignées pour tourner ou redimensionner la sélection. Touchez une poignée pour les valeurs précises. Dans un groupe, Entrer permet de modifier les pièces. Sortir revient au groupe entier.</p>
+                <p>Objets · ⌘ ou Ctrl avec D pour dupliquer, G pour grouper, Maj et G pour dissocier.</p>
                 <p>1 à 6 · Outils<br />X · Ajouter ou creuser<br />M · Miroir &nbsp; K · Rosace<br />S · Surface &nbsp; G · Grille<br />Espace · Pause<br />Maj et glisser · Hauteur</p>
                 <p>⌘ ou Ctrl et Z · Annuler<br />Avec Maj · Rétablir<br />⌘ ou Ctrl et S · Fichiers<br />Échap · Fermer ou interrompre</p>
                 <label class="check"><input id="tab-play" type="checkbox" /> Tab pour jouer depuis la scène</label>
@@ -391,7 +413,7 @@
           <div id="section-brush-radius" data-pages="sculpt paint coat effects radius">
             <label class="slider-field" for="slider-radius">
               <span>Rayon<output id="val-radius" for="slider-radius"></output></span>
-              <input id="slider-radius" type="range" min="0.08" max="2.2" step="0.01" value="0.46" />
+              <input id="slider-radius" type="range" min="0.01" max="2.2" step="0.01" value="0.46" />
             </label>
           </div>
           <button id="radius-reset" class="row" data-pages="radius"><svg aria-hidden="true"><use href="#retour"/></svg>Revenir à 0,46</button>
@@ -423,10 +445,37 @@
             <button class="row" data-pause><svg aria-hidden="true"><use href="#pause"/></svg><span>Mettre en pause</span></button>
             <button class="row" id="clear-effects">Effacer les effets au pinceau</button>
           </div>
+          <div class="stack" id="panel-collective" data-pages="collective" hidden>
+            <p class="advice" id="collective-caption"></p>
+            <div class="stack tight">
+              <div class="scale-title"><span>Taille de l’ensemble</span></div>
+              <div id="collective-scale" class="scale-axis">
+                <input id="selection-scale-slider" type="range" min="0.2" max="3.5" step="0.01" value="1" aria-label="Taille de l’ensemble" />
+                <label class="pose-value">
+                  <input id="selection-scale" inputmode="decimal" type="text" aria-label="Facteur de taille" autocomplete="off" />
+                  <span aria-hidden="true">×</span>
+                </label>
+              </div>
+            </div>
+            <div id="collective-angles" class="stack tight">
+              <div class="scale-title"><span>Rotation autour du centre</span></div>
+            </div>
+            <div id="collective-position" class="logic-vector">
+              <span>Position du centre</span>
+              <label>X<input type="text" inputmode="decimal" data-center="0" aria-label="Centre X" /></label>
+              <label>Y<input type="text" inputmode="decimal" data-center="1" aria-label="Centre Y" /></label>
+              <label>Z<input type="text" inputmode="decimal" data-center="2" aria-label="Centre Z" /></label>
+            </div>
+            <p id="collective-help" role="status"></p>
+            <div class="segments">
+              <button id="reset-collective">Réinitialiser</button>
+              <button id="apply-collective">Appliquer</button>
+            </div>
+          </div>
           <div class="stack" id="panel-assembly" data-pages="assembly transform">
             <div class="object-shortcuts">
               <button data-create-object><svg aria-hidden="true"><use href="#plus"/></svg>Nouvel objet</button>
-              <button data-start-group><svg aria-hidden="true"><use href="#grouper"/></svg>Grouper</button>
+              <button data-start-group><svg aria-hidden="true"><use href="#grouper"/></svg>Grouper des formes</button>
               <button data-sheet="library"><svg aria-hidden="true"><use href="#bibliotheque"/></svg>Mes objets</button>
             </div>
             <p id="asm-helper-text" class="advice"></p>
@@ -434,6 +483,7 @@
               <div class="segments" role="group" aria-label="Action">
                 <button data-assembly="stamp">Placer</button>
                 <button data-assembly="select">Sélectionner</button>
+                <button data-assembly="multi">Plusieurs</button>
               </div>
             </div>
             <div class="stack" id="placement-options">
@@ -454,10 +504,38 @@
               </label>
             </div>
             <div class="stack" id="selection-options">
-              <label class="field">Objets de la scène<select id="clone-select"></select></label>
-              <div class="segments" role="group" aria-label="Déplacement">
+              <button class="row" id="scope-row" data-group-action="exit" hidden><svg aria-hidden="true"><use href="#retour"/></svg><span></span></button>
+              <label class="field" id="single-clone-field"><span>Objets de la scène</span><select id="clone-select"></select></label>
+              <div class="segments" id="movement-plane" role="group" aria-label="Déplacement">
                 <button data-plane="floor">Sol</button>
                 <button data-plane="view">Plan de vue</button>
+              </div>
+              <div class="stack tight" id="collective-actions" hidden>
+                <label class="field" id="group-name-field">Nom du groupe
+                  <input type="text" id="group-name" maxlength="60" autocomplete="off" spellcheck="false" />
+                </label>
+                <button id="join-group-btn" data-group-action="join" hidden></button>
+                <div class="segments" id="group-structure">
+                  <button data-group-action="enter">Entrer</button>
+                  <button data-group-action="ungroup" id="ungroup-selection-btn">Dissocier</button>
+                  <button data-group-action="group">Grouper la sélection</button>
+                </div>
+                <div class="segments">
+                  <button id="transform-selection-btn" data-sheet="collective">Transformer</button>
+                  <button data-copy-selection>Dupliquer</button>
+                </div>
+              </div>
+              <button id="release-members-btn" data-group-action="release" hidden>Retirer du groupe</button>
+              <div class="stack tight" id="multi-options" hidden>
+                <div class="multi-heading">
+                  <strong id="multi-count" aria-live="polite"></strong>
+                  <button data-clones="all">Tout</button>
+                  <button data-clones="none">Aucun</button>
+                </div>
+                <div class="stack tight" id="clone-list" role="group" aria-label="Objets de la scène"></div>
+              </div>
+              <div class="stack" id="remove-selection" hidden>
+                <button class="danger" id="delete-selection-btn">Supprimer la sélection</button>
               </div>
               <div id="selected-clone-bar" class="stack">
                 <p class="advice" id="linked-object-info"></p>
@@ -714,6 +792,8 @@
     <symbol id="texture" viewBox="0 0 24 24"><path stroke-width="3" stroke-dasharray=".1 6" d="M6 6h13M6 12h13M6 18h13"/></symbol>
     <symbol id="placer" viewBox="0 0 24 24"><path d="M19 9c0 5-7 12-7 12S5 14 5 9a7 7 0 1 1 14 0Z"/><circle cx="12" cy="9" r="2"/></symbol>
     <symbol id="selection" viewBox="0 0 24 24"><path d="m4 3 16 9-7 1 5 6-3 2-5-6-3 5Z"/></symbol>
+    <symbol id="entrer" viewBox="0 0 24 24"><path d="M13 4h6a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M3 12h13m-5-5 5 5-5 5"/></symbol>
+    <symbol id="multiselect" viewBox="0 0 24 24"><path d="M5 16H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/><rect x="7" y="8" width="15" height="13" rx="3"/><path d="m11 14.5 2.5 2.5 5-5"/></symbol>
     <symbol id="relier" viewBox="0 0 24 24"><circle cx="5" cy="17" r="3"/><circle cx="19" cy="7" r="3"/><path d="M8 17c4 0 4-10 8-10"/></symbol>
     <symbol id="grouper" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5"/><rect x="7" y="7" width="6" height="6" rx="1"/><path d="M16 11h1v6h-6v-1"/></symbol>
     <symbol id="crayon" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7l-4-4Zm10-10 4 4"/></symbol>

@@ -137,7 +137,8 @@
   }
   function synchroniserRayon() {
     const texte=formater(s.rayon);
-    rayon.value=s.rayon<=.46?(s.rayon-.08)*50/.38:50+(s.rayon-.46)*50/1.74;
+    rayon.value=s.rayon<=.08?(s.rayon-.01)*25/.07:
+      s.rayon<=.46?25+(s.rayon-.08)*25/.38:50+(s.rayon-.46)*50/1.74;
     piste(rayon);
     rayon.setAttribute('aria-valuetext',texte);
     $('valeur').textContent=texte;
@@ -187,7 +188,7 @@
   }
   const finition=()=>segments('Matière','matiere',['Cire','Argile','Métal'])+pourcent('Rugosité','rugosite',6)+pourcent('Lueur','lueur');
   const grain=()=>select('Profil','profil',textures)+curseur('Épaisseur','epaisseur',.7,1.85,.01,' ×')+pourcent('Relief','relief');
-  const taille=()=>curseur('Rayon','rayon',.08,2.2,.01);
+  const taille=()=>curseur('Rayon','rayon',.01,2.2,.01);
   const aide=()=>`<p class="resultat">${conseil()}</p>`;
   const profilObjet=()=>curseur('Taille','echelle',.4,2,.01,' ×')+curseur('Rotation','angle',0,360,15,'°')+
     pourcent('Teinte','teinte',0,85)+section('Couleur',nuancier());
@@ -358,7 +359,7 @@ const panneaux = {
   }
   function reglerRayon(v) {
     const n=Number(String(v).replace(',','.'));
-    if(Number.isFinite(n)&&n>0)s.rayon=Math.max(.08,Math.min(2.2,Math.round(n*100)/100));
+    if(Number.isFinite(n)&&String(v).trim())s.rayon=Math.max(.01,Math.min(2.2,Math.round(n*100)/100));
     synchroniserRayon();jardin.rafraichir();
   }
   function action(id) {
@@ -418,7 +419,15 @@ const panneaux = {
   contenu.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.type==='text')e.target.blur();});
   rayon.addEventListener('input',()=>{
     const v=rayon.valueAsNumber;
-    reglerRayon(v<=50 ? .08+v*.38/50 : .46+(v-50)*1.74/50);
+    reglerRayon(v<=25 ? .01+v*.07/25 : v<=50 ? .08+(v-25)*.38/25 : .46+(v-50)*1.74/50);
+  });
+  rayon.addEventListener('keydown',e=>{
+    const pas=e.shiftKey ? .1 : .01;
+    const cibles={ArrowUp:s.rayon+pas,ArrowRight:s.rayon+pas,ArrowDown:s.rayon-pas,ArrowLeft:s.rayon-pas,
+      PageUp:s.rayon+.1,PageDown:s.rayon-.1,Home:.01,End:2.2};
+    if(!Object.hasOwn(cibles,e.key))return;
+    e.preventDefault();
+    reglerRayon(cibles[e.key]);
   });
   $('valeur').onclick=e=>basculer('rayon',e.currentTarget);
   $('couleur').onclick=e=>basculer('couleur',e.currentTarget);

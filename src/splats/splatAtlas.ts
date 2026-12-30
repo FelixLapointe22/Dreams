@@ -15,7 +15,7 @@ export class SplatAtlas {
   private readonly sorter: DepthSorter;
   private readonly indices: THREE.InstancedBufferAttribute;
   private readonly direction = new THREE.Vector3();
-  private readonly ranges: SplatRange[] = [];
+  private readonly ranges: (SplatRange & { shift?: number })[] = [];
   private needsSort = true;
   private fullUpload = true;
   private pending = 0;
@@ -67,10 +67,13 @@ export class SplatAtlas {
   update(direction: THREE.Vector3, ranges: readonly SplatRange[]): boolean {
     let count = 0;
     for (let i = 0; i < ranges.length; i++) {
-      const { start, count: size } = ranges[i];
+      const { start, count: size, translation, linear } = ranges[i];
+      // A move parallel to the screen needs only the uniform update.
+      const shift = translation?.dot(direction);
       const previous = this.ranges[i];
-      if (!previous || previous.start !== start || previous.count !== size) {
-        this.ranges[i] = { start, count: size };
+      if (!previous || previous.start !== start || previous.count !== size || previous.shift !== shift ||
+          (linear ? !previous.linear?.equals(linear) : previous.linear)) {
+        this.ranges[i] = { start, count: size, shift, linear: linear?.clone() };
         this.needsSort = true;
       }
       count += size;

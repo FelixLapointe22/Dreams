@@ -228,6 +228,31 @@ test('linked edits preserve tags, local transforms and gadget links, a single va
   assert.equal(save(), file);
 });
 
+test('mixed selection moves chosen copies and a wired platform without changing links or editing their model', () => {
+  const { scene, assembly, stroke, begin, save, step } = studio(SCENE_PRESETS[0]);
+  begin('new', { position: [8, 0, 0] });
+  stroke(0, 0, 0);
+  scene.finishObject(true);
+  const first = assembly.getSelectedClone();
+  const second = { ...first, id: 'linked', position: [10, 1, 0], rotationZ: .4, scaleY: 1.3, tag: 'Rive' };
+  assembly.addClones([second, { ...first, id: 'left-behind', position: [13, 0, 0] }]);
+  const before = parseScene(save());
+  const target = before.logic.gadgets.find(g => g.cloneId)?.cloneId;
+  assert.ok(target);
+  const ids = new Set([first.id, second.id, target]);
+  assembly.selectClones(ids);
+  assert.throws(() => begin('all'), /Sélectionnez un objet/);
+  stroke(8, 0, 0, 'assembly', 9);
+  const after = parseScene(save());
+  assert.deepEqual(after.logic, before.logic);
+  assert.deepEqual(after.objects, before.objects);
+  assert.deepEqual(after.clones, before.clones.map(c => ids.has(c.id) ?
+    { ...c, position: [c.position[0] + 1, c.position[1], c.position[2]] } : c));
+  assert.ok(step('undo'));
+  assert.deepEqual(parseScene(save()), before);
+  assert.deepEqual(assembly.selection.ids, ids);
+});
+
 test('the budget includes every linked copy before committing, with the draft intact on failure', () => {
   const { scene, assembly, stroke, begin, save } = studio();
   begin();
@@ -236,6 +261,7 @@ test('the budget includes every linked copy before committing, with the draft in
   const original = assembly.getSelectedClone();
   const count = Math.floor(SCENE_SPLATS / first.baseSplatCount);
   assembly.addClones(Array.from({ length: count - 1 }, (_, i) => ({ ...original, id: 'copy-' + i })));
+  assembly.selectedCloneId = original.id;
   assert.ok(assembly.totalSplatCost() <= SCENE_SPLATS);
   const before = save();
   begin('all');

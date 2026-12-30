@@ -197,6 +197,37 @@ function validateClones(scans: Fields[], clones: Fields[], models: unknown): Set
   return placed;
 }
 
+/** A group is an editor-only folder of placed instances, with one parent at
+ * most per member. Validate iteratively, including disconnected cycles. */
+function validateGroups(groups: unknown, placed: Set<string>): void {
+  if (groups === undefined) return;
+  check(objects(groups), 'groupes');
+  const known = new Set(placed);
+  for (const group of groups) {
+    check(id(group.id) && !known.has(group.id) && text(group.name) && group.name.trim() &&
+      group.name.length <= 60 && Array.isArray(group.members) && group.members.length >= 2, 'groupe');
+    known.add(group.id);
+  }
+  const parent = new Map<string, string>();
+  for (const group of groups) {
+    for (const member of group.members as unknown[]) {
+      check(id(member) && known.has(member) && !parent.has(member), 'membre de groupe');
+      parent.set(member, group.id as string);
+    }
+  }
+  const visited = new Set<string>();
+  for (const group of groups) {
+    const path = new Set<string>();
+    let cursor: string | undefined = group.id as string;
+    while (cursor && !visited.has(cursor)) {
+      check(!path.has(cursor), 'cycle de groupes');
+      path.add(cursor);
+      cursor = parent.get(cursor);
+    }
+    for (const entry of path) visited.add(entry);
+  }
+}
+
 /** Reject malformed objects and broken references before decoding scan buffers or building grids. */
 export function validateScene(value: unknown): asserts value is StoredScene {
   check(isObject(value) && value.version === SCENE_VERSION && text(value.app), 'version');
@@ -209,5 +240,7 @@ export function validateScene(value: unknown): asserts value is StoredScene {
   check(objects(sculptEdits) && objects(paintStrokes) && objects(clones) && objects(scans), 'objets');
   validateSculpture(sculptEdits);
   validatePaint(paintStrokes);
-  validateGraph(value.logic, validateClones(scans, clones, value.objects));
+  const placed = validateClones(scans, clones, value.objects);
+  validateGroups(value.groups, placed);
+  validateGraph(value.logic, placed);
 }

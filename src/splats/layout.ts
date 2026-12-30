@@ -4,6 +4,8 @@
  * External PLY and 32-byte SPLAT records have their own formats.
  */
 export const SCAN_ENCODING = 'splatshaper-f32-v1';
+// Editor-only flag on a draw index. It never enters a stored splat record.
+export const PREVIEW_FLAG = 1 << 30;
 export const Field = {
   x: 0, y: 1, z: 2, opacity: 3,
   ux: 4, uy: 5, uz: 6, profile: 7,

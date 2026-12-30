@@ -18,6 +18,10 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
   scan.innerHTML = SCAN_SVG;
   const settings = byId('asm-settings');
   const selection = byId('clone-select', 'select');
+  const checklist = byId('clone-list');
+  const multiActions = buttons('[data-clones]');
+  let checks: HTMLInputElement[] = [];
+  const sheet = byId('studio-sidebar');
   const tag = byId('clone-tag', 'input');
   const axes = Array.from(document.querySelectorAll<HTMLInputElement>('[data-axis]'));
   const actions = buttons('[data-assembly]');
@@ -78,11 +82,21 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
   }
 
   picker.onchange = () => choose(picker.selectedIndex);
+  function selectionChanged(): void {
+    editor.scheduleStrokePreview();
+    editor.refreshUi();
+  }
   selection.onchange = () => {
     assembly.selectedCloneId = selection.value || null;
-    editor.syncAllStaticSplats();
-    editor.refreshUi();
+    selectionChanged();
   };
+  for (const button of multiActions) {
+    button.onclick = () => {
+      if (button.dataset.clones === 'all') assembly.selectAllClones();
+      else assembly.selectClones([]);
+      selectionChanged();
+    };
+  }
   tag.onchange = () => {
     const clone = selected();
     const value = tag.value.trim();
@@ -104,13 +118,29 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
       editor.updateSelectedCloneProps({ position });
     };
   });
-  for (const button of actions) {
-    button.onclick = () => {
-      tool.subTool = button.dataset.assembly === 'stamp' ? 'stamp' : 'select';
-      interaction.selectAfterPlacement = false;
-      editor.refreshUi();
-    };
+  function chooseAction(action: string): void {
+    if (editor.pendingPlacement || editor.drawing) return;
+    const { ids, multiple } = assembly.selection;
+    if (action === 'multi') {
+      if (!multiple) {
+        assembly.selectClones(ids);
+        editor.hint('Touchez pour choisir, glissez pour déplacer.');
+      }
+    } else if (action === 'select' && multiple) {
+      assembly.selectClones(assembly.selection.units.size === 1 ? ids : [], false);
+    } else if (action === 'stamp' && tool.subTool !== 'stamp') {
+      assembly.selectedCloneId = null;
+    }
+    tool.subTool = action === 'stamp' ? 'stamp' : 'select';
+    interaction.selectAfterPlacement = false;
+    selectionChanged();
   }
+  for (const button of actions) button.onclick = () => chooseAction(button.dataset.assembly!);
+  byId('leave-multi-btn').onclick = () => {
+    if (!assembly.selection.multiple) assembly.selectedCloneId = null;
+    chooseAction('select');
+  };
+  byId('select-series-btn').onclick = () => chooseAction('multi');
   for (const button of planes) {
     button.onclick = () => {
       interaction.dragPlane = button.dataset.plane === 'view' ? 'view' : 'floor';
@@ -210,17 +240,77 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
       }, value => { tool.tintAmount = value; }),
   ];
 
-  function syncSelection(): void {
+  function sceneRows(): { id: string; label: string }[] {
+    const models = new Map(assembly.catalog.map(item => [item.id, item.name]));
     const clones = assembly.getClones();
-    const labels = assembly.catalog.reduce((map, item) => map.set(item.id, item.name), new Map<string, string>());
-    const options = [new Option(clones.length ? 'Choisir un objet' : 'Aucun objet dans la scène', '')];
-    clones.forEach((clone, i) => {
-      const name = labels.get(clone.blueprintId) ?? 'Objet';
-      options.push(new Option(`${i + 1} · ${name}${clone.tag ? ' · ' + clone.tag : ''}`, clone.id));
-    });
-    selection.replaceChildren(...options);
-    selection.disabled = !clones.length;
-    selection.value = assembly.selectedCloneId ?? '';
+    const { groups } = assembly;
+    const rows: { id: string; label: string }[] = [];
+    for (const { id, blueprintId, tag } of clones) {
+      const unit = groups.unitOf(id);
+      if (!unit || groups.units.get(unit)?.[0] !== id) continue;
+      const group = groups.byId.get(unit);
+      const label = group ? group.name + ' · ' + groups.units.get(unit)!.length + ' objets'
+        : (models.get(blueprintId) ?? 'Objet') + (tag ? ' · ' + tag : '');
+      rows.push({ id: unit, label: (rows.length + 1) + ' · ' + label });
+    }
+    return rows;
+  }
+
+  function syncChecklist(): void {
+    const { ids, units } = assembly.selection;
+    const total = assembly.groups.units.size;
+    byId('multi-count').textContent = total ? units.size + ' sur ' + total : 'Aucun objet';
+    for (const button of multiActions) {
+      button.disabled = button.dataset.clones === 'all' ? units.size === total : !ids.size;
+    }
+    if (sheet.hidden || sheet.dataset.page !== 'assembly') return;
+    const clones = sceneRows();
+    // Reuse the labels while tapping. Replacing the focused checkbox would
+    // reset keyboard navigation and scroll long lists back to the top.
+    if (checks.length !== clones.length || checks.some((input, i) =>
+      input.value !== clones[i].id || input.parentElement?.textContent !== clones[i].label)) {
+      const rows = document.createDocumentFragment();
+      checks = clones.map(({ id, label: name }) => {
+        const label = document.createElement('label');
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.value = id;
+        input.onchange = () => {
+          assembly.toggleClone(id);
+          selectionChanged();
+        };
+        label.append(input, name);
+        rows.append(label);
+        return input;
+      });
+      checklist.replaceChildren(rows);
+    }
+    for (const input of checks) input.checked = units.has(input.value);
+  }
+
+  function syncSelection(): void {
+    const multiple = tool.subTool === 'select' && assembly.selection.multiple;
+    const group = assembly.selectedGroup;
+    const count = assembly.selection.ids.size;
+    const label = group ? group.name + ' · ' + count : count + (count > 1 ? ' objets' : ' objet');
+    const counter = byId('multi-list-btn');
+    counter.querySelector('span')!.textContent = label;
+    counter.title = group ? 'Réglages de « ' + group.name + ' »' : 'Objets de la scène';
+    byId('panel-assembly').classList.toggle('selecting-many', multiple || !!group);
+    byId('multi-options').hidden = !multiple;
+    byId('single-clone-field').hidden = multiple;
+    if (multiple) syncChecklist();
+    else {
+      const clones = sceneRows();
+      byId('single-clone-field').querySelector('span')!.textContent = assembly.groups.scope ? 'Contenu du groupe' : 'Objets de la scène';
+      const empty = new Option(clones.length ? 'Choisir un objet' : 'Aucun objet dans la scène', '');
+      selection.replaceChildren(empty, ...clones.map(row => new Option(row.label, row.id)));
+      selection.disabled = !clones.length;
+      selection.value = group?.id ?? assembly.selectedCloneId ?? '';
+    }
+    if (tool.subTool === 'stamp' && assembly.selection.ids.size > 1) {
+      byId('select-series-btn').querySelector('span')!.textContent = 'Sélectionner la série · ' + assembly.selection.ids.size;
+    }
     const clone = selected();
     byId('panel-assembly').classList.toggle('editing-instance', !!clone);
     byId('object-position').hidden = reset.hidden = !clone;
@@ -241,10 +331,13 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
     if (editor.brush.mode !== 'assembly') return;
     syncCatalog();
     const placing = tool.subTool === 'stamp';
-    for (const button of actions) pressed(button, button.dataset.assembly === tool.subTool);
+    const multiple = !placing && assembly.selection.multiple;
+    for (const button of actions) pressed(button, button.dataset.assembly === (multiple ? 'multi' : tool.subTool));
     for (const button of planes) pressed(button, button.dataset.plane === interaction.dragPlane);
     for (const button of series) pressed(button, button.dataset.series === interaction.series);
-    helper.textContent = selected() ? 'Tournez avec la poignée orange. Touchez Tout, X, Y ou Z pour choisir ce que redimensionne la poignée verte.'
+    helper.textContent = multiple ? 'Cochez les objets, puis glissez une pièce ou une poignée pour les transformer.'
+      : assembly.selectedGroup && !placing ? 'Entrez pour modifier une pièce. Dissocier conserve toutes les pièces à leur place.'
+      : selected() ? 'Tournez avec la poignée orange. Touchez Tout, X, Y ou Z pour choisir ce que redimensionne la poignée verte.'
       : !placing ? 'Touchez un objet ou faites-le glisser pour le déplacer.'
       : interaction.series === 'points' ? 'Touchez le début puis la fin de la série.'
       : 'Touchez pour poser un objet ou glissez pour en répéter plusieurs.';
@@ -267,8 +360,8 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
       describe(catalog, 'Catalogue · ' + source.name);
       byId('catalog-cost').textContent = source.name + ' · ' + assembly.splatCost(source.id).toLocaleString('fr-FR') + ' splats';
     }
-    settings.querySelector('span')!.textContent = placing ? 'Série' : 'Ajuster';
-    symbol(settings, placing ? 'pile' : 'curseurs');
+    settings.querySelector('span')!.textContent = placing ? 'Série' : multiple ? 'Liste' : 'Ajuster';
+    symbol(settings, placing ? 'pile' : multiple ? 'liste' : 'curseurs');
     for (const card of cards) pressed(card, card.dataset.bpId === tool.blueprintId);
     syncSelection();
     for (const draw of sliders) draw();

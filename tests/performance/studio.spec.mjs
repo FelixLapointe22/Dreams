@@ -157,6 +157,57 @@ test('continuous sculpt and paint with space left for new splats', async ({ page
   expect(Math.max(...ribbon)).toBeGreaterThan(ribbon[0]);
 });
 
+test('move all placed objects without re-uploading their splats on every pointer event', async ({ page }) => {
+  await load(page, SCENE_SPLATS);
+  await page.locator('#mode-assembly-btn').click();
+  await page.locator('#asm-tool-multi').click();
+  await page.locator('#object-dock [data-clones=all]').click();
+  await page.mouse.move(1096, 233); // Lantern above the right island
+  await page.waitForTimeout(400);
+  const marks = page.locator('.selection-dots');
+  const before = await marks.getAttribute('d');
+  await measure(page, 'Move all', async () => {
+    await page.mouse.down();
+    await page.mouse.move(1200, 270, { steps: 55 });
+    await page.mouse.move(1065, 263, { steps: 55 });
+    await page.mouse.up();
+  }, SCENE_SPLATS);
+  await expect(page.locator('#undo-btn')).toBeEnabled();
+  await expect(marks).not.toHaveAttribute('d', before);
+  await page.locator('#undo-btn').click();
+  await expect(marks).toHaveAttribute('d', before);
+});
+
+test('turn and scale a full group, rejecting an over-budget copy atomically', async ({ page }) => {
+  await load(page, SCENE_SPLATS);
+  await page.locator('#mode-assembly-btn').click();
+  await page.locator('#asm-tool-multi').click();
+  await page.locator('#object-dock [data-clones=all]').click();
+  await page.locator('#duplicate-selection-btn').click();
+  await expect(page.locator('#studio-message')).toContainText('Aucun objet ajouté');
+  await expect(page.locator('#undo-btn')).toBeDisabled();
+  await page.locator('#group-selection-btn').click();
+  const marks = page.locator('.selection-dots');
+  const before = await marks.getAttribute('d');
+  for (const kind of ['rotate', 'scale']) {
+    const handle = page.locator('#' + kind + '-handle');
+    await expect(handle).toBeVisible();
+    const box = await handle.boundingBox();
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(400);
+    await measure(page, kind + ' group', async () => {
+      await page.mouse.down();
+      await page.mouse.move(x - 64, y + 21, { steps: 55 });
+      await page.mouse.move(x - 114, y + 47, { steps: 55 });
+      await page.mouse.up();
+    }, SCENE_SPLATS);
+    await expect(marks).not.toHaveAttribute('d', before);
+    await page.locator('#undo-btn').click();
+    await expect(marks).toHaveAttribute('d', before);
+  }
+});
+
 test('orbit, colour, effects, play and carving at the full budget', async ({ page }) => {
   await load(page, SCENE_SPLATS);
   for (const [tool, option] of [['coat', 'swatch-btn-5'], ['effects', 'effect-flow-btn']]) {

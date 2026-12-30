@@ -27,14 +27,14 @@ export function bindToolbar(editor: DreamsEditorController): () => void {
     if (current) void files.openPreset(current);
   };
 
-  editor.confirmRemoval = async (kind, count) => {
+  editor.confirmRemoval = async (kind, count, objects = 1) => {
     const object = kind === 'object';
     const links = object ? (count === 1 ? 'gadget sera détaché' : 'gadgets seront détachés')
       : (count === 1 ? 'fil sera retiré' : 'fils seront retirés');
     const result = await decide({
-      title: object ? 'Supprimer cet objet ?' : 'Supprimer ce gadget ?',
-      description: count + ' ' + links + '. Vous pourrez annuler cette suppression.',
-      accept: object ? 'Supprimer et détacher' : 'Supprimer avec les fils',
+      title: objects > 1 ? 'Supprimer les ' + objects + ' objets ?' : object ? 'Supprimer cet objet ?' : 'Supprimer ce gadget ?',
+      description: (count ? count + ' ' + links + '. ' : '') + 'Vous pourrez annuler cette suppression.',
+      accept: !count ? 'Supprimer' : object ? 'Supprimer et détacher' : 'Supprimer avec les fils',
       destructive: true,
     });
     return result === 'accept';

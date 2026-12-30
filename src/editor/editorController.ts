@@ -13,6 +13,7 @@ import { SCENE_PRESETS } from './presets.ts';
 import { PuppetController } from './puppetController.ts';
 import { SceneProject } from './sceneProject.ts';
 import { ObjectEditor } from './objectEditor.ts';
+import { MAX_RADIUS, MIN_RADIUS } from './tools/brushGeometry.ts';
 import { StrokeTool } from './tools/strokeTool.ts';
 import { EditorViewport } from './viewport/editorViewport.ts';
 import { TransformHandles } from './viewport/transformHandles.ts';
@@ -45,7 +46,7 @@ export class DreamsEditorController {
   readonly puppet = new PuppetController();
   readonly logic: LogicEditor;
 
-  confirmRemoval?: (kind: 'object' | 'gadget', count: number) => Promise<boolean>;
+  confirmRemoval?: (kind: 'object' | 'gadget', count: number, objects?: number) => Promise<boolean>;
   onMessage?: (message: string, duration?: number) => void;
   private onUiSyncCallback?: () => void;
   private onStrokeSyncCallback?: () => void;
@@ -148,8 +149,8 @@ export class DreamsEditorController {
   beginGesture(): void {
     this.pointerActive = true;
     if (this.brush.mode === 'assembly') {
-      const { selectedCloneId } = this.assembly;
-      this.restoreTool = () => { this.assembly.selectedCloneId = selectedCloneId; };
+      const { ids, multiple } = this.assembly.selection;
+      this.restoreTool = () => this.assembly.selectClones(ids, multiple);
     } else if (this.brush.mode === 'logic') this.restoreTool = this.logic.preserveTool();
     this.project.beginGesture();
   }
@@ -189,6 +190,7 @@ export class DreamsEditorController {
     }
     this.logic.cancelTool();
     if (mode === 'assembly' && this.brush.mode !== 'assembly') this.brush.assembly.subTool = 'select';
+    if ((this.assembly.selection.ids.size || this.assembly.groups.scope) && mode !== this.brush.mode) this.scheduleStrokePreview();
     this.brush.mode = mode;
     this.notifyUi();
   }
@@ -212,9 +214,15 @@ export class DreamsEditorController {
 
   setRadius(radius: number): void {
     if (!Number.isFinite(radius)) return;
-    this.brush.radius = THREE.MathUtils.clamp(Math.round(radius * 100) / 100, 0.08, 2.2);
+    this.brush.radius = THREE.MathUtils.clamp(Math.round(radius * 100) / 100, MIN_RADIUS, MAX_RADIUS);
     this.viewport.syncPreview();
     this.refreshUi();
+  }
+
+  /** Relative shortcuts still move by a visible hundredth near the minimum. */
+  stepRadius(fraction: number): void {
+    const step = Math.max(.01, this.brush.radius * Math.abs(fraction));
+    this.setRadius(this.brush.radius + Math.sign(fraction) * step);
   }
 
   updateGuides(): void {
@@ -242,17 +250,18 @@ export class DreamsEditorController {
   }
 
   async deleteSelectedClone(): Promise<void> {
-    const clone = this.assembly.getSelectedClone();
-    if (!clone || this.editingLocked || this.logic.testing) return;
-    const attached = this.logic.graph.gadgets.filter(g => 'cloneId' in g && g.cloneId === clone.id);
-    if (attached.length && !await this.confirmRemoval?.('object', attached.length)) return;
-    if (this.signal.aborted || this.editingLocked || this.assembly.getSelectedClone() !== clone) return;
+    const { selection } = this.assembly;
+    const { ids } = selection;
+    if (!ids.size || this.editingLocked || this.logic.testing || this.brush.assembly.subTool !== 'select' ||
+        (selection.multiple && ids.size === 1)) return;
+    const attached = this.logic.graph.gadgets.filter(g => 'cloneId' in g && ids.has(g.cloneId));
+    if ((attached.length || ids.size > 1) && !await this.confirmRemoval?.('object', attached.length, ids.size)) return;
+    if (this.signal.aborted || this.editingLocked || this.assembly.selection !== selection) return;
     this.pushUndoState();
-    this.logic.detachClone(clone.id);
-    if (this.assembly.deleteSelectedClone()) {
-      this.syncAllStaticSplats();
-      this.notifyUi();
-    }
+    this.logic.detachClones(ids);
+    this.assembly.deleteSelection();
+    this.syncAllStaticSplats();
+    this.notifyUi();
   }
 
   /** Keep live slider previews out of the file, undo stack and play session. */
@@ -295,6 +304,7 @@ export class DreamsEditorController {
   }
 
   get drawing(): boolean { return this.pointerActive; }
+  get selectionPreview() { return this.strokes.translation ?? this.handles.collectivePreview; }
   get canManageFiles(): boolean { return !this.editingLocked && !this.objects.draft; }
 
   loadPreset(preset: ScenePreset | LoadedScene): void {
@@ -373,7 +383,7 @@ export class DreamsEditorController {
   }
 
   captureThumbnail(): Promise<Blob> {
-    const highlighted = this.assembly.selectedCloneId && !this.logic.engine;
+    const highlighted = (this.assembly.selection.ids.size || this.assembly.groups.scope) && !this.logic.engine;
     if (highlighted) this.syncAllStaticSplats(false);
     try {
       this.splats.update(this.camera, this.effectClock);
@@ -419,7 +429,7 @@ export class DreamsEditorController {
     this.splats.syncSplats(
       this.sdf.getBrickChunks(), this.project.paintStrokes, this.strokes.paintPreview,
       (buf, start, max, retained) => this.assembly.writeCloneSplatsToBuffer(
-        buf, start, max, this.strokes.clonePreview, false, highlight && !this.logic.engine, retained,
+        buf, start, max, this.strokes.clonePreview, false, highlight && this.brush.mode === 'assembly' && !this.logic.engine, retained,
         this.handles.preview ?? this.cloneDraft,
       ),
       this.assembly.totalSplatCost(this.strokes.clonePreview),
@@ -473,7 +483,7 @@ export class DreamsEditorController {
     if (!this.objects.draft) this.logic.update(dt, cursor.position, this.effectClock, cursor.inside);
     if (this.puppet.isPossessed) this.syncPuppet();
     this.reportStats(dt);
-    this.splats.update(this.camera, this.effectClock);
+    this.splats.update(this.camera, this.effectClock, this.selectionPreview);
     this.viewport.updateResolution(this.splats.sceneCount, this.splats.coverage);
     this.renderer.render(this.scene, this.camera);
     this.handles.sync();

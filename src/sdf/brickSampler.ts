@@ -1,5 +1,5 @@
 import { BRICK_SIZE } from './bounds.ts';
-import { fieldNormal, NORMAL_RADIUS } from './normal.ts';
+import { fieldNormal, NORMAL_RADIUS, NORMAL_STEP } from './normal.ts';
 import { evaluateField, MaterialWeights, type PackedWeights, type CompiledPrimitive } from './field.ts';
 
 /** Geometry and material contributions are transferable. Coloring stays local
@@ -7,6 +7,8 @@ import { evaluateField, MaterialWeights, type PackedWeights, type CompiledPrimit
 export interface Projection {
   cellStep: number;
   samples: Float64Array<ArrayBuffer>;
+  /** Only present where a fine detail needed smaller samples. */
+  levels?: Uint8Array<ArrayBuffer>;
   weights: PackedWeights;
 }
 
@@ -38,7 +40,7 @@ export function sampleBrick(
   nearby: CompiledPrimitive[], indices: ReadonlyMap<CompiledPrimitive, number>,
   grid: ReturnType<typeof samplingGrid>, ix: number, iy: number, iz: number,
 ): Projection | null {
-  const { cells, cellStep, captureBand } = grid;
+  const { cells, cellStep } = grid;
   const bx = Math.floor(ix / DIVISIONS);
   const by = Math.floor(iy / DIVISIONS);
   const bz = Math.floor(iz / DIVISIONS);
@@ -54,62 +56,89 @@ export function sampleBrick(
   const nVec = { x: 0, y: 0, z: 0 };
   const local: CompiledPrimitive[] = [];
 
-  for (let worldCellX = x0; worldCellX < x1; worldCellX++) {
-    const gx = worldCellX - bx * cells;
-    for (let worldCellY = y0; worldCellY < y1; worldCellY++) {
-      const gy = worldCellY - by * cells;
-      seed: for (let worldCellZ = z0; worldCellZ < z1; worldCellZ++) {
-        const gz = worldCellZ - bz * cells;
+  // Refine only cells near tiny additions and cuts. Subdivide the same
+  // world lattice on every rebuild, including at brick and tile seams.
+  // Use the same subdivision count as 1× for higher scene detail. At
+  // low detail keep a minimum of about two samples across the brush.
+  const spacing = Math.min(1.4, cellStep * 20);
+  let smallest = Infinity;
+  for (const p of nearby) if (p.fineStep) smallest = Math.min(smallest, p.fineStep * spacing);
+  const levels: number[] | undefined = cellStep > smallest ? [] : undefined;
+  const subsets: CompiledPrimitive[][] = [];
 
-        const h1 = hash31(worldCellX, worldCellY, worldCellZ);
-        const h2 = hash31(worldCellX + 19, worldCellY + 47, worldCellZ + 101);
-        const h3 = hash31(worldCellX + 73, worldCellY + 131, worldCellZ + 17);
-
-        let px = bx0 + (gx + 0.18 + 0.64 * h1) * cellStep;
-        let py = by0 + (gy + 0.18 + 0.64 * h2) * cellStep;
-        let pz = bz0 + (gz + 0.18 + 0.64 * h3) * cellStep;
-
-        let d = evaluateField(nearby, px, py, pz);
-        if (Math.abs(d) > captureBand) continue;
-        // A dense stroke can overlap a tile without affecting this seed's
-        // projection. Narrow the list once for all fourteen distance probes.
-        let field = nearby;
-        if (nearby.length > 12) {
-          evaluateField(nearby, px, py, pz, undefined, undefined, local, grid.probeRadius);
-          field = local;
-        }
-
-        for (let iter = 0; iter < PROJECTION_STEPS; iter++) {
-          // Non-uniform scale compresses field distances along the long
-          // axes. Convert to world units before accepting or moving a seed.
-          const slope = fieldNormal(field, px, py, pz, nVec);
-          if (!slope || Math.abs(d) > captureBand * slope) continue seed;
-          const shift = d / slope;
-          px -= shift * nVec.x;
-          py -= shift * nVec.y;
-          pz -= shift * nVec.z;
-          d = evaluateField(field, px, py, pz);
-        }
-
-        if (
-          px < bx0 - cellStep * 0.15 ||
-          px >= bx0 + BRICK_SIZE + cellStep * 0.15 ||
-          py < by0 - cellStep * 0.15 ||
-          py >= by0 + BRICK_SIZE + cellStep * 0.15 ||
-          pz < bz0 - cellStep * 0.15 ||
-          pz >= bz0 + BRICK_SIZE + cellStep * 0.15
-        ) {
-          continue;
-        }
-
-        const slope = fieldNormal(field, px, py, pz, nVec);
-        if (Math.abs(d) > cellStep * 0.35 * slope) continue;
-        samples.push(px, py, pz, nVec.x, nVec.y, nVec.z, h1, h2, h3);
-        evaluateField(nearby, px, py, pz, undefined, weights);
-        weights.finishPoint();
+  for (let x = x0; x < x1; x++) {
+    for (let y = y0; y < y1; y++) {
+      for (let z = z0; z < z1; z++) {
+        if (levels) visit(x, y, z, 0, nearby);
+        else sample(x, y, z, 0, nearby);
       }
     }
   }
   if (!samples.length) return null;
-  return { cellStep, samples: new Float64Array(samples), weights: weights.pack() };
+  return { cellStep, samples: new Float64Array(samples), weights: weights.pack(),
+    levels: levels && new Uint8Array(levels) };
+
+  function visit(x: number, y: number, z: number, level: number, sources: CompiledPrimitive[]): void {
+    const step = cellStep / (1 << level);
+    const cx = (x + .5) * step, cy = (y + .5) * step, cz = (z + .5) * step;
+    for (const p of sources) {
+      if (!p.fineStep || step <= p.fineStep * spacing) continue;
+      const reach = p.sx * 1.45 + Math.min(p.blend, p.sx) + 1.65 * step;
+      if ((cx - p.px) ** 2 + (cy - p.py) ** 2 + (cz - p.pz) ** 2 > reach * reach) continue;
+      // Skip empty interiors. The local list covers all eight children,
+      // including their projection steps and normal probes.
+      const children = subsets[level] ??= [];
+      const d = evaluateField(sources, cx, cy, cz, undefined, undefined, children, step * 2);
+      if (Math.abs(d) > step * 1.4) return;
+      const next = step / 2 > smallest ? visit : sample;
+      for (let i = 0; i < 8; i++) {
+        next(x * 2 + (i & 1), y * 2 + ((i >> 1) & 1), z * 2 + (i >> 2), level + 1, children);
+      }
+      return;
+    }
+    sample(x, y, z, level, sources);
+  }
+
+  function sample(x: number, y: number, z: number, level: number, sources: CompiledPrimitive[]): void {
+    const cellsHere = cells << level;
+    const step = cellStep / (1 << level);
+    const band = step * .86;
+    const epsilon = level ? Math.min(NORMAL_STEP, step * .24) : NORMAL_STEP;
+    const h1 = hash31(x, y, z);
+    const h2 = hash31(x + 19, y + 47, z + 101);
+    const h3 = hash31(x + 73, y + 131, z + 17);
+    let px = bx0 + (x - bx * cellsHere + .18 + .64 * h1) * step;
+    let py = by0 + (y - by * cellsHere + .18 + .64 * h2) * step;
+    let pz = bz0 + (z - bz * cellsHere + .18 + .64 * h3) * step;
+
+    let d = evaluateField(sources, px, py, pz);
+    if (Math.abs(d) > band) return;
+    // A dense stroke can overlap a tile without affecting this seed's
+    // projection. Narrow the list once for all fourteen distance probes.
+    let field = sources;
+    if (sources.length > 12) {
+      const reach = PROJECTION_STEPS * band + Math.sqrt(3) * epsilon;
+      evaluateField(sources, px, py, pz, undefined, undefined, local, reach);
+      field = local;
+    }
+    for (let iter = 0; iter < PROJECTION_STEPS; iter++) {
+      // On stretched solids convert field distance to world units.
+      const slope = fieldNormal(field, px, py, pz, nVec, epsilon);
+      if (!slope || Math.abs(d) > band * slope) return;
+      const shift = d / slope;
+      px -= shift * nVec.x;
+      py -= shift * nVec.y;
+      pz -= shift * nVec.z;
+      d = evaluateField(field, px, py, pz);
+    }
+    if (px < bx0 - step * .15 || px >= bx0 + BRICK_SIZE + step * .15 ||
+        py < by0 - step * .15 || py >= by0 + BRICK_SIZE + step * .15 ||
+        pz < bz0 - step * .15 || pz >= bz0 + BRICK_SIZE + step * .15) return;
+    const slope = fieldNormal(field, px, py, pz, nVec, epsilon);
+    if (Math.abs(d) > step * .35 * slope) return;
+    samples.push(px, py, pz, nVec.x, nVec.y, nVec.z, h1, h2, h3);
+    levels?.push(level);
+    evaluateField(nearby, px, py, pz, undefined, weights);
+    weights.finishPoint();
+  }
 }

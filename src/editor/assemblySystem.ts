@@ -5,13 +5,17 @@ import { compileObject, type CompiledObject } from './objectGeometry.ts';
 import { rotationMatrix, sameRotation } from './instanceRotation.ts';
 import { localScale, sameScale } from './instanceScale.ts';
 import { Field } from '../splats/layout.ts';
+import { CloneGroups, insertMembers, type CloneSelection } from './cloneGroups.ts';
+import type { SplatRange } from '../splats/splatRanges.ts';
 import { SdfEngine } from '../sdf/sdfEngine.ts';
+import { SdfSurface } from '../sdf/surface.ts';
 import { sampleGrid, type ScanAsset } from '../io/scanCollision.ts';
 import {
   SPLAT_STRIDE,
   ROTATION_FIELDS,
   SCALE_AXES,
   type LocalScale,
+  type CloneGroup,
   type CloneReuse,
   type ElementBlueprint,
   type ElementCatalogId,
@@ -25,7 +29,7 @@ export { ELEMENT_CATALOG };
 
 interface CachedBlueprint {
   blueprint: ElementBlueprint;
-  sdf: Pick<SdfEngine, 'evaluateDistance'>;
+  sdf: SdfSurface | Pick<SdfSurface, 'evaluateDistance'>;
   localSplats: Float32Array;
   baseSplatCount: number;
 }
@@ -39,6 +43,7 @@ interface PackedClone {
   offset: number;
   pose: PlacedCloneInstance;
   selected: boolean;
+  muted: boolean;
 }
 
 function matchesPose(previous: PlacedCloneInstance, next: PlacedCloneInstance): boolean {
@@ -60,7 +65,8 @@ export class AssemblySystem {
   private elements: ElementBlueprint[] = ELEMENT_CATALOG;
   private clones: PlacedCloneInstance[] = [];
   private animated = new Map<string, PlacedCloneInstance>();
-  public selectedCloneId: string | null = null;
+  private index = new CloneGroups([]);
+  private picked = this.index.select([], false);
 
   constructor() {
     this.prewarmCatalog();
@@ -116,14 +122,14 @@ export class AssemblySystem {
 
   /** Project a bounded sample of the actual silhouette. Projecting the eight
    * corners of a local box puts the grips far outside tilted or thin models. */
-  screenBounds(clone: PlacedCloneInstance, viewProjection: THREE.Matrix4): THREE.Box2 {
+  screenBounds(clone: PlacedCloneInstance, viewProjection: THREE.Matrix4, samples = 1024): THREE.Box2 {
     const box = new THREE.Box2();
     const entry = this.cache.get(clone.blueprintId);
     if (!entry) return box;
     const world = rotationMatrix(clone).scale(localScale(clone, this.size)).setPosition(...clone.position);
     const matrix = world.premultiply(viewProjection);
     const count = splatCountFor(entry, clone.decorated);
-    const stride = Math.max(1, Math.ceil(count / 1024));
+    const stride = Math.max(1, Math.ceil(count / samples));
     const point = new THREE.Vector3(), xy = new THREE.Vector2();
     for (let i = 0; i < count; i += stride) {
       point.fromArray(entry.localSplats, i * SPLAT_STRIDE + Field.x).applyMatrix4(matrix);
@@ -188,34 +194,147 @@ export class AssemblySystem {
     return count;
   }
 
-  public setClones(next: PlacedCloneInstance[]): void {
-    this.clones = next.map((c) => structuredClone(c));
-    if (this.selectedCloneId && !this.clones.some((c) => c.id === this.selectedCloneId)) {
-      this.selectedCloneId = null;
+  get selection(): CloneSelection { return this.picked; }
+  get groups(): CloneGroups { return this.index; }
+  get selectedGroup(): CloneGroup | undefined {
+    const { units } = this.picked;
+    return units.size === 1 ? this.index.byId.get(units.values().next().value!) : undefined;
+  }
+  get selectedClones(): PlacedCloneInstance[] {
+    return this.clones.filter(c => this.picked.ids.has(c.id));
+  }
+
+  private reindex(groups: readonly CloneGroup[], scope: string | undefined, selected: Iterable<string>, multiple = false) {
+    this.index = new CloneGroups(this.clones, groups, scope);
+    this.selectClones(selected, multiple);
+  }
+
+  enterGroup(): void {
+    const group = this.selectedGroup;
+    if (group) this.reindex(this.index.records, group.id, []);
+  }
+
+  leaveGroup(): void {
+    const { scope, parent, records } = this.index;
+    if (scope) this.reindex(records, parent.get(scope.id), [scope.id]);
+  }
+
+  groupSelection(): void {
+    if (!this.index.canGroup(this.picked)) return;
+    const { records, id } = this.index.group(this.picked);
+    this.reindex(records, this.picked.scope, [id]);
+  }
+
+  joinSelection(): void {
+    const group = this.index.joinTarget(this.picked);
+    if (group) this.reindex(this.index.join(this.picked, group), this.picked.scope, [group.id]);
+  }
+
+  renameGroup(name: string): void {
+    const group = this.selectedGroup;
+    if (!group || !name.trim()) return;
+    const records = this.index.records.map(g => g === group ? { ...g, name: name.trim().slice(0, 60) } : g);
+    this.reindex(records, this.picked.scope, this.picked.ids, this.picked.multiple);
+  }
+
+  ungroupSelection(): void {
+    const group = this.selectedGroup;
+    if (group) this.reindex(this.index.dissolve(group), this.picked.scope, group.members, true);
+  }
+
+  releaseSelection(): void {
+    if (!this.index.scope || !this.picked.ids.size) return;
+    const { records, scope } = this.index.remove(this.picked, true);
+    this.reindex(records, scope, this.picked.units);
+  }
+
+  duplicateSelection(offset: THREE.Vector3): void {
+    if (!this.picked.ids.size) return;
+    const ids = new Map<string, string>();
+    const copies = this.selectedClones.map(clone => {
+      const id = THREE.MathUtils.generateUUID();
+      ids.set(clone.id, id);
+      const position = new THREE.Vector3(...clone.position).add(offset).toArray();
+      return { ...clone, id, position };
+    });
+    const { records, units } = this.index.duplicate(this.picked, ids);
+    this.clones = this.clones.concat(copies);
+    this.reindex(records, this.picked.scope, units);
+  }
+
+  /** Single-object commands (handles, model editing, delete) must never act
+   * on an arbitrary member, even while building a selection of one. */
+  get selectedCloneId(): string | null {
+    if (this.picked.multiple || this.picked.ids.size !== 1) return null;
+    return this.picked.ids.values().next().value ?? null;
+  }
+
+  set selectedCloneId(id: string | null) {
+    this.selectClones(id ? [id] : [], false);
+  }
+
+  selectClones(requested: Iterable<string>, multiple = true): void {
+    this.picked = this.index.select(requested, multiple);
+  }
+
+  selectAllClones(): void {
+    this.selectClones(this.index.units.keys());
+  }
+
+  toggleClone(id: string): void {
+    const unit = this.index.unitOf(id);
+    if (!unit) return;
+    const units = new Set(this.picked.units);
+    if (!units.delete(unit)) units.add(unit);
+    this.selectClones(units);
+  }
+
+  /** A drag needs only the offsets of consecutive selected instances.
+   * Rendering and picking continue to share the unmodified model sources. */
+  selectedRuns(): SplatRange[] {
+    const runs: SplatRange[] = [];
+    let start = 0;
+    for (const clone of this.clones) {
+      const count = this.splatCost(clone.blueprintId, clone.decorated);
+      if (this.picked.ids.has(clone.id)) {
+        const previous = runs.at(-1);
+        if (previous && previous.start + previous.count === start) previous.count += count;
+        else runs.push({ start, count });
+      }
+      start += count;
     }
+    return runs;
+  }
+
+  public setClones(next: PlacedCloneInstance[], selection?: CloneSelection, groups: readonly CloneGroup[] = []): void {
+    this.clones = next.map((c) => structuredClone(c));
+    this.reindex(groups, selection?.scope, selection?.ids ?? [], selection?.multiple);
   }
 
   public addClones(items: PlacedCloneInstance[]): void {
-    for (const item of items) {
-      this.clones.push(structuredClone(item));
-    }
-    if (items.length > 0) {
-      this.selectedCloneId = items[items.length - 1].id;
-    }
+    if (!items.length) return;
+    for (const item of items) this.clones.push(structuredClone(item));
+    const ids = items.map(item => item.id);
+    const scope = this.picked.scope;
+    this.reindex(insertMembers(this.index.records, scope, ids), scope, ids);
   }
 
   public getSelectedClone(): PlacedCloneInstance | null {
-    if (!this.selectedCloneId) return null;
-    return this.clones.find((c) => c.id === this.selectedCloneId) ?? null;
+    const id = this.selectedCloneId;
+    return id ? this.clones.find(c => c.id === id) ?? null : null;
   }
 
   public deleteSelectedClone(): boolean {
     if (!this.selectedCloneId) return false;
-    const idx = this.clones.findIndex((c) => c.id === this.selectedCloneId);
-    if (idx === -1) return false;
-    this.clones.splice(idx, 1);
-    this.selectedCloneId = null;
+    this.deleteSelection();
     return true;
+  }
+
+  deleteSelection(): void {
+    if (!this.picked.ids.size) return;
+    const { records, scope } = this.index.remove(this.picked, false);
+    this.clones = this.clones.filter(c => !this.picked.ids.has(c.id));
+    this.reindex(records, scope, []);
   }
 
   public getUniqueBlueprintCountUsed(): number {
@@ -354,10 +473,11 @@ export class AssemblySystem {
   public pickClone(origin: THREE.Vector3, dir: THREE.Vector3, onlyId?: string): PlacedCloneInstance | null {
     let bestT = Infinity;
     let bestClone: PlacedCloneInstance | null = null;
+    let fallback: PlacedCloneInstance | null = null, fallbackT = Infinity;
     const ray = new THREE.Ray(), center = new THREE.Vector3();
 
     for (const base of this.clones) {
-      if (onlyId && base.id !== onlyId) continue;
+      if (onlyId ? base.id !== onlyId : this.index.scope && !this.index.unitOf(base.id)) continue;
       const inst = this.animated.get(base.id) ?? base;
       const entry = this.cache.get(inst.blueprintId);
       if (!entry) continue;
@@ -370,33 +490,51 @@ export class AssemblySystem {
       const speed = direction.length();
       direction.multiplyScalar(1 / speed);
       const custom = this.personal.get(inst.blueprintId);
-      if (custom) {
-        // The anchor of an asymmetric model can be far from its centre.
+      if (entry.sdf instanceof SdfSurface) {
+        // A forgiving touch target can overlap an object that is actually
+        // under the finger. Always prefer the nearest solid or painted hit.
         let near = bestT * speed;
-        if (ray.intersectsBox(custom.bounds)) {
-          const hit = custom.sdf.raycast(local, ray.direction, near);
+        if (!custom || ray.intersectsBox(custom.bounds)) {
+          const hit = entry.sdf.raycast(local, direction, near);
           if (hit.hit) near = hit.distance;
         }
-        const paint = pickStroke(ray, custom.source.paintStrokes, near);
+        const strokes = custom?.source.paintStrokes ?? (inst.decorated && entry.blueprint.ornaments);
+        const paint = strokes && pickStroke(ray, strokes, near);
         if (paint || near < bestT * speed) {
-          bestT = (paint?.distance ?? near) / speed;
+          bestT = (paint ? paint.distance : near) / speed;
           bestClone = base;
         }
-        continue;
+        // Personal models may be hollow or completely off-centre.
+        if (custom || bestClone) continue;
       }
       const scan = inst.blueprintId.startsWith('scan-');
       const r = entry.blueprint.boundingRadius * (scan ? 1 : .92);
-      // The local sphere becomes an oriented ellipsoid in world space.
       center.set(0, scan ? 0 : r * .45, 0);
       const tProj = (center.y * direction.y - local.dot(direction)) / speed;
-      if (tProj < 0.05 || tProj > bestT) continue;
-
-      if (ray.distanceSqToPoint(center) <= r * r) {
-        bestT = tProj;
-        bestClone = inst;
+      if (tProj < .05 || ray.distanceSqToPoint(center) > r * r) continue;
+      if (tProj < fallbackT) {
+        fallbackT = tProj;
+        fallback = base;
+      }
+      if (scan) {
+        // Scans can be sparse and their collision field excludes translucent
+        // points. Only a visible point should beat a solid in the background.
+        const data = entry.localSplats;
+        for (let i = 0; i < data.length; i += SPLAT_STRIDE) {
+          if (data[i + Field.opacity] <= 0) continue;
+          center.fromArray(data, i + Field.x);
+          const distance = ray.distanceSqToPoint(center);
+          const t = center.sub(local).dot(direction) / speed;
+          if (t < .05 || t >= bestT) continue;
+          const u = center.fromArray(data, i + Field.ux).lengthSq();
+          const v = center.fromArray(data, i + Field.vx).lengthSq();
+          if (distance > Math.max(u, v, .02 ** 2)) continue;
+          bestT = t;
+          bestClone = base;
+        }
       }
     }
-    return bestClone;
+    return bestClone ?? fallback;
   }
 
   /** Generates interpolated Multi-Clone array between startPos and endPos (linear or curved bridge/staircase!) */
@@ -495,18 +633,19 @@ export class AssemblySystem {
         }
 
         const src = entry.localSplats;
-        const isSelected = highlight && !isPreview && inst.id === this.selectedCloneId;
+        const isSelected = highlight && !isPreview && this.picked.ids.has(inst.id);
+        const muted = highlight && !isPreview && !!this.index.scope && !this.index.unitOf(inst.id);
         if (!isPreview && retained !== undefined) {
           const previous = this.packed[cIdx];
           const offset = cursor - startCursor;
           if (offset + count <= retained.count && previous?.source === entry && previous.offset === offset &&
-              previous.selected === isSelected && matchesPose(previous.pose, inst)) {
+              previous.selected === isSelected && previous.muted === muted && matchesPose(previous.pose, inst)) {
             retained.keep(cursor, count);
             cursor += count;
             continue;
           }
           this.packed[cIdx] = {
-            source: entry, offset, selected: isSelected, pose: { ...inst, position: [...inst.position] },
+            source: entry, offset, selected: isSelected, muted, pose: { ...inst, position: [...inst.position] },
           };
         }
         const m = rotationMatrix(inst, this.basis).scale(localScale(inst, this.size)).elements;
@@ -520,7 +659,7 @@ export class AssemblySystem {
         const tg = tintColor.g;
         const tb = tintColor.b;
 
-        const opacityFactor = isPreview ? 0.62 : 1.0;
+        const opacityFactor = isPreview ? 0.62 : muted ? 0.32 : 1.0;
 
         for (let i = 0; i < count; i++) {
           if (cursor >= maxSplats) return;

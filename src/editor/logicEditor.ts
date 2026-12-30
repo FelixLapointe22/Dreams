@@ -175,9 +175,9 @@ export class LogicEditor {
     });
   }
 
-  detachClone(id: string): void {
+  detachClones(ids: ReadonlySet<string>): void {
     for (const g of this.graph.gadgets) {
-      if ((g.kind === 'mover' || g.kind === 'keyframe') && g.cloneId === id) {
+      if ((g.kind === 'mover' || g.kind === 'keyframe') && ids.has(g.cloneId)) {
         g.cloneId = '';
         if (g.kind === 'keyframe') g.pose = {};
       }

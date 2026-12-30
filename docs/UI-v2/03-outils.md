@@ -90,7 +90,7 @@ Les valeurs d’un projet chargé prévalent pour les paramètres du projet. Con
 
 | Paramètre | Plage | Départ | Portée |
 | --- | --- | --- | --- |
-| Rayon | 0,08 à 2,20 | 0,46 | Outil commun |
+| Rayon | 0,01 à 2,20 | 0,46 | Outil commun |
 | Fusion | 0,02 à 0,85 | 0,24 | Prochaine opération |
 | Précision | 0,40 à 1,55 × | 1,00 × ou valeur du projet | Toute la sculpture |
 | Étirement / opacité | 0,5 à 2,8 × / 15 à 100 % | 1,25 × / 96 % | Ruban suivant |

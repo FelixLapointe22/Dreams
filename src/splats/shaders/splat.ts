@@ -1,9 +1,11 @@
-import { SPLATS_PER_ROW, SPLAT_STRIDE } from '../layout.ts';
+import { SPLATS_PER_ROW, SPLAT_STRIDE, PREVIEW_FLAG } from '../layout.ts';
 
 export const VERTEX_SHADER = /* glsl */ `
   attribute uint aIndex;
   uniform highp sampler2D uSplats;
   uniform vec3 uCameraPos;
+  uniform vec3 uTranslation;
+  uniform mat3 uSelectionLinear;
   uniform float uTime;
   uniform float uWindStrength;
 
@@ -27,7 +29,7 @@ export const VERTEX_SHADER = /* glsl */ `
   void main() {
     // Each pair of records shares one texel between the even effect and
     // the odd center. Swizzle its two halves without padding the CPU data.
-    int id = int(aIndex);
+    int id = int(aIndex & ~${PREVIEW_FLAG}u);
     ivec2 uv = ivec2((id % ${SPLATS_PER_ROW}) * ${SPLAT_STRIDE} / 4, id / ${SPLATS_PER_ROW});
     vec4 a = texelFetch(uSplats, uv, 0);
     vec4 b = texelFetch(uSplats, uv + ivec2(1, 0), 0);
@@ -46,6 +48,11 @@ export const VERTEX_SHADER = /* glsl */ `
     vec3 center = aCenter.xyz;
     vec3 axisU = aAxisU.xyz;
     vec3 axisV = aAxisV.xyz;
+    if ((aIndex & ${PREVIEW_FLAG}u) != 0u) {
+      center = uSelectionLinear * center + uTranslation;
+      axisU = uSelectionLinear * axisU;
+      axisV = uSelectionLinear * axisV;
+    }
 
     float lenU = max(1e-5, length(axisU));
     float lenV = max(1e-5, length(axisV));
