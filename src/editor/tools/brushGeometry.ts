@@ -1,6 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { MIN_SCULPT_RADIUS } from '../../sdf/bounds.ts';
-import type { EditorMode, GridStep, GuideSettings } from '../../types.ts';
+import { rotationQuaternion } from '../instanceRotation.ts';
+import type { BrushSettings, EditorMode, GridStep, GuideSettings } from '../../types.ts';
 
 export const MIN_RADIUS = MIN_SCULPT_RADIUS;
 export const DEFAULT_RADIUS = .46;
@@ -25,6 +26,19 @@ export function brushOrientation(mode: EditorMode, snap: boolean, normal: Vector
   if (mode === 'sculpt' && snap) q.setFromUnitVectors(new Vector3(0, 1, 0), normal);
   if (mode === 'paint') q.setFromUnitVectors(new Vector3(0, 0, 1), normal);
   return q;
+}
+
+/** A point, its local frame and the Pencil radius are evaluated once by
+ * the same code for the cursor, a parked stamp and the resulting edits. */
+export function sculptPose(
+  brush: BrushSettings, guides: GuideSettings, point: BrushPoint, pressure: number, frame?: Quaternion,
+) {
+  const { form } = brush;
+  const radius = effectiveRadius('sculpt', brush.radius, pressure);
+  const scale = new Vector3(form.scaleX, form.scaleY, form.scaleZ).multiplyScalar(radius);
+  const rotation = frame?.clone() ?? brushOrientation('sculpt', guides.surfaceSnap, point.normal);
+  if (form.rotationX || form.rotationY || form.rotationZ) rotation.multiply(rotationQuaternion(form));
+  return { scale, radius, copies: symmetryTransforms(guides, point.position, rotation) };
 }
 
 /** The tool and its preview use the same reflection followed by radial copies. */

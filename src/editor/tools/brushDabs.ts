@@ -2,7 +2,7 @@ import { MathUtils, Quaternion, Vector3 } from 'three';
 import { paintBounds } from '../../splats/paintBounds.ts';
 import type { BrushSettings, PaintStroke, SculptPrimitive, SplatMaterial } from '../../types.ts';
 import type { SceneProject } from '../sceneProject.ts';
-import { brushOrientation, effectiveRadius, symmetryTransforms, type BrushPoint } from './brushGeometry.ts';
+import { effectiveRadius, sculptPose, symmetryTransforms, type BrushPoint } from './brushGeometry.ts';
 import type { ColorMixer } from './colorMixer.ts';
 
 type RGB = [number, number, number];
@@ -23,22 +23,25 @@ function materialFrom(brush: BrushSettings): Required<SplatMaterial> {
 
 export function sculptDab(
   { brush, guides, sdf }: BrushWorld, point: BrushPoint, pressure: number, color: RGB, strokeId?: string,
+  frame?: Quaternion,
 ): void {
-  const r = effectiveRadius('sculpt', brush.radius, pressure);
-  const rotation = brushOrientation('sculpt', guides.surfaceSnap, point.normal);
-  const transforms = symmetryTransforms(guides, point.position, rotation);
+  const { scale, radius, copies } = sculptPose(brush, guides, point, pressure, frame);
+  const thin = Math.min(scale.x, scale.y, scale.z);
+  const wide = Math.max(scale.x, scale.y, scale.z);
+  const fine = thin < .01 || thin < .07 && wide !== thin;
   const material = materialFrom(brush);
-  const added = transforms.map(({ position, quaternion }): SculptPrimitive => ({
+  const added = copies.map(({ position, quaternion }): SculptPrimitive => ({
     id: 'sculpt-' + MathUtils.generateUUID(),
     ...(strokeId ? { strokeId } : {}),
     type: brush.primitive,
     op: brush.op,
     position: position.toArray(),
     quaternion: quaternion.toArray(),
-    scale: [r, r, r],
-    // A fixed blend band can swallow an entire fine cut or swell a thin
-    // line. Keep the existing blend at normal radii and taper it below .08.
-    blend: brush.blend * Math.min(1, (r / .08) ** 2),
+    scale: scale.toArray(),
+    ...(fine ? { fineAxes: true } : {}),
+    // The field is measured along the shortest axis. Limit swelling on
+    // stretched and fine shapes without changing the historical round tip.
+    blend: brush.blend * Math.min(1, (thin / .08) ** 2, thin / Math.max(radius, wide)),
     color,
     ...material,
   }));
@@ -62,11 +65,16 @@ export function paintDab(
   const dir = tangent.lengthSq() < 1e-5 ? new Vector3(1, 0, 0) : tangent.clone().normalize();
   const copies = symmetryTransforms(guides, point.position, normalRotation);
   if (stroke.samples.length + copies.length > limit) return false;
-  for (const { position, quaternion } of copies) {
+  // The mirrored frame flips its local X as well. Carry the tangent
+  // through that same reflection before rotating each radial copy.
+  const local = copies.length > 1 ? dir.clone().applyQuaternion(normalRotation.invert()) : dir;
+  for (const [i, { position, quaternion }] of copies.entries()) {
     const normal = new Vector3(0, 1, 0).applyQuaternion(quaternion).normalize();
+    const tangent = i === 0 ? dir :
+      local.clone().setX(guides.mirrorX && i % 2 ? -local.x : local.x).applyQuaternion(quaternion);
     stroke.samples.push({
       position: position.addScaledVector(normal, lift).toArray(),
-      normal: normal.toArray(), tangent: dir.toArray(), radius,
+      normal: normal.toArray(), tangent: tangent.toArray(), radius,
       color: mixer.sample(), opacity: brush.opacity,
     });
   }

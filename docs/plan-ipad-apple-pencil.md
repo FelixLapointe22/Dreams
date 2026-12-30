@@ -1,8 +1,25 @@
 # SplatShaper sur iPad avec l’Apple Pencil
 
-**Plan d’implémentation proposé · Phase 6 · Base étudiée `0657895`**
+**Phase 6 · Version d’essai du studio web · 30 décembre 2026**
 
-L’objectif est de pouvoir créer, tester, jouer et enregistrer une scène sur iPad sans clavier, puis la rouvrir sur ordinateur avec les commandes actuelles. Ce document décrit le travail à venir. Les essais sur iPad et les mesures de performance restent à faire.
+L’objectif est de créer, tester, jouer et enregistrer une scène sur iPad sans clavier, puis de la rouvrir sur ordinateur. Le studio propose désormais **Réglages → Profil de cet appareil → Tablette**. Le choix est explicite et réversible. Le premier lancement garde **Classique** tant que les appareils cibles n’ont pas été validés.
+
+## État de la version d’essai
+
+| Étape | Disponible dans l’éditeur et les tests | À vérifier sur appareil |
+|---|---|---|
+| 6A | Référence ordinateur à 1× et 2×, neuf scènes reproductibles, aperçu HTTPS et diagnostic local | Événements réellement transmis par Safari et référence de chaque iPad |
+| 6B | Rattachement des contacts, annulation des gestes interrompus, historique et rétablissement | Rejet de la paume, rotations et interruptions système |
+| 6C | Orbite à un doigt, panoramique et zoom à deux, priorité à la pointe | Confort du seuil de mouvement, transition doigt et Pencil |
+| 6D | Taille fixe, sensibilité, échantillons intermédiaires, fin du trait et ruptures de profondeur | Pression, survol et délai pointe-écran |
+| 6E | Six modes au toucher, palette repliable, aides, poignées, sonde fixe et commandes de placement | Clavier virtuel, lisibilité et prise en main en écran partagé |
+| 6F | État de sauvegarde, galerie atomique, choix élargi de documents et transfert JSON v4 | App Fichiers, relance de Safari et transfert avec l’iPad |
+| 6G | Manche, regard, course, distance, double saut, relais, pause et reprise | Audio après interruption, manette et gestes simultanés réels |
+| 6H | Tests distincts Chromium et WebKit, charges répétées, essai prolongé et protocole de mesure | Cadence soutenue, mémoire, chauffe et veille de l’iPad cible |
+
+Consulter le [mode d’emploi](../README.md#créer-sur-ipad) et le [protocole avec les mesures et limites](./validation-ipad.md). Aucun iPad physique n’a été utilisé pour ces mesures. La prédiction des positions, les gestes natifs du Pencil Pro et l’installation sur l’écran d’accueil restent facultatifs.
+
+Le plan initial ci-dessous décrit les critères retenus à partir de `0657895`. Les mesures d’intégration prennent pour référence la branche principale à `661ea97`.
 
 ## Décision de départ
 
@@ -40,6 +57,8 @@ Cette grille sert à vérifier chaque livraison. La colonne ordinateur décrit l
 | Recentrer | Bouton de recentrage | Même bouton accessible palette fermée |
 | Régler la taille | Touches `[` et `]`, Maj + molette hors Logique, curseur | Curseur de taille toujours accessible avec les pinceaux |
 | Ajouter ou creuser | X et boutons existants | Bascule visible en mode Modeler |
+| Tampon ou tracé continu | T ou palette | Bouton Continu ou Tampon au-dessus de + et − |
+| Tordre une bande | Molette, R ou Maj + R pendant le geste | Régler la forme → Ruban, puis torsion par mètre ou glissement sur Tordre |
 | Changer d’outil | 1 à 6 et onglets | Modeler, Peindre, Teinter, Animer, Objets, Logique |
 | Miroir, rosace, surface, grille | M, K, S, G et commandes de guides | Commandes de guides avec état visible |
 | Suspendre les effets ou le test | Espace ou Pause | Pause et Lecture |
@@ -69,7 +88,7 @@ Conserver le survol à la souris, les stylets d’ordinateur, les modificateurs 
 
 ## 6B — Attribuer les contacts et protéger l’historique
 
-Aujourd’hui, le premier contact peut lancer un outil avant que le deuxième doigt arrive. Le début d’un trait peut aussi vider la pile de rétablissement. Enfin, la fin normale, l’annulation système et la perte de capture appellent la même opération de validation.
+À la rédaction du plan, le premier contact pouvait lancer un outil avant l’arrivée du deuxième doigt. Le début d’un trait pouvait vider la pile de rétablissement. La fin normale, l’annulation système et la perte de capture appelaient la même opération de validation.
 
 ### 6B.1 — Séparer les entrées
 

@@ -49,7 +49,7 @@
 
       <header id="studio-topbar" aria-label="Commandes de l’atelier">
         <div class="cluster" id="project-actions">
-          <button id="project-btn" data-sheet="project" class="floating" aria-expanded="false" aria-controls="studio-sidebar" aria-label="Projet · Jardin des orbes">
+          <button id="project-btn" aria-describedby="project-state" data-sheet="project" class="floating" aria-expanded="false" aria-controls="studio-sidebar" aria-label="Projet · Jardin des orbes">
             <svg class="comet" viewBox="0 0 34 34" aria-hidden="true">
               <path d="M26 2l1 6 5 1-5 2C26 22 12 34 5 28S9 9 22 8Z" fill="#fff"/>
               <ellipse cx="14" cy="19" rx="11" ry="6.8" transform="rotate(-43 14 19)" fill="#ff9c46"/>
@@ -70,6 +70,9 @@
         <div id="touch-mode" class="floating" role="group" aria-label="Un doigt" hidden>
           <button data-finger="draw">Créer</button>
           <button data-finger="view">Vue</button>
+          <button id="tablet-reset" aria-label="Recentrer la vue" title="Recentrer la vue" hidden><svg aria-hidden="true"><use href="#cadrer"/></svg></button>
+          <button id="tablet-files" aria-label="Fichiers" aria-haspopup="dialog" title="Fichiers et créations" hidden><svg aria-hidden="true"><use href="#dossier"/></svg></button>
+          <button id="quick-pencil" aria-label="Activer le profil Tablette" title="Profil Tablette · Le Pencil crée, le doigt déplace la vue"><svg aria-hidden="true"><use href="#crayon"/></svg><span>Tablette</span></button>
         </div>
         <div class="cluster">
           <div id="nav-quick" class="floating" role="group" aria-label="Exploration">
@@ -106,6 +109,8 @@
         <div id="rail-actions">
           <div data-rail="sculpt">
             <button id="shape-btn" data-sheet="shape" aria-label="Forme"><canvas width="112" height="88" aria-hidden="true"></canvas><svg class="arrow" aria-hidden="true"><use href="#chevron"/></svg></button>
+            <button id="application-btn" class="tool" title="En continu · T pour passer au tampon"><svg aria-hidden="true"><use href="#continu"/></svg><span>Continu</span></button>
+            <button id="twist-grip" class="tool" aria-label="Glisser pour tordre le ruban" title="Glissez verticalement pendant le trait ou utilisez R et Maj + R" hidden><svg aria-hidden="true"><use href="#torsion"/></svg><span>Tordre</span></button>
             <button id="op-add-btn" data-op="add" aria-label="Ajouter" title="Ajouter" aria-pressed="true"><span class="disc"><svg aria-hidden="true"><use href="#plus"/></svg></span></button>
             <button id="op-sub-btn" data-op="sub" aria-label="Creuser" title="Creuser" aria-pressed="false"><span class="disc"><svg aria-hidden="true"><use href="#moins"/></svg></span></button>
           </div>
@@ -152,6 +157,7 @@
           <button id="radius-btn" data-sheet="radius" aria-label="Régler le rayon">0,46</button>
           <button id="color-btn" data-sheet="color" aria-label="Couleur"><i></i></button>
         </div>
+        <button id="fold-palette" aria-label="Replier la palette" aria-controls="rail-actions rail-brush" aria-expanded="true" hidden><svg aria-hidden="true"><use href="#plier"/></svg></button>
         <button id="compact-tool" data-sheet="tool" aria-label="Réglages de l’outil"><svg aria-hidden="true"><use href="#curseurs"/></svg></button>
       </aside>
 
@@ -204,6 +210,7 @@
           <button id="play-mute-btn">Couper le son</button>
         </div>
         <div class="play-keys floating">ZQSD / WASD · Déplacer &nbsp; ⇧ · Courir &nbsp; Espace · Sauter &nbsp; R · Revenir</div>
+        <button id="play-touch" class="floating" hidden>Activer les commandes tactiles</button>
         <section id="pause-menu" class="floating" aria-label="Jeu en pause" hidden>
           <h2>Jeu en pause</h2>
           <button id="play-resume">Reprendre</button>
@@ -212,6 +219,10 @@
         </section>
         <div id="play-stick" aria-label="Déplacer le personnage" role="group"><div></div></div>
         <div id="play-buttons">
+          <div id="play-distance" class="floating" role="group" aria-label="Distance de la caméra">
+            <button id="play-away" aria-label="Éloigner la caméra"><svg aria-hidden="true"><use href="#moins"/></svg></button>
+            <button id="play-closer" aria-label="Rapprocher la caméra"><svg aria-hidden="true"><use href="#plus"/></svg></button>
+          </div>
           <button id="play-reset" class="floating" aria-label="Revenir au relais"><svg aria-hidden="true"><use href="#relais"/></svg></button>
           <button id="play-run" class="floating">Courir</button>
           <button id="play-jump" class="floating">Sauter</button>
@@ -265,6 +276,7 @@
         </header>
         <div id="sheet-body">
           <div data-pages="project" class="stack">
+            <p id="project-state" role="status"></p>
             <button id="files-btn" class="row" aria-haspopup="dialog" aria-controls="files-dialog"><svg aria-hidden="true"><use href="#pile"/></svg>Fichiers et créations</button>
             <div class="segments">
               <button id="project-save">Enregistrer</button>
@@ -292,6 +304,13 @@
                 <button data-side="left">Gauche</button>
                 <button data-side="right">Droite</button>
               </div>
+            </div>
+            <div class="field">Profil de cet appareil
+              <div class="segments" role="group" aria-label="Profil de cet appareil">
+                <button data-workspace="classic">Classique</button>
+                <button data-workspace="tablet">Tablette</button>
+              </div>
+              <p id="profile-hint"></p>
             </div>
             <div class="segments" id="nav-settings">
               <button data-nav="flight"><svg aria-hidden="true"><use href="#vol"/></svg>Vol libre</button>
@@ -322,12 +341,33 @@
                     <option value="view">Pencil et caméra</option>
                   </select>
                 </label>
-                <label class="check"><input type="checkbox" id="constant-radius" /> Rayon constant au Pencil</label>
+                <div class="field" id="pen-settings">Taille au Pencil
+                  <div class="segments" role="group" aria-label="Taille au Pencil">
+                    <button data-pen="fixed">Taille fixe</button>
+                    <button data-pen="pressure">Pression</button>
+                  </div>
+                  <label class="slider-field" id="pen-sensitivity">
+                    <span>Sensibilité<output id="val-sensitivity" for="slider-sensitivity"></output></span>
+                    <input id="slider-sensitivity" type="range" min="0.5" max="2" step="0.05" />
+                  </label>
+                  <p id="pen-tip">Un appui léger élargit davantage le trait quand la sensibilité augmente.</p>
+                </div>
                 <label class="check"><input type="checkbox" id="pan-finger" /> En Vue, déplacer avec un doigt</label>
                 <label class="check"><input type="checkbox" id="offset-aim" /> Décaler la visée au doigt</label>
                 <label class="check"><input type="checkbox" id="confirm-placement" /> Confirmer chaque pose</label>
                 <button id="toggle-cursor" class="row"><svg aria-hidden="true"><use href="#zone"/></svg><span>Masquer l’empreinte</span></button>
                 <button id="toggle-hints" class="row"><svg aria-hidden="true"><use href="#goutte"/></svg><span>Masquer les conseils</span></button>
+              </div>
+            </details>
+            <details id="diagnostic-panel">
+              <summary>Diagnostic des gestes</summary>
+              <div>
+                <p>Les 512 derniers événements de la scène et les intervalles entre images restent en mémoire dans cet onglet. Arrêtez le diagnostic avant de mesurer la fluidité.</p>
+                <div class="segments">
+                  <button id="diagnostic-toggle">Démarrer</button>
+                  <button id="diagnostic-save" disabled>Exporter le relevé</button>
+                </div>
+                <output id="diagnostic-report">Diagnostic arrêté.</output>
               </div>
             </details>
             <details id="guide-menu">
@@ -403,26 +443,62 @@
               <summary>Aide et raccourcis</summary>
               <div>
                 <p>Retouchez le mode actif ou maintenez son icône pour ouvrir ses réglages. Touchez le décor pour fermer une fiche.</p>
-                <p>En mode Vue, un doigt tourne autour du jardin. Pincez à deux doigts pour zoomer ou glissez-les pour recadrer.</p>
+                <p>Tablette · En Vue, un doigt tourne la caméra. Pincez à deux doigts pour zoomer ou glissez-les pour recadrer. Pour dessiner au doigt, touchez Créer.</p>
+                <p>Le Pencil garde la priorité jusqu’au lever. Relâchez les doigts avant de reprendre la navigation. Dans Caméra et gestes, choisissez Taille fixe ou réglez la sensibilité à la pression.</p>
+                <p>Modeler · Touchez la miniature puis Régler la forme pour aplatir, étirer ou incliner le tampon. Choisissez Ruban pour régler la torsion par mètre.</p>
+                <p>Logique · Choisissez Horizontal ou Vue pour glisser un gadget. En mode Tester, posez la sonde au Pencil et levez la pointe pour la laisser sur place.</p>
+                <p>Jouer · Dirigez le manche d’une main et glissez de l’autre pour regarder. Touchez Sauter deux fois pour le double saut. Pause permet d’inverser les commandes.</p>
                 <p>Souris · Clic droit ou Alt pour tourner, bouton du milieu pour déplacer, molette pour zoomer. Maj et molette ajustent le rayon.</p>
                 <p>P · Placez le personnage sur une surface ou dans les airs, puis validez le départ. En jeu, R revient au départ ou au dernier relais.</p>
                 <p>F · En vol libre, glissez pour regarder et utilisez le manche, les flèches ou ZQSD / WASD pour avancer. E et C changent l’altitude. Maj accélère. F ou Échap garde le cadrage.</p>
                 <p>Objets → Plusieurs · Touchez une pièce pour l’ajouter ou la retirer, puis glissez une pièce cochée pour déplacer la sélection. Maj + clic modifie la sélection. ⌘ ou Ctrl + A sélectionne tous les objets.</p>
                 <p>Glissez les poignées pour tourner ou redimensionner la sélection. Touchez une poignée pour les valeurs précises. Dans un groupe, Entrer permet de modifier les pièces. Sortir revient au groupe entier.</p>
                 <p>Objets · ⌘ ou Ctrl avec D pour dupliquer, G pour grouper, Maj et G pour dissocier.</p>
-                <p>1 à 6 · Outils<br />X · Ajouter ou creuser<br />M · Miroir &nbsp; K · Rosace<br />S · Surface &nbsp; G · Grille &nbsp; A · Aimanter<br />C · Cadrer la sélection<br />Maj + C · Vue précédente<br />Espace · Pause<br />Maj et glisser · Plan de vue</p>
+                <p>1 à 6 · Outils<br />X · Ajouter ou creuser<br />T · Tampon ou en continu<br />R ou Maj + R · Tordre un ruban en continu<br />M · Miroir &nbsp; K · Rosace<br />S · Surface &nbsp; G · Grille &nbsp; A · Aimanter<br />C · Cadrer la sélection<br />Maj + C · Vue précédente<br />Espace · Pause<br />Maj et glisser · Plan de vue</p>
                 <p>⌘ ou Ctrl et Z · Annuler<br />Avec Maj · Rétablir<br />⌘ ou Ctrl et S · Fichiers<br />Échap · Fermer ou interrompre</p>
                 <label class="check"><input id="tab-play" type="checkbox" /> Tab pour jouer depuis la scène</label>
               </div>
             </details>
           </div>
 
+          <div class="segments" data-pages="shape" role="group" aria-label="Application">
+            <button data-application="smear">En continu</button>
+            <button data-application="stamp">Tampon</button>
+          </div>
           <div id="primitive-grid" data-pages="shape" class="cards" role="group" aria-label="Formes">
             <button class="prim-btn" id="prim-sphere-btn" data-prim="sphere"><canvas width="112" height="88" aria-hidden="true"></canvas>Sphère</button>
             <button class="prim-btn" id="prim-box-btn" data-prim="box"><canvas width="112" height="88" aria-hidden="true"></canvas>Cube</button>
             <button class="prim-btn" id="prim-cylinder-btn" data-prim="cylinder"><canvas width="112" height="88" aria-hidden="true"></canvas>Cylindre</button>
             <button class="prim-btn" id="prim-capsule-btn" data-prim="capsule"><canvas width="112" height="88" aria-hidden="true"></canvas>Capsule</button>
             <button class="prim-btn" id="prim-torus-btn" data-prim="torus"><canvas width="112" height="88" aria-hidden="true"></canvas>Anneau</button>
+            <button class="prim-btn" id="prim-cone-btn" data-prim="cone"><canvas width="112" height="88" aria-hidden="true"></canvas>Cône</button>
+            <button class="prim-btn" id="prim-pyramid-btn" data-prim="pyramid"><canvas width="112" height="88" aria-hidden="true"></canvas>Pyramide</button>
+            <button id="shape-form-btn" data-sheet="form"><svg aria-hidden="true"><use href="#curseurs"/></svg><span>Régler la forme</span></button>
+          </div>
+          <div id="form-options" class="stack" data-pages="form">
+            <div id="form-presets" class="segments" role="group" aria-label="Exemples de formes">
+              <button data-form-preset="dune" title="Sphère aplatie et étirée">Dune</button>
+              <button data-form-preset="board" title="Cube allongé et aplati">Planche</button>
+              <button data-form-preset="ribbon" title="Bande torsadée en continu">Ruban</button>
+            </div>
+            <div id="form-size" class="scale-fields" role="group" aria-label="Proportions de la forme">
+              <div class="scale-title"><span>Proportions</span><button id="form-all">Tout</button><button id="reset-form" title="Réinitialiser la forme" aria-label="Réinitialiser la forme"><svg aria-hidden="true"><use href="#retour"/></svg></button></div>
+            </div>
+            <div id="form-rotation" class="rotation-fields" role="group" aria-label="Orientation de la forme">
+              <span>Rotation</span>
+            </div>
+            <div id="form-flow" class="stack tight">
+              <label class="check"><input id="form-follow" type="checkbox" /> Orienter le long du tracé</label>
+              <div id="twist-options" class="stack tight" hidden>
+                <label class="slider-field">
+                  <span>Torsion par mètre<output id="val-twist" for="slider-twist"></output></span>
+                  <input id="slider-twist" type="range" min="-360" max="360" step="5" />
+                </label>
+                <p id="twist-tip"></p>
+              </div>
+            </div>
+            <label class="check" id="form-review"><input id="form-confirm" type="checkbox" /> Ajuster avant de poser</label>
+            <p id="form-tip"></p>
           </div>
           <div id="profile-list" data-pages="profile" class="cards" role="group" aria-label="Textures"></div>
           <div id="effect-list" data-pages="movement" class="stack tight" role="group" aria-label="Mouvements"></div>
@@ -466,6 +542,7 @@
               </div>
             </div>
           </div>
+          <button class="row" data-sheet="form" data-pages="sculpt" id="form-btn"><svg aria-hidden="true"><use href="#curseurs"/></svg><span>Régler la forme</span><svg aria-hidden="true"><use href="#chevron"/></svg></button>
           <div id="panel-paint" class="stack" data-pages="paint">
             <div class="field">Tracé
               <div class="segments" role="group" aria-label="Tracé">
@@ -807,7 +884,8 @@
         <div class="files-body">
           <div class="file-tools">
             <section>
-              <h3>Scène actuelle</h3>
+              <h3>Galerie locale</h3>
+              <small id="file-state"></small>
               <label>Nom<input id="project-name" required maxlength="100" autocomplete="off" /></label>
               <label>Auteur<input id="project-author" maxlength="80" placeholder="Facultatif" autocomplete="off" /></label>
               <div class="file-buttons">
@@ -824,19 +902,20 @@
                 </svg>
                 <span>Choisir ou déposer un fichier<small>JSON · Aperçu et résolution pour PLY et SPLAT</small></span>
               </button>
+              <button type="button" id="choose-unfiltered">Fichier grisé ? Afficher tous les fichiers</button>
               <label><input type="checkbox" id="scan-fit" checked /> Adapter le scan à la scène (2,4 m)</label>
               <label><input type="checkbox" id="scan-reduce" checked /> Autoriser la réduction des nuages trop denses</label>
               <small id="file-budget"></small>
             </section>
             <section>
-              <h3>Exporter</h3>
+              <h3>Exporter vers un fichier</h3>
               <div class="file-buttons">
-                <button type="button" class="chip-btn" id="export-json-btn">Scène JSON</button>
+                <button type="button" class="chip-btn" id="export-json-btn">Projet JSON</button>
                 <button type="button" class="chip-btn" id="export-ply-btn">PLY</button>
                 <button type="button" class="chip-btn" id="export-splat-btn">SPLAT</button>
               </div>
               <label><input type="checkbox" id="bake-light" /> Intégrer la lumière du soleil et du ciel</label>
-              <small>Le JSON reste modifiable. PLY et SPLAT exportent une vue fixe.</small>
+              <small>Pour changer d’appareil, exportez le projet JSON. PLY et SPLAT gardent uniquement la géométrie visible.</small>
             </section>
           </div>
           <section class="creation-gallery">
@@ -908,6 +987,11 @@
     <symbol id="air" viewBox="0 0 24 24"><path d="M4 9h7a3 3 0 1 0-3-3m-6 7h17a3 3 0 1 0-3-3M5 17h8a2 2 0 1 1-2 2"/></symbol>
     <symbol id="goutte" viewBox="0 0 24 24"><path d="M12 2C10 6 5 10 5 15a7 7 0 1 0 14 0c0-5-5-9-7-13ZM8 15a4 4 0 0 0 3 4"/></symbol>
     <symbol id="matiere" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M6 12a6 6 0 0 1 6-6m0 11a5 5 0 0 0 5-5"/></symbol>
+    <symbol id="plier" viewBox="0 0 24 24"><path d="M5 4v16m14-14-7 6 7 6"/></symbol>
+    <symbol id="dossier" viewBox="0 0 24 24"><path d="M2 18V6q0-2 2-2h5l3 3h7q2 0 2 2v1H6L3 20h16l3-10h-2"/></symbol>
+    <symbol id="continu" viewBox="0 0 24 24"><path d="M3 17C8-2 13 27 21 7" stroke-width="3.5"/><path d="M3 11C9-5 15 19 20 3" opacity=".55"/></symbol>
+    <symbol id="tampon" viewBox="0 0 24 24"><path d="M5 13h14a2 2 0 0 1 2 2v2H3v-2a2 2 0 0 1 2-2ZM9 13c3-5-2-5-1-9 1-3.5 7-3.5 8 0 1 4-4 4-1 9M5 21h14"/></symbol>
+    <symbol id="torsion" viewBox="0 0 24 24"><path d="M8 3c0 7 8 11 8 18M16 3c0 7-8 11-8 18M4 9V2L1 5m19 10v7l3-3"/></symbol>
     <symbol id="texture" viewBox="0 0 24 24"><path stroke-width="3" stroke-dasharray=".1 6" d="M6 6h13M6 12h13M6 18h13"/></symbol>
     <symbol id="placer" viewBox="0 0 24 24"><path d="M19 9c0 5-7 12-7 12S5 14 5 9a7 7 0 1 1 14 0Z"/><circle cx="12" cy="9" r="2"/></symbol>
     <symbol id="vol" viewBox="0 0 24 24"><path d="M3 11 21 3l-7 18-3-8-8-2Zm8 2L21 3"/></symbol>

@@ -1,37 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { ORB_GARDEN } from '../../src/catalog/scenes/orbGarden.ts';
-import { SceneProject } from '../../src/editor/sceneProject.ts';
-import { serializeScene } from '../../src/io/sceneFile.ts';
 import { AVATAR_SPLATS, SCENE_SPLATS } from '../../src/types.ts';
-
-// Use real editable objects and fill the remaining slots with a short stroke.
-// Loading the document through Files exercises the unmodified production build.
-function garden(count) {
-  const project = new SceneProject();
-  project.load(ORB_GARDEN);
-  const { assembly, sdf, paintStrokes } = project;
-  let left = count - assembly.totalSplatCost();
-  for (const brick of sdf.getBrickChunks()) left -= brick.count;
-  for (const stroke of paintStrokes) left -= stroke.samples.length;
-  const pad = assembly.getClones().find(c => c.blueprintId === 'floating-pad');
-  const cost = assembly.splatCost(pad.blueprintId, pad.decorated);
-  expect(cost).toBeGreaterThan(0);
-  const copies = Math.floor(left / cost);
-  assembly.addClones(Array.from({ length: copies }, (_, i) => ({
-    ...pad, id: 'tile-' + i, scale: 0.25, rotationY: 0.36 * (i % 5),
-    position: [(i % 20 - 9.5) * 0.41, Math.sin(i * 0.3) * 0.12, 3.2 - Math.floor(i / 20) * 0.39],
-  })));
-  left -= copies * cost;
-  const source = paintStrokes[0];
-  if (left) paintStrokes.push({
-    ...source, id: 'fill',
-    samples: Array.from({ length: left }, (_, i) => ({
-      ...source.samples[0], position: [(i % 40) * 0.04, 0.56, Math.floor(i / 40) * 0.04], radius: 0.018,
-    })),
-  });
-  const doc = project.document({ graph: ORB_GARDEN.logic, selectedId: null });
-  return { name: 'garden.json', mimeType: 'application/json', buffer: Buffer.from(serializeScene(doc)) };
-}
+import { download } from '../browser/project.mjs';
+import { garden } from './fixtures.mjs';
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://**/*', route => route.abort());
@@ -104,8 +74,11 @@ async function measure(page, label, action, minimum, cold = false) {
   const fps = intervals.length * 1000 / elapsed;
   const missed = intervals.filter(ms => ms > 24).length;
   const gaps = frames.slice(1).map((f, i) => f.end - frames[i].end);
+  const sorted = intervals.slice().sort((a, b) => a - b);
+  const ms = p => sorted[Math.ceil(sorted.length * p) - 1].toFixed(1);
   console.log(label, size, Math.min(...values), 'instances,', fps.toFixed(2), 'fps,',
-    missed + '/' + intervals.length, 'late, max draw gap', Math.max(...gaps).toFixed(1), 'ms');
+    missed + '/' + intervals.length, 'late, max draw gap', Math.max(...gaps).toFixed(1), 'ms,',
+    'median', ms(.5), 'ms, p95', ms(.95), 'ms');
   // Chrome can keep submitting WebGL frames but delay delivery of brush
   // events. Check the cadence of the real drag independently of the FPS.
   if (moves) {
@@ -136,6 +109,110 @@ async function stroke(page, steps = 50) {
   await page.mouse.move(930, 543, { steps });
   await page.mouse.move(650, 588, { steps });
   await page.mouse.up();
+}
+
+// Longer repeatable load matrix. Run separately to keep the ordinary
+// desktop gate short. This is a browser reference, not an iPad benchmark.
+async function tabletRun(page, count, label) {
+  if (count) await load(page, count);
+  await page.locator('#settings-btn').click();
+  await page.locator('[data-workspace=tablet]').click();
+  await page.locator('#close-sheet').click();
+  const floor = count ? count - 1000 : 10_000;
+  await page.mouse.move(690, 547);
+  await measure(page, label + 'First', () => stroke(page, 12), floor, true);
+  await page.locator('#undo-btn').click();
+  await expect(page.locator('#undo-btn')).toBeDisabled();
+  await page.locator('#mode-paint-btn').click();
+  await page.mouse.move(690, 547);
+  await page.waitForTimeout(400);
+  const paint = await measure(page, label + 'Paint', async () => {
+    await page.mouse.down();
+    const start = performance.now();
+    let elapsed = 0;
+    do {
+      const angle = elapsed / 850;
+      await page.mouse.move(690 + 210 * Math.sin(angle), 547 + 38 * Math.sin(2 * angle));
+      elapsed = performance.now() - start;
+    } while (elapsed < 10_000);
+    await page.mouse.up();
+  }, floor);
+  expect(Math.max(...paint)).toBeGreaterThan(paint[0]);
+  await page.locator('#undo-btn').click();
+  await page.mouse.move(690, 547);
+  for (const close of [false, true]) {
+    if (close) await page.mouse.wheel(0, -1050);
+    await page.waitForTimeout(400);
+    await measure(page, label + (close ? 'Close' : 'Orbit'), async () => {
+      await page.mouse.down({ button: 'right' });
+      await page.mouse.move(close ? 690 : 1050, close ? 547 : 490, { steps: 100 });
+      await page.mouse.up({ button: 'right' });
+    }, count || 10_000);
+  }
+  await expect(page.locator('#undo-btn')).toBeDisabled();
+}
+
+if (process.env.IPAD_BENCH === '1') {
+  for (const count of [0, 100_000, 250_000, 495_000]) {
+    test('tablet controls at ' + (count || 'garden') + ' @charges', async ({ page }, info) => {
+      const label = [info.project.name, count || 'garden', info.repeatEachIndex + 1].join('/') + ' ';
+      await tabletRun(page, count, label);
+    });
+  }
+}
+
+// Keep a real WebGL viewport rendering for fifteen minutes in a single
+// document. Headless Chrome keeps focus even when frozen, so simulate blur
+// explicitly. Sleep, heat and memory pressure require the physical iPad.
+if (process.env.IPAD_SOAK === '1') {
+  test('reopen, play and draw again after fifteen minutes @tenue', async ({ page }) => {
+    test.setTimeout(18 * 60_000);
+    const errors = [];
+    page.on('framenavigated', frame => { if (frame === page.mainFrame()) errors.push('reload'); });
+    page.on('console', msg => { if (msg.text() === 'lost-webgl-context') errors.push(msg.text()); });
+    await page.evaluate(() => {
+      document.addEventListener('webglcontextlost', () => console.error('lost-webgl-context'), true);
+    });
+    const count = 495_000;
+    await tabletRun(page, count, 'Initial ');
+    const start = performance.now();
+    const source = garden(count);
+    const input = JSON.parse(source.buffer);
+    for (let cycle = 1; cycle <= 5; cycle++) {
+      await page.locator('#tablet-files').click();
+      await page.locator('#scene-file').setInputFiles(source);
+      await expect(page.locator('#files-dialog')).toBeHidden();
+      await page.locator('#tablet-reset').click();
+      await page.locator('#possess-play-btn').click();
+      await expect(page.locator('#play-stick')).toBeVisible();
+      if (cycle === 3) {
+        await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+        await page.waitForTimeout(1000);
+        await expect(page.locator('#play-resume')).toBeVisible();
+        await page.locator('#play-resume').click();
+      }
+      await page.evaluate(() => { window.meter.frames = []; });
+      await page.keyboard.down('w');
+      await page.waitForTimeout(1500);
+      await page.keyboard.up('w');
+      await page.locator('#play-reset').click();
+      await page.waitForTimeout(Math.max(0, cycle * 180_000 - (performance.now() - start)));
+      const draws = await page.evaluate(() => window.meter.frames.length);
+      console.log('Cycle', cycle, 'frames', draws, 'elapsed', Math.round((performance.now() - start) / 1000), 's');
+      expect(draws).toBeGreaterThan(9000);
+      await page.keyboard.press('Tab');
+      await expect(page.locator('#play-hud-banner')).toBeHidden();
+      await page.locator('#tablet-files').click();
+      expect(JSON.parse(await download(page, 'json'))).toEqual(input);
+      expect((await download(page, 'splat')).byteLength).toBe(count * 32);
+      await page.locator('#close-files').click();
+      expect(errors).toEqual([]);
+    }
+    await page.locator('#mode-sculpt-btn').click();
+    await page.evaluate(() => { window.meter.frames = []; });
+    await tabletRun(page, count, 'After 15 min ');
+    expect(errors).toEqual([]);
+  });
 }
 
 test('first Modeler gesture from a cold start', async ({ page }) => {

@@ -48,7 +48,12 @@ test('file tasks preserve editable data, transfer disposable buffers and always 
 
   await assert.rejects(runFileTask('open', { file: new Blob(['{']) }), /JSON est illisible/);
   await assert.rejects(runFileTask('save', { scene: { ...scene, invalid: () => {} } }), { name: 'DataCloneError' });
-  assert.equal(terminated, 6);
+  // A new edit can exceed the same construction budget used on import.
+  // Reject it before the caller can replace a previously readable file.
+  const oversized = { ...scene.sculptEdits[0], op: 'add', scale: [1000000, 1, 1] };
+  await assert.rejects(runFileTask('save', { scene: { ...scene, sculptEdits: [oversized] } }), /volume SDF/);
+  assert.deepEqual(await runFileTask('open', { file }), restored);
+  assert.equal(terminated, 8);
 });
 test('cancelling a resolution change terminates the pending worker and skips cancelled jobs', async t => {
   const original = globalThis.Worker;

@@ -26,15 +26,16 @@ export function parseTransform(text: string, kind: TransformKind, signed = false
 /** The scale handle measures total displacement. Free rotation rolls a
  * virtual ball along the screen path in the camera frame at pointerdown.
  * Keep an unrounded quaternion throughout, including when Shift is held. */
-export class CloneTransform {
+export class CloneTransform<T extends Pick<PlacedCloneInstance, ScaleField | 'rotationX' | 'rotationY' | 'rotationZ'> = PlacedCloneInstance> {
   readonly kind: TransformKind;
   readonly scaleField: ScaleField;
-  readonly original: PlacedCloneInstance;
+  readonly original: T;
+  private readonly range: readonly [number, number];
   readonly pivot: Vector2;
   readonly start: Vector2;
   readonly grip: Vector2;
   readonly cursor = new Vector2();
-  readonly preview: PlacedCloneInstance;
+  readonly preview: T;
   private readonly direction: Vector2;
   moved = false;
   private readonly camera: Quaternion;
@@ -44,8 +45,9 @@ export class CloneTransform {
   private readonly delta = new Quaternion();
   private readonly last: Vector2;
 
-  constructor(kind: TransformKind, original: PlacedCloneInstance, pivot: Vector2, grip: Vector2, x: number, y: number,
-    camera = new Quaternion(), scaleField: ScaleField = 'scale') {
+  constructor(kind: TransformKind, original: T, pivot: Vector2, grip: Vector2, x: number, y: number,
+    camera = new Quaternion(), scaleField: ScaleField = 'scale', range: readonly [number, number] = [MIN_SCALE, MAX_SCALE]) {
+    this.range = range;
     this.kind = kind;
     this.scaleField = scaleField;
     this.original = original;
@@ -75,7 +77,7 @@ export class CloneTransform {
       const initial = original[this.scaleField] ?? 1;
       const size = initial * (1 + delta / Math.max(64, length));
       preview[this.scaleField] = Math.abs(delta) < 1 ? initial :
-        MathUtils.clamp(Math.round(size * factor) / factor, MIN_SCALE, MAX_SCALE);
+        MathUtils.clamp(Math.round(size * factor) / factor, ...this.range);
     } else {
       const sx = x - this.last.x, sy = y - this.last.y;
       this.last.set(x, y);

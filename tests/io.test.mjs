@@ -292,6 +292,38 @@ test('an early v4 project gains a stable ID and saves only the requested slice o
   assert.equal(serializeScene(restored), saved);
 });
 
+test('scan codecs produce identical multi-chunk JSON and restore the exact typed array slice', () => {
+  const input = chunk(1027);
+  const data = input.data.subarray(SPLAT_STRIDE, 1026 * SPLAT_STRIDE);
+  const scene = parseScene(JSON.stringify({ ...SCENE_PRESETS[0], version: 4 }));
+  scene.scans = [{ id: 'scan-multi', name: 'multi', sourceCount: input.count, data }];
+  const encode = Object.getOwnPropertyDescriptor(Uint8Array.prototype, 'toBase64');
+  const decode = Object.getOwnPropertyDescriptor(Uint8Array, 'fromBase64');
+  try {
+    delete Uint8Array.prototype.toBase64;
+    delete Uint8Array.fromBase64;
+    const saved = serializeScene(scene);
+    assert.deepEqual(parseScene(saved).scans[0].data, data);
+    let calls = 0;
+    Uint8Array.prototype.toBase64 = function () {
+      calls++;
+      return Buffer.from(this.buffer, this.byteOffset, this.byteLength).toString('base64');
+    };
+    Uint8Array.fromBase64 = text => {
+      calls++;
+      return Uint8Array.from(Buffer.from(text, 'base64'));
+    };
+    assert.equal(serializeScene(scene), saved);
+    assert.deepEqual(parseScene(saved).scans[0].data, data);
+    assert.equal(calls, 2);
+  } finally {
+    delete Uint8Array.prototype.toBase64;
+    delete Uint8Array.fromBase64;
+    if (encode) Object.defineProperty(Uint8Array.prototype, 'toBase64', encode);
+    if (decode) Object.defineProperty(Uint8Array, 'fromBase64', decode);
+  }
+});
+
 test('retained clone data tracks selection, moved poses, tint, preview and animation', () => {
   const { asset } = importSplats(encodeSplats(chunk(3), 'ply'), 'ply', 'sample', options);
   const assembly = new AssemblySystem();

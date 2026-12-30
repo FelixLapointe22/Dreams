@@ -1,9 +1,9 @@
 import { ELEMENT_CATALOG } from '../catalog/elements.ts';
 import { PORTS, type GadgetKind, type LogicGraph } from '../logic/logicTypes.ts';
-import { BRICK_SIZE, primitiveExtent } from '../sdf/bounds.ts';
+import { BRICK_SIZE, MIN_SCULPT_AXIS, primitiveExtent } from '../sdf/bounds.ts';
 import { SCAN_ENCODING } from '../splats/layout.ts';
 import {
-  SCALE_AXES, SCENE_SPLATS, SPLAT_STRIDE, type AtmosphereSettings, type Genealogy, type PlacedCloneInstance,
+  PRIMITIVE_TYPES, SCALE_AXES, SCENE_SPLATS, SPLAT_STRIDE, type AtmosphereSettings, type Genealogy, type PlacedCloneInstance,
   type ObjectSource, type ScanSource, type ScenePreset,
 } from '../types.ts';
 import type { ScanAsset } from './scanCollision.ts';
@@ -52,7 +52,7 @@ const positive = (n: unknown) => number(n) && n > 0;
 const validStretch = (value: Fields) => SCALE_AXES.every(axis => value[axis] === undefined || positive(value[axis]));
 const vector = (v: unknown, n = 3): v is number[] => Array.isArray(v) && v.length === n && v.every(number);
 const hex = (v: unknown) => text(v) && /^#[0-9a-f]{6}$/i.test(v);
-const oneOf = (v: unknown, choices: string[]) => text(v) && choices.includes(v);
+const oneOf = (v: unknown, choices: readonly string[]) => text(v) && choices.includes(v);
 const gadgetKind = (v: unknown): v is GadgetKind => text(v) && Object.hasOwn(PORTS, v);
 
 function validateSky(sky: unknown, partial = false): void {
@@ -129,9 +129,13 @@ function validateSculpture(edits: Fields[]): void {
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
   for (const p of edits) {
     validateMaterial(p);
-    check(oneOf(p.type, ['sphere', 'box', 'torus', 'capsule', 'cylinder']) && oneOf(p.op, ['add', 'sub']) &&
+    check(oneOf(p.type, PRIMITIVE_TYPES) && oneOf(p.op, ['add', 'sub']) &&
       vector(p.position) && vector(p.quaternion, 4) && vector(p.scale) && p.scale.every(positive) &&
       vector(p.color) && number(p.blend) && p.blend >= 0 && (p.strokeId === undefined || id(p.strokeId)), 'sculpture');
+    if (p.fineAxes !== undefined) {
+      // Keep local subdivision bounded even for a malformed import.
+      check(p.fineAxes === true && Math.max(...p.scale) <= 18 * Math.max(MIN_SCULPT_AXIS, Math.min(...p.scale)), 'axes fins');
+    }
     if (p.op === 'sub') continue;
     const range = primitiveExtent({ scale: p.scale, blend: p.blend });
     for (let k = 0; k < 3; k++) {
@@ -142,14 +146,14 @@ function validateSculpture(edits: Fields[]): void {
   // Bound the worst-case sampling volume and operation count before loading.
   if (Number.isFinite(min[0])) {
     const bricks = max.reduce((n, v, k) => n * (1 + Math.ceil((v - min[k]) / BRICK_SIZE)), 1);
-    check(bricks <= 100000 && bricks * edits.length <= 5000000, 'volume SDF trop grand');
+    check(bricks <= 100000 && bricks * edits.length <= 5000000, 'volume SDF trop grand, réduisez le nombre de formes ou leur étendue');
   }
 }
 
 function validatePaint(strokes: Fields[]): void {
   for (const s of strokes) {
     validateMaterial(s);
-    check(number(s.anisotropy) && objects(s.samples), 'ruban');
+    check(number(s.anisotropy) && objects(s.samples) && (s.strokeId === undefined || id(s.strokeId)), 'ruban');
     for (const pt of s.samples) {
       check(vector(pt.position) && vector(pt.normal) && vector(pt.tangent) && vector(pt.color)
         && positive(pt.radius) && number(pt.opacity), 'échantillon de peinture');

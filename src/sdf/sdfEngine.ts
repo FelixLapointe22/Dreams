@@ -20,7 +20,7 @@ function sampleStep(detail: number): number {
 }
 
 function sameShape(a: SculptPrimitive, b: SculptPrimitive): boolean {
-  return a.type === b.type && a.op === b.op && a.blend === b.blend &&
+  return a.type === b.type && a.op === b.op && a.blend === b.blend && a.fineAxes === b.fineAxes &&
     a.position.every((value, i) => value === b.position[i]) &&
     a.scale.every((value, i) => value === b.scale[i]) &&
     a.quaternion.every((value, i) => value === b.quaternion[i]);
@@ -72,7 +72,7 @@ export class SdfEngine extends SdfSurface {
 
   /** Resolve a hit on a blended or carved boundary in the same order as the renderer. */
   primitiveAt({ x, y, z }: THREE.Vector3): SculptPrimitive | undefined {
-    const weights = new MaterialWeights(this.compiled.map((_, index) => index));
+    const weights = new MaterialWeights(new Map(this.compiled.map((p, index) => [p, index])));
     evaluateField(this.compiled, x, y, z, undefined, weights);
     const { values } = weights.pack();
     let index = values[0];

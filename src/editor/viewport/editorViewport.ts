@@ -27,6 +27,7 @@ export class EditorViewport {
   readonly overlays: EditorGuides;
   anchor: BrushPoint | null = null;
   pressure = 1;
+  strokeFrame?: THREE.Quaternion;
   private readonly savedPosition = new THREE.Vector3();
   private readonly savedTarget = new THREE.Vector3();
   private readonly previous: OrbitView[] = [];
@@ -204,7 +205,7 @@ export class EditorViewport {
       !(brush.mode === 'coat' && (this.cursor.onClone
         ? !brush.coatChannels.applyTint : !Object.values(brush.coatChannels).some(Boolean)));
     this.previewVisible = !!this.anchor || this.cursor.inside && interaction.showCursor && valid;
-    this.overlays.positionAt(this.anchor ?? this.cursor, this.previewVisible, this.pressure);
+    this.overlays.positionAt(this.anchor ?? this.cursor, this.previewVisible, this.pressure, this.strokeFrame);
   }
 
   /** CSS pixels keep a snapped pivot legible even with a very fine stamp.

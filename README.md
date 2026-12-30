@@ -4,19 +4,22 @@ Modelez un paysage, peignez les surfaces et explorez votre création en 3D dans 
 
 ## Créer sur iPad
 
-Le jardin s’ouvre directement dans la vue 3D. Choisissez l’un des six modes dans la barre du bas. La palette à gauche donne accès à ses commandes principales. Un deuxième appui sur le mode actif ou un appui long sur son icône ouvre tous ses réglages. Touchez la croix ou le décor pour fermer la fiche. Le toucher de fermeture laisse la scène intacte.
+Le jardin s’ouvre sur la vue 3D. **Avant le premier trait**, touchez le crayon **Tablette** en haut de l’écran tactile, ou ouvrez **Réglages → Profil de cet appareil → Tablette**. Le choix reste dans ce navigateur. **Classique** reste le profil initial pendant les essais sur iPad. Vous pouvez revenir à ce profil entre deux gestes, sans rouvrir la scène.
 
-- **Au doigt**, choisissez **Créer** pour tracer ou **Vue** pour tourner la caméra. Pincez à deux doigts pour zoomer et déplacez les deux doigts ensemble pour recadrer. Un second doigt annule le trait en cours.
-- **Au Pencil**, la pointe dessine et un doigt déplace la caméra en mode automatique. Le pouce peut modifier le rayon pendant le trait. Touchez la valeur du rayon pour saisir un nombre entre **0,01 et 2,20**. Le premier quart du curseur couvre **0,01 à 0,08**. Le milieu correspond à **0,46**.
+Choisissez l’un des six modes dans la barre du bas. La palette à gauche donne accès à ses commandes principales. Un deuxième appui sur le mode actif ou un appui long sur son icône ouvre tous ses réglages. Touchez la croix ou le décor pour fermer la fiche. Le toucher de fermeture laisse la scène intacte.
+
+- **Au Pencil**, posez la pointe pour créer. **Vue** réserve les doigts à la caméra. Glissez un doigt pour tourner, pincez à deux pour zoomer et déplacez les deux doigts ensemble pour recadrer. Tant que la pointe touche l’écran, la caméra reste fixe. Levez les doigts avant de reprendre la navigation.
+- **Sans stylet**, choisissez **Créer** pour appliquer l’outil avec le doigt. Le deuxième doigt abandonne le geste en cours et passe à la caméra. Relâchez les deux doigts pour recommencer à dessiner. Les commandes Annuler et Rétablir restent disponibles en haut.
+- **Réglages → Caméra et gestes → Taille au Pencil** propose **Pression** avec sa sensibilité, ou **Taille fixe** pour le Pencil USB‑C et les poses précises. Touchez le nombre dans la palette pour saisir le rayon entre **0,01 et 2,20**. Le premier quart du curseur couvre **0,01 à 0,08**. Le milieu correspond à **0,46**. La main libre peut régler le rayon pendant le trait.
 - **Tampon et Objets** gardent un aperçu au lever du doigt. Ajustez-le, puis choisissez **Poser**, **Creuser** ou **Annuler**. Pour une série, choisissez **Deux points** et touchez ses deux extrémités.
-- **Réglages** en haut à droite permet de placer la palette de l’autre côté, de changer de profil tactile, de fixer le rayon au Pencil ou de recentrer la caméra.
+- La flèche au pied de la palette la replie. La cible et le dossier près de **Vue** restent accessibles pour recentrer ou ouvrir les fichiers. **Réglages → Côté de la palette** déplace celle-ci à droite ou à gauche.
 - Le **nom du projet** ouvre la galerie, l’import, l’export et la liste des scènes de départ. Les flèches à sa droite annulent et rétablissent les changements.
 
 ## Essayer le Jardin des orbes
 
 Touchez **Jouer** ou appuyez sur **Tab** depuis la scène. Avancez tout droit avec le manche tactile ou **↑** pour collecter les deux orbes. Le relais vert devient votre point de retour avec **R**. Le deuxième orbe fait descendre la colonne sous l’arche et change la lumière. À droite, une dalle monte et pivote au rythme de son horloge.
 
-Revenez à l’édition avec **Éditer** ou **Tab**, puis choisissez **Logique** et **Tester**. Touchez ou survolez le décor pour simuler la présence du personnage. Touchez à nouveau **Logique** pour consulter les signaux. **Arrêter** met fin au test.
+Revenez à l’édition avec **Éditer** ou **Tab**, puis choisissez **Logique** et **Tester**. En profil **Tablette**, posez la pointe pour placer la sonde qui simule le personnage. Levez le Pencil et tournez la caméra au doigt en **Vue**. La sonde reste sur sa cible. En **Créer**, le doigt place aussi la sonde. À la souris, survolez le décor. Touchez à nouveau **Logique** pour consulter les signaux. **Arrêter** met fin au test.
 
 ## Placer le personnage et explorer la scène
 
@@ -43,15 +46,17 @@ Touchez le nom du projet, puis **Scènes de départ**. Chaque décor se modifie 
 Touchez le nom du projet puis **Fichiers et créations**, ou appuyez sur **Ctrl + S** ou **⌘ + S** en mode édition.
 
 - **Enregistrer** ajoute la scène à **Mes créations** avec une vignette. **Créer un remix** conserve l’original et donne un nouvel identifiant à la copie.
-- **Scène JSON** exporte un projet modifiable avec les scans, les clones, les animations et les gadgets. Gardez une copie JSON pour changer d’appareil ou avant d’effacer les données du navigateur.
+- Un point près du nom signale une modification en attente. **Enregistrer** écrit dans la galerie de ce navigateur à cette adresse. L’enregistrement reste manuel. Après un échec, conservez l’onglet et exportez le projet.
+- **Projet JSON** exporte un projet modifiable avec les scans, les clones, les animations et les gadgets. Gardez une copie JSON pour changer d’appareil ou avant d’effacer les données du navigateur.
 - **PLY** et **SPLAT** exportent la géométrie statique pour une visionneuse 3DGS. Vous pouvez intégrer la lumière du soleil et du ciel.
+- Sur iPad, touchez **Choisir ou déposer un fichier**. Si un document est grisé, utilisez **Afficher tous les fichiers**. Le studio vérifie ensuite le format et le contenu.
 - Déposez un fichier **.ply** ou **.splat** dans la vue pour l’ajouter au catalogue **Objets**. Le premier clone est sélectionné. Touchez **Jouer** pour tester les collisions. Déposer un **.json** ouvre la scène qu’il contient.
 
 ## Outils du studio
 
 | Touche | Outil | Geste |
 | --- | --- | --- |
-| 1 | Modeler | Tracez en continu ou posez une forme avec le tampon. **X** alterne entre ajouter et creuser. |
+| 1 | Modeler | **T** alterne entre tracé continu et tampon. **X** alterne entre ajouter et creuser. |
 | 2 | Peindre | Dessinez un trait sur la surface ou dans l’air avec **S**. La pression du stylet ajuste sa taille. |
 | 3 | Teinter | Choisissez les propriétés à modifier, puis passez sur une forme, un trait ou un objet. |
 | 4 | Animer | Appliquez une brise, un frisson, un courant, de la vapeur ou une pulsation. **Espace** suspend le mouvement. |
@@ -62,7 +67,19 @@ Dans **Réglages**, **Grille, guides et animation** regroupe le miroir (**M**), 
 
 Dans **Réglages → Aide et raccourcis**, décochez **Tab pour jouer depuis la scène** pour réserver cette touche à la navigation. **Échap** ferme la fiche active ou interrompt l’action en cours.
 
-En jeu, faites glisser le doigt sur la scène pour orienter la caméra. Le menu de pause permet d’inverser les commandes tactiles. Au clavier, déplacez-vous avec les flèches, ZQSD ou WASD. **Espace** permet de sauter deux fois et **Maj** de courir. Une manette est aussi prise en charge.
+En jeu avec le profil **Tablette**, dirigez le personnage au manche gauche, glissez à droite pour regarder et réglez la distance avec − et +. Activez **Courir** pour accélérer. Touchez **Sauter** une seconde fois en l’air pour le double saut. Le bouton de relais ramène au dernier point activé. **Pause** permet d’inverser les commandes. Touchez **Éditer** pour retrouver la scène et son cadrage. Au clavier, déplacez-vous avec les flèches, ZQSD ou WASD. **Espace** permet de sauter deux fois et **Maj** de courir. Une manette est aussi prise en charge.
+
+### Régler la forme et tordre un ruban
+
+Pour voir les nouvelles formes ensemble, ouvrez le menu du projet puis **Scènes de départ → Sanctuaire des vents**. Dans **Objets → Grouper**, touchez le milieu du ruban turquoise à droite. Sur une tablette sans Pencil, activez **Créer** avant de viser. Choisissez **Grouper**, donnez un nom au modèle et touchez **Terminer**. Les filets dorés et les particules suivent le ruban. Vous pouvez le déplacer, le modifier ou poser une copie liée depuis **Mes objets**.
+
+Dans **Modeler**, le bouton **Continu / Tampon** de la palette ou **T** change l’application. Touchez la miniature au-dessus pour choisir une sphère, un cube, un cylindre, une capsule, un anneau, un cône ou une pyramide. **Régler la forme** ouvre les proportions X, Y et Z (0,20 à 3,50 ×) et les angles en degrés. Les champs acceptent la virgule. La flèche de retour réinitialise les proportions, les angles et la torsion.
+
+- **Tampon** donne une empreinte par copie de symétrie. Au doigt, visez puis ajustez-la avant de toucher **Poser**. Pour la souris ou le Pencil, cochez **Ajuster avant de poser** dans la fiche de forme. La poignée orange tourne dans les trois axes. Touchez la verte pour choisir **X**, **Y**, **Z** ou **Tout**, puis glissez-la. **Tout** change le rayon global en conservant les proportions. La pression agit également sur ce rayon.
+- **Dune** aplatit une sphère. **Planche** étire un cube. Ces réglages restent actifs quand vous changez de forme. Essayez par exemple **Dune**, puis le cône. **Surface** oriente d’abord la forme selon la normale, puis applique les angles choisis. **X** permet d’utiliser la même forme en creux.
+- **Ruban** prépare un cube aplati en continu. Avec **Orienter le long du tracé**, Z suit le geste. À **90°/m**, quatre mètres font un tour complet. Mettez la torsion à zéro pour piloter la rotation à la main. Glissez verticalement sur **Tordre** avec l’autre main pendant le trait, ou utilisez la molette, **R** et **Maj + R**. Chaque pression de touche ajoute ou retire 15°. Le pincement sur la scène reste réservé à la caméra.
+
+La scène conserve chaque empreinte avec sa taille et son orientation finales. Un trait complet se sélectionne et s’annule en une fois.
 
 ### Créer et réutiliser un objet
 
@@ -70,7 +87,7 @@ En jeu, faites glisser le doigt sur la scène pour orienter la caméra. Le menu 
 2. Touchez **Terminer**. Le modèle rejoint **Mes objets** et un premier exemplaire apparaît au centre de la vue. Faites-le glisser pour le déplacer.
 3. Touchez **Dupliquer** pour créer une copie liée. **Modifier** propose de changer **cet objet seulement**, ce qui crée une variante indépendante, ou **les exemplaires liés** de cette scène. Chaque exemplaire garde ses réglages et ses connexions aux gadgets. **Réglages → Capacité** estime le coût des copies pendant la modification.
 
-Pour réunir des formes déjà dessinées, ouvrez **Objets → Grouper**. Si un exemplaire est sélectionné, touchez **Placer** ou ouvrez **Ajuster → Grouper des formes**. Touchez les formes dans la vue, ou ouvrez **Formes** pour cocher les volumes, les creux et les traits de peinture. Les nouveaux tracés continus se sélectionnent en un seul geste. Incluez les creux et la peinture qui doivent suivre le volume. **Grouper** ouvre le plateau. **Terminer** remplace la sélection à son emplacement d’origine. Les objets déjà placés, les scans et les gadgets restent dans la scène.
+Pour réunir des formes déjà dessinées, ouvrez **Objets → Grouper**. Si un exemplaire est sélectionné, touchez **Placer** ou ouvrez **Ajuster → Grouper des formes**. Touchez les formes dans la vue, ou ouvrez **Formes** pour cocher les volumes, les creux et les traits de peinture. Les nouveaux tracés continus se sélectionnent en un seul geste, même si la peinture s’interrompt entre deux surfaces. Incluez les creux et la peinture qui doivent suivre le volume. **Grouper** ouvre le plateau. **Terminer** remplace la sélection à son emplacement d’origine. Les objets déjà placés, les scans et les gadgets restent dans la scène.
 
 Pour voir les objets voisins pendant la modification, ouvrez **Réglages → Décor de l’atelier**. Choisissez **Visible**, **Atténué** (par défaut) ou **Masqué**. Cet aperçu allégé sert de repère. Vos gestes agissent uniquement sur le modèle. Le réglage apparaît quand il existe un décor autour du modèle.
 
@@ -142,7 +159,7 @@ Dans **Objets**, touchez un exemplaire dans la scène. Si vous êtes en train de
 
 Pour les détails, zoomez sur la surface, puis essayez **0,02** ou **0,01** dans **Modeler**. Le moteur réduit la fusion et ajoute des points localement pour conserver les traits fins et les creux. Un trait très fin peut occuper moins d’un pixel dans une vue éloignée. **Peindre** suit lui aussi ces petits rayons.
 
-Les cinq scènes de départ s’ouvrent à **1,00 ×**. Maintenez **Modeler** enfoncé, puis ouvrez **Précision de la scène** au bas de la fiche. Montez jusqu’à **1,55 ×** pour affiner les contours ou descendez à **0,40 ×** pour retrouver l’espacement de l’ancien 1 ×. L’éditeur recalcule toute la sculpture au relâchement. **Annuler** rétablit la précision précédente.
+Les six scènes de départ s’ouvrent à **1,00 ×**. Maintenez **Modeler** enfoncé, puis ouvrez **Précision de la scène** au bas de la fiche. Montez jusqu’à **1,55 ×** pour affiner les contours ou descendez à **0,40 ×** pour retrouver l’espacement de l’ancien 1 ×. L’éditeur recalcule toute la sculpture au relâchement. **Annuler** rétablit la précision précédente.
 
 Les projets enregistrés conservent leur multiplicateur. La grille plus fine peut donc augmenter le nombre de points à la réouverture. Si une ancienne scène atteint sa capacité, réduisez sa précision avant l’export. Le rayon de la brosse, les traits de peinture et les scans restent inchangés.
 
@@ -155,6 +172,7 @@ Chaque point d’un trait libre ajoute un splat par copie de symétrie. Changer 
 ### Phase 4 — Logique, animation et son spatial
 
 - **Logique (`6`)** permet de placer sept types de gadgets, de les relier en 3D et de tester leur fonctionnement à 60 Hz. Les capteurs détectent le personnage ou les objets portant une étiquette.
+- Pour déplacer un gadget, ouvrez à nouveau **Logique → Plan de déplacement**. **Horizontal** conserve la hauteur. **Vue** permet de monter ou descendre dans le plan de la caméra. Le choix s’applique aussi au clone pendant l’enregistrement d’une pose. En haut, **Créer** permet d’utiliser le doigt. Avec la souris, **Maj** force le plan de la caméra.
 - **Moteur et Pose clé** animent les clones et les réglages du ciel. Le personnage suit la translation et la rotation de son support jusqu’au saut.
 - **Relais et orbes** mémorisent le point de retour et le score pendant la partie. Le signal *Tous les orbes* peut ouvrir une porte.
 - **Son** synthétise les effets en Web Audio et les spatialise par rapport à la caméra. Le son peut être coupé pendant le test et le jeu.
@@ -200,13 +218,17 @@ npm run test:browser
 
 Si Chrome est déjà installé, `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` permet de l’utiliser sous macOS ou Linux. Le serveur de test utilise le port 4174 et laisse le serveur de développement disponible.
 
-Pour rejouer le placement et le cadrage avec WebKit sur Mac, installez le navigateur avec `npx playwright install webkit` puis lancez `npm run test:browser -- tests/browser/placement.spec.mjs --browser=webkit --grep-invert @cdp`. Le scénario à deux doigts avec stylet utilise le protocole de Chrome. La pression du Pencil et la fluidité sur iPad restent à vérifier sur tablette.
+Pour le parcours tablette, installez WebKit avec `npx playwright install webkit` puis lancez `npm run test:tablet`. Les gestes multipointeurs pilotés par le protocole de Chrome restent dans `test:browser`. Le [protocole iPad](./docs/validation-ipad.md) décrit les scènes, la version HTTPS et les vérifications à faire avec un vrai Pencil.
 
 Pour mesurer la fluidité sur une machine avec accélération graphique, lancez séparément `PLAYWRIGHT_CHANNEL=chrome npm run test:performance`. Le test utilise une fenêtre de 1 440 × 900 en densités 1× et 2×. Il mesure le premier coup de pinceau après ouverture, les ajouts à 495 000 splats et les gestes qui restent disponibles à 500 000 splats, dont le déplacement libre et aimanté de toute la sélection. Les résultats dépendent du GPU, du navigateur et des autres applications en cours.
+
+Les essais prolongés s’exécutent séparément. `PLAYWRIGHT_CHANNEL=chrome npm run test:charges` répète trois fois quatre charges aux deux densités. `PLAYWRIGHT_CHANNEL=chrome npm run test:tenue` compare les gestes avant et après quinze minutes de jeu avec des imports et exports.
 
 Le [guide de maintenance](./docs/architecture.md) indique où modifier un outil, ajouter une scène et faire évoluer le format des scans.
 
 ## Documentation & Feuille de Route
+- [Formes et gestes du tutoriel](./docs/ecarts-tutoriel-nyima-arts.md)
+- [Plan iPad et Apple Pencil](./docs/plan-ipad-apple-pencil.md) et [validation](./docs/validation-ipad.md)
 - [Architecture et maintenance](./docs/architecture.md)
 - [Catalogue des fonctionnalités originales de Dreams (PS4)](./docs/dreams-ps4-catalog.md)
 - [Plan d'architecture global (Phases 1 à 5)](./docs/high-level-plan.md)

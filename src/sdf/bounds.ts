@@ -1,5 +1,6 @@
 export const BRICK_SIZE = 1.6;
 export const MIN_SCULPT_RADIUS = .01;
+export const MIN_SCULPT_AXIS = MIN_SCULPT_RADIUS * .2;
 
 export interface Bounds {
   minX: number;

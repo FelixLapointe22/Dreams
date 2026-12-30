@@ -86,11 +86,13 @@ export class LogicEditor {
    * Preserve the user's tool alongside the transactional scene data. */
   preserveTool(): () => void {
     const { selectedId, placing, wiring, choosingSource } = this;
+    const probe = this.probe?.clone() ?? null;
     return () => {
       this.selectedId = selectedId;
       this.placing = placing;
       this.wiring = wiring;
       this.choosingSource = choosingSource;
+      this.probe = probe;
       this.rebuildView();
     };
   }
@@ -261,7 +263,8 @@ export class LogicEditor {
     if (hit) this.drag = { target, plane, offset: point.sub(hit), moved: false, original: [...target.position] };
   }
 
-  pointerMove(ray: THREE.Ray): void {
+  pointerMove(ray: THREE.Ray, cursor?: THREE.Vector3): void {
+    if (this.testing && cursor) this.probe?.copy(cursor);
     const drag = this.drag;
     if (!drag) return;
     const pos = ray.intersectPlane(drag.plane, new THREE.Vector3());

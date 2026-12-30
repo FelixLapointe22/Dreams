@@ -45,6 +45,7 @@ export class PuppetController {
   private puffs: DustPuff[] = [];
 
   private keys = new Set<string>();
+  private jumpedThisStep = false;
   private prevGamepadJump = false;
   private prevGamepadExit = false;
 
@@ -103,6 +104,7 @@ export class PuppetController {
 
   public releaseInput(): void {
     this.keys.clear();
+    this.jumpedThisStep = false;
     this.stick.set(0, 0);
     this.running = false;
   }
@@ -147,7 +149,10 @@ export class PuppetController {
   }
 
   public triggerJump(): void {
-    if (!this.isPossessed || this.paused) return;
+    // A simultaneous button edge on a controller and on screen must
+    // not consume the second jump before the character leaves the ground.
+    if (!this.isPossessed || this.paused || this.jumpedThisStep) return;
+    this.jumpedThisStep = true;
     if (this.isGrounded || this.coyoteTimer > 0) {
       this.onSound?.('jump');
       this.velocity.y = 6.9;
@@ -254,6 +259,8 @@ export class PuppetController {
       }
       break;
     }
+
+    this.jumpedThisStep = false;
 
     // Camera-relative movement direction on XZ plane
     const fwdX = -Math.sin(this.camYaw);

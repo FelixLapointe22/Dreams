@@ -39,6 +39,8 @@
   border-bottom: 1px solid #ffffff1a;
 }
 #sheet-title { font-size: 17px; letter-spacing: -.3px; font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#diagnostic-panel.recording summary { color: var(--accent); }
+#diagnostic-report { white-space: pre-line; font-variant-numeric: tabular-nums; font-size: 13px; }
 #close-sheet { border-radius: 50%; color: var(--text-secondary); }
 #sheet-body {
   display: flex;

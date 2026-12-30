@@ -4,6 +4,7 @@ import { Vector3 } from 'three';
 import { SdfEngine } from '../src/sdf/sdfEngine.ts';
 import { ProjectionQueue } from '../src/sdf/projectionQueue.ts';
 import { compilePrimitive, createSample, evaluateField, sampleMaterial } from '../src/sdf/field.ts';
+import { sampleBrick, samplingGrid } from '../src/sdf/brickSampler.ts';
 import { projectBricks } from '../src/sdf/projection.ts';
 import { Field, vectorLength } from '../src/splats/layout.ts';
 import { SPLAT_STRIDE } from '../src/types.ts';
@@ -72,9 +73,32 @@ test('a flattened cylinder has a single, continuous rim at its true radius', () 
   assert.equal(sectors.size, 32);
 });
 
+test('group culling preserves sample order, normals and materials on both sides of tile seams', () => {
+  let points = 0;
+  for (const type of ['pyramid', 'cone', 'box']) {
+    const base = [
+      sphere(0, { type, scale: [1.3, .25, .72], quaternion: [.1, .25, -.4, .91] }),
+      sphere(.22, { type: 'sphere', op: 'sub', blend: .07, scale: [.16, .16, .16] }),
+    ].map(compilePrimitive);
+    // Extra sources switch on grouped projection. They cannot change the field here.
+    const crowded = [...base, ...Array.from({ length: 7 }, (_, i) => compilePrimitive(sphere(i + 6)))];
+    const indices = new Map(crowded.map((p, i) => [p, i]));
+    for (const detail of [.4, 1, 1.55]) {
+      const grid = samplingGrid(.05 / detail);
+      for (let x = -2; x < 2; x++) for (let y = -1; y <= 0; y++) for (let z = -1; z <= 0; z++) {
+        const expected = sampleBrick(base, indices, grid, x, y, z);
+        const actual = sampleBrick(crowded, indices, grid, x, y, z);
+        assert.deepEqual(actual, expected);
+        if (actual) points += actual.samples.length / 9;
+      }
+    }
+  }
+  assert.ok(points > 5000);
+});
+
 test('local lists preserve the exact field throughout a neighborhood of mixed solids and cuts', () => {
   const list = Array.from({ length: 48 }, (_, i) => compilePrimitive(sphere(0.12 * i - 2.4, {
-    type: ['sphere', 'capsule', 'torus', 'box', 'cylinder'][i % 5],
+    type: ['sphere', 'capsule', 'torus', 'box', 'cylinder', 'cone', 'pyramid'][i % 7],
     op: i % 4 ? 'add' : 'sub', quaternion: [0.2, 0.4, 0.3, 0.8], scale: [0.26, 0.48, 0.6],
   })));
   const subset = [];
@@ -351,4 +375,28 @@ test('discarding distant dabs on a fine line keeps the exact local field, includ
   sdf.setPrimitives(edits.slice(0, 63));
   sdf.appendPrimitives(edits.slice(63));
   assert.deepEqual(tiles(sdf), reference(sdf, 1));
+});
+
+test('twisted thin stamps drop only prefixes with no remaining distance or material influence', () => {
+  const list = Array.from({ length: 88 }, (_, i) => compilePrimitive(sphere(i, {
+    type: ['box', 'cone', 'pyramid', 'capsule'][i % 4], op: i % 9 === 5 ? 'sub' : 'add',
+    position: [(i - 41) * .016, .007 * Math.sin(i * .1), 0],
+    quaternion: [Math.sin(i * .06), 0, 0, Math.cos(i * .06)],
+    scale: [.05, .011, .018], blend: .0011, fineAxes: true,
+    color: [i / 100, 1 - i / 100, i % 2], profile: i % 3,
+  })));
+  const group = [], local = [];
+  let removed = 0;
+  for (const { px: x, py: y, pz: z } of list) {
+    evaluateField(list, x, y, z, undefined, undefined, group, .014);
+    evaluateField(list, x, y, z, undefined, undefined, local, .014, true);
+    removed += group.length - local.length;
+    for (let i = 0; i < 20; i++) {
+      const p = [x + .01 * Math.cos(i), y + .01 * Math.sin(i), z + .009 * Math.cos(i * 4)];
+      const a = createSample(), b = createSample();
+      assert.equal(evaluateField(local, ...p, a), evaluateField(list, ...p, b));
+      assert.deepEqual(a, b);
+    }
+  }
+  assert.ok(removed > 0);
 });

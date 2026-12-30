@@ -31,12 +31,13 @@ export function bindActionBanner(editor: DreamsEditorController): () => void {
   return () => {
     mute.hidden = !logic.testing;
     choices.hidden = !logic.overlaps.length;
+    const pen = editor.interaction.tablet && editor.interaction.fingerMode === 'view';
     const placement = editor.pendingPlacement;
     if (placement) {
       const cancel = () => editor.resolvePlacement(false);
       const commit = () => editor.resolvePlacement(true);
       if (editor.awaitingSecondPoint) {
-        show('Touchez le second point', 'Annuler', cancel);
+        show(pen ? 'Posez le second point au Pencil' : 'Touchez le second point', 'Annuler', cancel);
       } else if (placement.kind === 'stamp') {
         const n = placement.preview.length;
         const text = n < placement.requested ? n + ' sur ' + placement.requested + ' · Limite de la scène'
@@ -62,7 +63,7 @@ export function bindActionBanner(editor: DreamsEditorController): () => void {
       show(logic.wiring ? 'Choisissez la destination' : 'Choisissez la source',
         'Annuler le fil', () => logic.select(logic.selectedId));
     } else if (logic.placing) {
-      show('Touchez la scène pour placer le gadget', 'Annuler', () => logic.select(logic.selectedId));
+      show(pen ? 'Placez le gadget au Pencil' : 'Touchez la scène pour placer le gadget', 'Annuler', () => logic.select(logic.selectedId));
     } else {
       root.hidden = true;
     }

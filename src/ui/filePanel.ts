@@ -77,7 +77,11 @@ export class FilePanel {
       byId('export-' + format + '-btn').onclick = () => this.run('Préparation du fichier…', () => this.export(format));
     }
     const file = input('scene-file');
-    byId('choose-file').onclick = () => file.click();
+    const formats = file.accept;
+    byId('choose-file').onclick = () => { file.accept = formats; file.click(); };
+    // Files can gray out a usable document when an extension is not
+    // registered on the device. Both paths still run the same validators.
+    byId('choose-unfiltered').onclick = () => { file.removeAttribute('accept'); file.click(); };
     file.onchange = () => {
       const source = file.files?.[0];
       file.value = '';
@@ -118,7 +122,7 @@ export class FilePanel {
     }, { signal });
   }
 
-  private open(): void {
+  open(): void {
     if (this.busy || byId('decision-dialog', 'dialog').open) return;
     if (!this.editor.canManageFiles) {
       this.toast('Revenez en édition et terminez le geste en cours.');

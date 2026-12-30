@@ -66,6 +66,19 @@ function volume(c: Context, shape: number, pigment: string) {
   } else if (shape === 4) {
     c.lineWidth = .45; c.strokeStyle = g;
     c.beginPath(); c.ellipse(0, 0, .83, .62, -.38, 0, Math.PI*2); c.stroke();
+  } else if (shape === 5) {
+    const side = c.createLinearGradient(-.88, .2, .88, .2);
+    side.addColorStop(0, pigment);
+    side.addColorStop(.32, light);
+    side.addColorStop(.65, pigment);
+    side.addColorStop(1, dark);
+    c.fillStyle = side;
+    c.beginPath(); c.moveTo(0, -1.08);
+    c.ellipse(0, .63, .88, .33, 0, 0, Math.PI); c.closePath(); c.fill();
+  } else if (shape === 6) {
+    face(c, [[0, -1.05], [-1.07, .55], [.24, 1]], light);
+    face(c, [[0, -1.05], [.24, 1], [1.06, .38]], dark);
+    face(c, [[0, -1.05], [-.99, .58], [.24, 1]], pigment);
   } else {
     oval(c, 0, 0, 1, 1, g);
     oval(c, -.39, -.56, .19, .09, '#fffde899', -.6);

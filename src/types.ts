@@ -90,7 +90,8 @@ export const SPLAT_EFFECTS: SplatEffectMeta[] = [
 ];
 
 export type Point3 = [number, number, number];
-export type PrimitiveType = 'sphere' | 'box' | 'cylinder' | 'capsule' | 'torus';
+export const PRIMITIVE_TYPES = ['sphere', 'box', 'cylinder', 'capsule', 'torus', 'cone', 'pyramid'] as const;
+export type PrimitiveType = typeof PRIMITIVE_TYPES[number];
 export type CsgOp = 'add' | 'sub';
 export type BrushApplication = 'stamp' | 'smear';
 export type EditorMode = 'sculpt' | 'paint' | 'coat' | 'effects' | 'assembly' | 'logic';
@@ -118,6 +119,8 @@ export interface SculptPrimitive extends SplatMaterial {
   id: string;
   /** All dabs from one continuous gesture are one selectable shape. */
   strokeId?: string;
+  /** Resolve short axes below the historical scenery tolerance. */
+  fineAxes?: true;
   type: PrimitiveType;
   op: CsgOp;
   position: [number, number, number];
@@ -138,6 +141,8 @@ export interface PaintSample {
 
 export interface PaintStroke extends SplatMaterial {
   id: string;
+  /** Fragments on separate surfaces can belong to one selectable gesture. */
+  strokeId?: string;
   samples: PaintSample[];
   anisotropy: number;
 }
@@ -281,11 +286,25 @@ export interface AssemblyToolSettings {
   tintAmount: number;
 }
 
+/** Editor-only shape. Angles follow the local YXZ convention used by objects.
+ * Each deposited primitive keeps just its final scale and quaternion. */
+export interface SculptForm {
+  scaleX: number;
+  scaleY: number;
+  scaleZ: number;
+  rotationX: number;
+  rotationY: number;
+  rotationZ: number;
+  followStroke: boolean;
+  twist: number; // degrees per metre
+}
+
 export interface BrushSettings extends Required<SplatMaterial> {
   mode: EditorMode;
   primitive: PrimitiveType;
   op: CsgOp;
   application: BrushApplication;
+  form: SculptForm;
   radius: number;
   blend: number;
   colorHex: string;

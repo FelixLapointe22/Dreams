@@ -102,6 +102,40 @@ test('the workshop isolates its history and applies edits to one or all linked i
   await capture(page, info, 'mes-objets');
 });
 
+test('the sanctuary ribbon and its painted edges become one editable model by touch', async ({ page }, info) => {
+  await page.locator('#quick-pencil').tap();
+  await page.locator('#project-btn').tap();
+  await page.locator('#preset-select').selectOption('sanctuaire-des-vents');
+  await expect(page.locator('#project-btn')).toHaveAccessibleName(/Sanctuaire des vents/);
+  const before = await exportProject(page);
+  const belongs = item => item.strokeId === 'ruban-du-vent';
+  const dabs = before.sculptEdits.filter(belongs);
+  const borders = before.paintStrokes.filter(belongs);
+  expect(dabs.length).toBeGreaterThan(80);
+  expect(borders).toHaveLength(2);
+  await page.locator('#studio-message').waitFor({ state: 'hidden' });
+  await capture(page, info, 'sanctuaire');
+  await page.locator('[data-finger=draw]').tap();
+  await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#group-shapes-btn').tap();
+  await page.touchscreen.tap(842, 238);
+  await expect(page.locator('#confirm-group-btn')).toContainText('(1)');
+  await page.locator('#confirm-group-btn').tap();
+  await page.locator('#object-name').fill('Ruban des vents');
+  await finish(page);
+  const grouped = await exportProject(page);
+  expect(grouped.objects).toHaveLength(1);
+  const [object] = grouped.objects;
+  expect(object.sculptEdits.map(p => p.id)).toEqual(dabs.map(p => p.id));
+  expect(object.paintStrokes.map(p => p.id)).toEqual(borders.map(p => p.id));
+  expect(grouped.sculptEdits.some(belongs) || grouped.paintStrokes.some(belongs)).toBe(false);
+  expect(grouped.clones[0].blueprintId).toBe(object.id);
+  await page.locator('#undo-btn').tap();
+  expect(await exportProject(page)).toEqual(before);
+  await page.locator('#redo-btn').tap();
+  expect(await exportProject(page)).toEqual(grouped);
+});
+
 test('grouping from the canvas or list replaces the selected gestures only, in one undo step', async ({ page }, info) => {
   await blank(page);
   await draw(page, 525, 420, 580);

@@ -135,7 +135,7 @@ test('tap or keyboard opens precise transforms, with localized values and an und
   expect(await exportProject(page)).toEqual(precise);
 });
 
-test('a second finger or system cancellation takes over a handle without committing the preview', async ({ page }) => {
+test('a second finger or system cancellation takes over a handle without committing the preview', { tag: '@cdp' }, async ({ page }) => {
   await selectLight(page);
   const before = await exportProject(page);
   const session = await page.context().newCDPSession(page);
@@ -168,7 +168,7 @@ test('a second finger or system cancellation takes over a handle without committ
   expect(await exportProject(page)).toEqual(before);
 });
 
-test('the green grip locks to one axis, keeps the other factors, and cancels a second contact', async ({ page }, info) => {
+test('the green grip locks to one axis, keeps the other factors, and cancels a second contact', { tag: '@cdp' }, async ({ page }, info) => {
   await selectLight(page);
   const before = await exportProject(page);
   const handle = page.locator('#scale-handle');

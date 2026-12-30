@@ -49,6 +49,8 @@ export class DreamsEditorController {
   readonly navigation: EditorNavigation;
 
   confirmRemoval?: (kind: 'object' | 'gadget', count: number, objects?: number) => Promise<boolean>;
+  releasePointers?: () => void;
+  afterRender?: () => void;
   onMessage?: (message: string, duration?: number) => void;
   private onUiSyncCallback?: () => void;
   private onStrokeSyncCallback?: () => void;
@@ -164,6 +166,7 @@ export class DreamsEditorController {
     if (status === 'cancel') this.restoreTool?.();
     this.restoreTool = undefined;
     const pending = this.pendingPlacement;
+    this.viewport.strokeFrame = undefined;
     this.viewport.pressure = pending?.kind === 'imprint' ? pending.pressure : 1;
     this.viewport.anchor = pending ? this.strokes.anchor : null;
     this.viewport.syncPreview();
@@ -213,6 +216,22 @@ export class DreamsEditorController {
 
   hint(text: string): void {
     if (this.interaction.showHints) this.onMessage?.(text, 1800);
+  }
+
+  toggleApplication(): void {
+    if (this.drawing || this.pendingPlacement || this.brush.mode !== 'sculpt') return;
+    this.brush.application = this.brush.application === 'smear' ? 'stamp' : 'smear';
+    this.updateGuides();
+    this.refreshUi();
+  }
+
+  turnRibbon(degrees: number): number | undefined {
+    const path = this.strokes.sculptPath;
+    if (!path || !this.brush.form.followStroke) return;
+    const turn = path.turn(degrees);
+    this.viewport.strokeFrame = path.orientation;
+    this.viewport.syncPreview();
+    return turn;
   }
 
   setRadius(radius: number): void {
@@ -343,6 +362,8 @@ export class DreamsEditorController {
 
   sceneDocument(): SceneDocument { return this.project.document(this.logic); }
   exportSceneJson(): string { return serializeScene(this.sceneDocument()); }
+  get dirty(): boolean { return this.project.dirty; }
+
   hasUnsavedChanges(): boolean { return this.project.hasUnsavedChanges(this.logic); }
 
   markSaved(saved?: Pick<SceneDocument, 'name' | 'genealogy'>): void {
@@ -352,6 +373,7 @@ export class DreamsEditorController {
 
   forgetSavedCopy(): void {
     this.project.forgetSavedCopy();
+    this.refreshUi();
   }
 
   get remainingSplats(): number {
@@ -427,6 +449,7 @@ export class DreamsEditorController {
     const playing = forceState ?? !this.puppet.isPossessed;
     if (playing === this.puppet.isPossessed || this.drawing || this.strokes.active || this.logic.recording) return;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    this.releasePointers?.();
 
     if (playing) {
       if (this.navigation.flight) this.navigation.finish();
@@ -512,6 +535,7 @@ export class DreamsEditorController {
     this.splats.update(this.camera, this.effectClock, this.selectionPreview);
     this.viewport.updateResolution(this.splats.sceneCount, this.splats.coverage);
     this.renderer.render(this.scene, this.camera);
+    this.afterRender?.();
     this.viewport.syncGridPoint(this.strokes.snappedPivot);
     this.handles.sync();
   };

@@ -1,9 +1,11 @@
 import { Box2, MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from 'three';
-import { ROTATION_FIELDS, type PlacedCloneInstance, type ScaleField } from '../../types.ts';
+import { ROTATION_FIELDS, type PlacedCloneInstance, type ScaleField, type SculptForm } from '../../types.ts';
 import { rotationQuaternion, sameRotation } from '../instanceRotation.ts';
 import { sameScale } from '../instanceScale.ts';
 import type { DreamsEditorController } from '../editorController.ts';
 import { SelectionTransform, selectionCenter } from '../tools/selectionTransform.ts';
+import { brushOrientation, MAX_RADIUS, MIN_RADIUS, sculptPose } from '../tools/brushGeometry.ts';
+import { primitiveHalfSize } from '../objectParts.ts';
 import { angleDegrees, CloneTransform, type TransformKind } from '../tools/cloneTransform.ts';
 
 const { clamp } = MathUtils;
@@ -69,7 +71,10 @@ export class TransformHandles {
   private bottom = 0;
   private left = 0;
   private right = 0;
-  drag?: CloneTransform;
+  formField: ScaleField = 'scale';
+  private formDrag?: CloneTransform<SculptForm & { scale: number }>;
+  private cloneDrag?: CloneTransform;
+  get drag() { return this.formDrag ?? this.cloneDrag; }
   onAdjust?: (kind: TransformKind, opener: HTMLElement) => void;
 
   constructor(editor: DreamsEditorController) {
@@ -83,7 +88,7 @@ export class TransformHandles {
   }
 
   get preview(): PlacedCloneInstance | undefined {
-    return !this.groupDrag && this.drag?.moved ? this.drag.preview : undefined;
+    return !this.groupDrag && this.cloneDrag?.moved ? this.cloneDrag.preview : undefined;
   }
 
   get collectivePreview() {
@@ -95,6 +100,7 @@ export class TransformHandles {
 
   /** A grip constraint belongs to the selection, never to the saved model. */
   get scaleField(): ScaleField {
+    if (this.editor.pendingPlacement?.kind === 'imprint') return this.formField;
     return this.scaleLock && this.scaleLock.id === this.editor.assembly.selectedCloneId ? this.scaleLock.field : 'scale';
   }
 
@@ -111,10 +117,20 @@ export class TransformHandles {
   start(kind: TransformKind, x: number, y: number): void {
     const { assembly } = this.editor;
     if (this.root.hidden) return;
-    if (assembly.selection.ids.size > 1) this.groupDrag = new SelectionTransform(assembly);
-    const clone = this.groupDrag?.original ?? assembly.getSelectedClone();
-    if (!clone) return;
-    this.drag = new CloneTransform(kind, clone, this.pivot, this.grips[kind], x, y, this.editor.camera.quaternion, this.scaleField);
+    const { pendingPlacement: stamp, brush, guides, camera } = this.editor;
+    if (stamp?.kind === 'imprint') {
+      // Turn the virtual ball in the local tangent frame. No selection
+      // member or undo entry is touched until the user presses Poser.
+      const local = brushOrientation('sculpt', guides.surfaceSnap, stamp.point.normal).invert().multiply(camera.quaternion);
+      const pose = { ...brush.form, scale: brush.radius };
+      this.formDrag = new CloneTransform(kind, pose, this.pivot, this.grips[kind], x, y, local, this.formField,
+        this.formField === 'scale' ? [MIN_RADIUS, MAX_RADIUS] : undefined);
+    } else {
+      if (assembly.selection.ids.size > 1) this.groupDrag = new SelectionTransform(assembly);
+      const clone = this.groupDrag?.original ?? assembly.getSelectedClone();
+      if (!clone) return;
+      this.cloneDrag = new CloneTransform(kind, clone, this.pivot, this.grips[kind], x, y, camera.quaternion, this.scaleField);
+    }
     this.root.dataset.drag = kind;
     this.invalidate();
   }
@@ -122,17 +138,28 @@ export class TransformHandles {
   move(x: number, y: number, snap: boolean): void {
     this.drag?.update(x, y, snap);
     if (!this.drag?.moved) return;
-    if (this.groupDrag) this.drag.preview.scale = this.groupDrag.update(this.drag.preview);
+    if (this.formDrag) this.previewForm(this.formDrag.preview);
+    else if (this.groupDrag && this.cloneDrag) this.cloneDrag.preview.scale = this.groupDrag.update(this.cloneDrag.preview);
     else this.editor.scheduleStrokePreview();
     this.invalidate();
   }
 
+  private previewForm({ scale, ...form }: SculptForm & { scale: number }): void {
+    Object.assign(this.editor.brush.form, form);
+    this.editor.brush.radius = scale;
+    this.editor.rebuildGhostMeshes();
+  }
+
   finish(cancel: boolean): 'commit' | 'empty' {
-    const { drag, editor, groupDrag } = this;
-    this.drag = undefined;
+    const { cloneDrag: drag, formDrag, editor, groupDrag } = this;
+    this.cloneDrag = this.formDrag = undefined;
     this.groupDrag = undefined;
     delete this.root.dataset.drag;
     this.invalidate();
+    if (formDrag) {
+      if (cancel) this.previewForm(formDrag.original);
+      return 'empty';
+    }
     if (drag?.moved) editor.scheduleStrokePreview();
     if (cancel || !drag?.changed) return 'empty';
     if (groupDrag) return groupDrag.commit(editor.assembly, () => editor.pushUndoState()) ? 'commit' : 'empty';
@@ -148,6 +175,31 @@ export class TransformHandles {
     const { brush, objects, assembly, camera } = editor;
     if (this.scaleLock && (assembly.selectedCloneId !== this.scaleLock.id || brush.assembly.subTool !== 'select')) {
       this.scaleLock = undefined;
+    }
+    const placement = editor.pendingPlacement;
+    if (placement?.kind === 'imprint' && this.sheet.hidden && !editor.navigation.active) {
+      this.marks.hidden = true;
+      this.last = undefined;
+      this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      if (!this.dirty && this.matrix.equals(this.projection) && !root.hidden) return;
+      this.dirty = false;
+      this.matrix.copy(this.projection);
+      if (!drag) {
+        const { copies, scale } = sculptPose(brush, editor.guides, placement.point, placement.pressure);
+        const { position, quaternion } = copies[0];
+        scale.multiply(new Vector3().fromArray(primitiveHalfSize[brush.primitive]));
+        this.center.copy(position).applyMatrix4(this.matrix);
+        this.motion.compose(position, quaternion, scale).premultiply(this.matrix);
+        this.bounds.makeEmpty();
+        const p = new Vector3();
+        for (let i = 0; i < 8; i++) {
+          p.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1).applyMatrix4(this.motion);
+          if (p.z < 1) this.bounds.expandByPoint(new Vector2(p.x, p.y));
+        }
+        root.hidden = !this.layout(this.bounds, this.center);
+      }
+      if (!root.hidden) this.draw();
+      return;
     }
     const visible = brush.mode === 'assembly' && brush.assembly.subTool === 'select' &&
       !objects.draft && !objects.selection && !objects.busy &&
@@ -237,7 +289,7 @@ export class TransformHandles {
     this.left = margin + (rail.x < width / 2 ? rail.right : 0);
     this.right = (rail.x > width / 2 ? rail.left : width) - margin;
     this.top = Math.max(rect('studio-topbar').bottom, rect('touch-mode').bottom, rect('scope-exit-btn').bottom) + margin;
-    this.bottom = (rect('object-dock').top || rect('editor-mode-nav').top || height) - margin;
+    this.bottom = (rect('object-dock').top || rect('action-banner').top || rect('editor-mode-nav').top || height) - margin;
     if (this.bottom - this.top < 65 || this.right - this.left < 65) return false;
     const cx = center ? (1 + center.x) * width / 2 : (x0 + x1) / 2;
     const cy = center ? (1 - center.y) * height / 2 : (y0 + y1) / 2;
@@ -269,13 +321,16 @@ export class TransformHandles {
     const scale = grips.scale.clone();
     const field = sizing ? drag.scaleField : this.scaleField;
     const axis = field === 'scale' ? '' : field.slice(-1);
-    const collective = this.editor.assembly.selection.ids.size > 1;
-    if (this.buttons.scale.dataset.axisLock !== axis || this.root.classList.contains('collective') !== collective) {
+    const imprint = this.editor.pendingPlacement?.kind === 'imprint';
+    const collective = !imprint && this.editor.assembly.selection.ids.size > 1;
+    if (this.buttons.scale.dataset.axisLock !== axis || this.root.classList.contains('collective') !== collective ||
+        this.root.classList.contains('imprint') !== imprint) {
+      this.root.classList.toggle('imprint', imprint);
       this.root.classList.toggle('collective', collective);
       document.getElementById('scale-help')!.textContent = collective ?
         'Glissez pour redimensionner toute la sélection. Touchez pour saisir un facteur de taille.' :
         'Glissez en diagonale pour changer la taille. Touchez pour choisir Tout, X, Y ou Z et régler les valeurs.';
-      const target = collective ? 'la sélection' : 'l’objet';
+      const target = imprint ? 'la forme' : collective ? 'la sélection' : 'l’objet';
       this.buttons.rotate.setAttribute('aria-label', 'Tourner ' + target);
       this.buttons.scale.dataset.axisLock = axis;
       this.buttons.scale.setAttribute('aria-label', axis ? 'Redimensionner sur ' + axis : 'Redimensionner ' + target);
@@ -290,7 +345,7 @@ export class TransformHandles {
     if (drag) {
       value.textContent = turning ? ROTATION_FIELDS.map(key =>
         key.at(-1) + ' ' + angleDegrees(drag.preview[key] ?? 0, key !== 'rotationY').toLocaleString('fr-FR') + '°').join(' · ')
-        : (axis ? axis + ' ' : '') + (drag.preview[field] ?? 1).toFixed(2).replace('.', ',') + ' ×';
+        : (axis ? axis + ' ' : '') + (drag.preview[field] ?? 1).toFixed(2).replace('.', ',') + (imprint && !axis ? ' m' : ' ×');
       const anchor = turning ? pivot : scale;
       const above = anchor.y - (turning ? radius + 33 : 54);
       const below = anchor.y + (turning ? radius + 40 : 54);
