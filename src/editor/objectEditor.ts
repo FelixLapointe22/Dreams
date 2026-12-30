@@ -63,6 +63,8 @@ export class ObjectEditor {
   }
 
   get draft() { return this.project.objectDraft; }
+  get hasBackdrop() { return this.stage.hasBackdrop; }
+  updateBackdrop(): void { this.stage.setBackdrop(this.project.guides.backdrop); }
   get budget() { return this.project.objectBudget; }
   get changed(): boolean {
     return !!this.draft && (this.editor.canUndo() || this.draft.name.trim() !== this.initialName);
@@ -153,17 +155,22 @@ export class ObjectEditor {
         request = { kind, selection: this.selection };
       } else request = { kind };
       const clone = project.assembly.getSelectedClone();
+      const sceneClones = project.assembly.getClones();
       const { sdf, paintStrokes } = project;
       project.beginObject(request, editor.logic);
       const draft = project.objectDraft!;
       this.initialName = draft.name;
       this.selection = undefined;
       this.stage.select([]);
-      const shelf = draft.kind === 'library';
-      const instance = !shelf && draft.targets.length ? clone ?? undefined : undefined;
-      this.stage.enter(shelf ? undefined : draft.remainder?.surface ?? sdf,
-        shelf ? [] : draft.remainder?.paintStrokes ?? paintStrokes,
-        draft.position, instance);
+      // A library model has a meaningful neighbourhood only when placed here.
+      const instance = draft.kind === 'library'
+        ? sceneClones.find(c => c.id === draft.targets[0]) : draft.targets.length ? clone ?? undefined : undefined;
+      const isolated = draft.kind === 'library' && !instance;
+      this.stage.enter(isolated ? undefined : draft.remainder?.surface ?? sdf,
+        isolated ? [] : draft.remainder?.paintStrokes ?? paintStrokes,
+        instance?.position ?? draft.position, project.assembly,
+        isolated ? [] : sceneClones.filter(c => c !== instance), instance);
+      this.updateBackdrop();
       editor.logic.root.visible = false;
       this.frameDraft();
       this.refresh();

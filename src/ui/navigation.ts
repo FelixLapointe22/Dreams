@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import type { DreamsEditorController } from '../editor/editorController';
-import { buttons, byId, pressed } from './controls';
+import { buttons, byId, describe, pressed, symbol } from './controls';
 import { bindStick } from './playControls';
 
 /** Keep the marker legible even when the start is behind scenery. */
@@ -137,6 +137,15 @@ export function bindNavigation(editor: DreamsEditorController): () => void {
   const { navigation } = editor;
   const app = byId('app');
   const triggers = buttons('[data-nav]');
+  const actions = byId('frame-actions');
+  const selection = actions.cloneNode(true) as HTMLElement;
+  selection.id = 'assembly-frame-actions';
+  byId('selection-options').append(selection);
+  const frames = buttons('[data-frame]');
+  for (const button of frames) {
+    button.onclick = () => navigation.focus(button.dataset.frame === 'previous' ||
+      button.dataset.frame === 'quick' && navigation.quickReturn);
+  }
   const draw = bindStart(editor);
   const reset = bindFlight(editor);
   for (const button of triggers) {
@@ -151,6 +160,16 @@ export function bindNavigation(editor: DreamsEditorController): () => void {
     byId('nav-settings').hidden = !!editor.objects.draft;
     // A radius change during a Pencil stroke only refreshes the toolbar on release.
     if (!editor.drawing) {
+      const { canFrame, canReturn, quickReturn } = navigation;
+      actions.hidden = selection.hidden = !canFrame && !canReturn;
+      for (const button of frames) {
+        if (button.dataset.frame === 'quick') {
+          button.hidden = !canReturn && !canFrame;
+          describe(button, quickReturn ? 'Vue précédente' : 'Cadrer la sélection');
+          symbol(button, quickReturn ? 'retour' : 'cadrer');
+          button.querySelector('span')!.textContent = quickReturn ? 'Vue précédente' : 'Cadrer';
+        } else button.disabled = button.dataset.frame === 'previous' ? !canReturn : !canFrame;
+      }
       const disabled = !navigation.available;
       for (const button of triggers) button.disabled = disabled;
     }

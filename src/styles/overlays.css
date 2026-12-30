@@ -147,3 +147,35 @@
 #studio-recovery button { background-color: var(--card); border-radius: 15px; padding-inline: 12px; }
 #studio-recovery #studio-retry { background: var(--peach); color: var(--ink); }
 #recovery-status { font-size: 14px; color: var(--text-secondary); }
+
+/* The centre of the ring is the exact projected pivot. It never takes input. */
+#grid-point:not([hidden]) ~ #selection-marks { opacity: .2; }
+#grid-point {
+  position: absolute;
+  z-index: 2;
+  top: -41px;
+  left: -30px;
+  width: 60px;
+  line-height: 24px;
+  border-radius: 12px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  background: var(--panel);
+  color: var(--accent);
+  box-shadow: var(--shadow-panel);
+  pointer-events: none;
+}
+#grid-point::after {
+  content: "";
+  position: absolute;
+  top: 34px;
+  left: 23px;
+  width: 14px;
+  height: 14px;
+  border: 3px solid #fff9e8;
+  border-radius: 50%;
+  background: #ff903f;
+  box-shadow: 0 0 0 2px #182031e6, 0 2px 7px #12193580;
+}

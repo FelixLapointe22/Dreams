@@ -5,7 +5,7 @@ const modes: Record<string, EditorMode> = {
   '1': 'sculpt', '2': 'paint', '3': 'coat', '4': 'effects', '5': 'assembly', '6': 'logic',
 };
 const shortcuts = {
-  m: 'mirrorX', k: 'kaleidoscope', s: 'surfaceSnap', g: 'showGrid', ' ': 'pauseEffects',
+  m: 'mirrorX', k: 'kaleidoscope', g: 'showGrid', ' ': 'pauseEffects',
 } as const;
 
 export function editorShortcut(editor: DreamsEditorController, event: KeyboardEvent): void {
@@ -28,7 +28,18 @@ export function editorShortcut(editor: DreamsEditorController, event: KeyboardEv
     puppet.handleKeyDown(event);
     return;
   }
-  if (editor.drawing || editor.objects.busy) return;
+  const plain = !event.altKey && !event.metaKey && !event.ctrlKey;
+  if (editor.objects.busy) return;
+  if (editor.drawing && !editor.movingSelection) return;
+  if (!navigation.active && plain && !logic.recording && !editor.objects.selection && event.key.toLowerCase() === 'a') {
+    event.preventDefault();
+    if (event.repeat) return;
+    guides.snapToGrid = !guides.snapToGrid;
+    editor.updateGuides();
+    if (!editor.drawing) editor.refreshUi();
+    return;
+  }
+  if (editor.drawing) return;
   if (navigation.active) {
     if (event.altKey || event.metaKey || event.ctrlKey) return;
     if (code === 'Escape' || (code === 'KeyF' && navigation.flight) || (code === 'KeyP' && navigation.spawn)) {
@@ -52,6 +63,10 @@ export function editorShortcut(editor: DreamsEditorController, event: KeyboardEv
       logic.cancelTool();
       editor.refreshUi();
     }
+    return;
+  }
+  if (plain && event.code === 'KeyC') {
+    if (!event.repeat) navigation.focus(event.shiftKey);
     return;
   }
   if (logic.recording || editor.pendingPlacement || editor.objects.selection) return;
@@ -95,8 +110,11 @@ export function editorShortcut(editor: DreamsEditorController, event: KeyboardEv
     brush.op = brush.op === 'add' ? 'sub' : 'add';
     editor.rebuildGhostMeshes();
     editor.refreshUi();
+  } else if (key === 's') {
+    if (!event.repeat) editor.toggleSurface();
   } else if (Object.hasOwn(shortcuts, key)) {
     event.preventDefault();
+    if (event.repeat) return;
     const setting = shortcuts[key as keyof typeof shortcuts];
     guides[setting] = !guides[setting];
     if (setting !== 'pauseEffects') editor.updateGuides();

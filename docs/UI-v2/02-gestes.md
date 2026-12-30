@@ -95,10 +95,12 @@ S’appuyer sur les [Pointer Events du W3C](https://www.w3.org/TR/pointerevents3
 | Changer d’outil | 1 à 6 selon les outils présents | Barre des modes |
 | Utiliser / orbiter / déplacer / zoomer | Clic principal / droit ou Alt + glisser / bouton central / molette | Pointe ou Créer / Vue / deux doigts / pincer |
 | Rayon, opération | Crochets ou Maj + molette, X en modelage | Rail et boutons Ajouter / Creuser |
-| Miroir, rosace, surface, grille | M, K, S, G | Réglages → Guides |
+| Miroir, rosace, surface, grille | M, K, S, G | Réglages → Grille, guides et animation |
+| Aimanter le pivot ou le tampon | A | Objets → Aimanter ou Réglages → Grille, guides et animation |
+| Cadrer puis revenir | C, Maj + C | Cadrer puis Vue précédente dans les actions de la sélection ou les réglages |
 | Annuler / rétablir | ⌘ ou Ctrl + Z, avec Maj pour rétablir, Ctrl + Y | Flèches du haut |
 | Gérer les fichiers | ⌘ ou Ctrl + S | Projet → Fichiers |
-| Déplacement en hauteur | Maj + glisser quand pris en charge | Choix du plan et champs X, Y, Z |
+| Déplacement dans le plan de vue | Maj + glisser | Vue pour le plan de l’écran, Hauteur pour Y seul |
 | Supprimer la sélection | Suppr ou retour arrière hors champ | Supprimer dans sa fiche |
 | Suspendre les effets / le test | Espace dans le canevas concerné | Pause du mode concerné |
 | Entrer en jeu et revenir | Tab seulement si la capture de jeu a été explicitement activée, Échap pour sortir | Jouer / Éditer |

@@ -1,15 +1,26 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { BrushPoint } from '../tools/brushGeometry.ts';
+import { gridLabel } from '../tools/placementGrid.ts';
 import type { SceneProject } from '../sceneProject.ts';
 import { EditorCursor, type CursorDrag } from './editorCursor.ts';
 import { EditorGuides } from './editorGuides.ts';
 import { drawingRatio } from './resolution.ts';
+import { selectionFrame } from './selectionFrame.ts';
+
+const ORBIT_LIMIT = 36;
+const FAR = 160;
+interface OrbitView {
+  position: THREE.Vector3;
+  target: THREE.Vector3;
+  limit: number;
+  far: number;
+}
 
 export class EditorViewport {
   private readonly project: SceneProject;
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(46, 1, 0.08, 160);
+  readonly camera = new THREE.PerspectiveCamera(46, 1, 0.08, FAR);
   readonly renderer: THREE.WebGLRenderer;
   readonly controls: OrbitControls;
   readonly cursor: EditorCursor;
@@ -18,11 +29,16 @@ export class EditorViewport {
   pressure = 1;
   private readonly savedPosition = new THREE.Vector3();
   private readonly savedTarget = new THREE.Vector3();
+  private readonly previous: OrbitView[] = [];
   private readonly resizeObserver: ResizeObserver;
   private width = 1;
   private height = 1;
   private splatCount = 0;
   private coverage = 0;
+  private previewVisible = false;
+  private readonly marker = document.getElementById('grid-point')!;
+  private readonly projected = new THREE.Vector3();
+  private readonly lastAim = new THREE.Vector2();
 
   constructor(container: HTMLElement, project: SceneProject) {
     this.project = project;
@@ -41,7 +57,7 @@ export class EditorViewport {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.minDistance = 0.8;
-    this.controls.maxDistance = 36;
+    this.controls.maxDistance = ORBIT_LIMIT;
     this.controls.mouseButtons = {
       LEFT: THREE.MOUSE.ROTATE,
       MIDDLE: THREE.MOUSE.PAN,
@@ -94,12 +110,42 @@ export class EditorViewport {
   }
 
   resetCamera(): void {
-    this.stopOrbit();
+    this.previous.length = 0;
     // Leave the lower edge of the floating island clear of the creation dock.
-    this.camera.position.set(7.2, 3.96, 7.96);
-    this.controls.target.set(0, 0, 0.46);
+    this.setOrbit({ position: new THREE.Vector3(7.2, 3.96, 7.96), target: new THREE.Vector3(0, 0, .46),
+      limit: ORBIT_LIMIT, far: FAR });
+  }
+
+  private setOrbit({ position, target, limit, far }: OrbitView): void {
+    this.stopOrbit();
+    this.controls.maxDistance = limit;
+    this.camera.far = far;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.copy(position);
+    this.controls.target.copy(target);
     this.controls.update();
     this.camera.updateMatrixWorld();
+    this.cursor.inside = false;
+    this.syncPreview();
+  }
+
+  get canReturn(): boolean { return this.previous.length > 0; }
+
+  frameSelection(bounds: THREE.Box3): void {
+    if (bounds.isEmpty()) return;
+    const { camera, controls, previous } = this;
+    const frame = selectionFrame(bounds, camera, controls.minDistance);
+    if (controls.target.distanceToSquared(frame.target) < 1e-10 &&
+        camera.position.distanceToSquared(frame.position) < 1e-10) return;
+    if (previous.length >= 8) previous.shift();
+    previous.push({ position: camera.position.clone(), target: controls.target.clone(),
+      limit: controls.maxDistance, far: camera.far });
+    this.setOrbit({ ...frame, limit: Math.max(ORBIT_LIMIT, frame.distance), far: Math.max(FAR, frame.far) });
+  }
+
+  returnToView(): void {
+    const previous = this.previous.pop();
+    if (previous) this.setOrbit(previous);
   }
 
   frameSpawn(point: THREE.Vector3): void {
@@ -140,9 +186,14 @@ export class EditorViewport {
   }
 
   aim(x: number, y: number, drag?: CursorDrag, placingScan = false): void {
+    this.lastAim.set(x, y);
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.cursor.update(x, y, rect, this.camera, this.controls.target, drag, placingScan);
     this.syncPreview();
+  }
+
+  reaim(): void {
+    if (this.cursor.inside && !this.anchor) this.aim(this.lastAim.x, this.lastAim.y);
   }
 
   syncPreview(): void {
@@ -152,8 +203,30 @@ export class EditorViewport {
       !(brush.mode === 'assembly' && brush.assembly.subTool === 'select') &&
       !(brush.mode === 'coat' && (this.cursor.onClone
         ? !brush.coatChannels.applyTint : !Object.values(brush.coatChannels).some(Boolean)));
-    this.overlays.positionAt(this.anchor ?? this.cursor,
-      !!this.anchor || this.cursor.inside && interaction.showCursor && valid, this.pressure);
+    this.previewVisible = !!this.anchor || this.cursor.inside && interaction.showCursor && valid;
+    this.overlays.positionAt(this.anchor ?? this.cursor, this.previewVisible, this.pressure);
+  }
+
+  /** CSS pixels keep a snapped pivot legible even with a very fine stamp.
+   * Parked placements track the orbit until confirmation. */
+  syncGridPoint(pivot?: THREE.Vector3): void {
+    const { marker, cursor, anchor } = this;
+    const { guides, brush } = this.project;
+    const stamp = brush.mode === 'assembly' && brush.assembly.subTool === 'stamp' ||
+      brush.mode === 'sculpt' && brush.application === 'stamp';
+    const placement = anchor ?? cursor;
+    const step = pivot ? guides.gridStep : stamp && this.previewVisible && placement.snapStep;
+    if (!step || !guides.snapToGrid || !this.overlays.root.visible) {
+      if (!marker.hidden) marker.hidden = true;
+      return;
+    }
+    const { x, y, z } = this.projected.copy(pivot ?? placement.position).project(this.camera);
+    const hidden = Math.abs(z) > 1 || Math.abs(x) > 1 || Math.abs(y) > 1;
+    if (marker.hidden !== hidden) marker.hidden = hidden;
+    if (hidden) return;
+    const label = gridLabel(step);
+    if (marker.textContent !== label) marker.textContent = label;
+    marker.style.transform = `translate(${(1 + x) * this.width / 2}px, ${(1 - y) * this.height / 2}px)`;
   }
 
   captureThumbnail(logicView: THREE.Object3D): Promise<Blob> {

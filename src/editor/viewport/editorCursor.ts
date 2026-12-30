@@ -1,7 +1,9 @@
 import { Plane, Ray, Raycaster, Vector2, Vector3, type Camera } from 'three';
 import { paintBounds, paintHitRadius } from '../../splats/paintBounds.ts';
+import type { GridStep } from '../../types.ts';
 import type { SceneProject } from '../sceneProject.ts';
 import type { BrushPoint } from '../tools/brushGeometry.ts';
+import { snapContact, snapFloor, supportAt } from '../tools/placementGrid.ts';
 import type { StrokeTool } from '../tools/strokeTool.ts';
 
 export type CursorDrag = Pick<StrokeTool, 'dragPlane' | 'dragSurface'>;
@@ -17,6 +19,7 @@ export class EditorCursor implements BrushPoint {
   inside = false;
   onSurface = false;
   onClone = false;
+  snapStep?: GridStep;
   private readonly ndc = new Vector2();
   private readonly ground = new Plane(UP.clone());
   private readonly project: SceneProject;
@@ -42,19 +45,38 @@ export class EditorCursor implements BrushPoint {
     x: number, y: number, rect: DOMRect, camera: Camera, target: Vector3, drag?: CursorDrag, placingScan = false,
   ): void {
     const ray = this.pointerRay(x, y, rect, camera);
-    const { brush: { mode }, guides: { surfaceSnap }, sdf, assembly } = this.project;
+    const { brush, guides: { surfaceSnap, snapToGrid, gridStep }, sdf, assembly } = this.project;
+    const { mode } = brush;
+    const stamp = mode === 'assembly' && brush.assembly.subTool === 'stamp';
+    const align = !placingScan && snapToGrid && (stamp || (mode === 'sculpt' && brush.application === 'stamp'));
 
     this.onSurface = this.onClone = false;
-    if (drag?.dragPlane && ray.intersectPlane(drag.dragPlane, this.position)) {
-      this.normal.copy(UP);
+    this.snapStep = undefined;
+    if (drag?.dragPlane) {
+      // Beyond the horizon, hold the last position on this plane. Picking
+      // the scenery instead would teleport a horizontal drag onto the sky.
+      if (ray.intersectPlane(drag.dragPlane, this.position)) this.normal.copy(UP);
       return;
     }
 
     // Keep the contact error below the radius of a fine incision.
     const tolerance = mode === 'assembly' || mode === 'logic' ? .008 : Math.min(.008, this.project.brush.radius * .08);
-    const surface = (drag?.dragSurface ?? sdf).raycast(ray.origin, ray.direction, MAX_PICK_DISTANCE, tolerance);
+    const alignedPlacement = align && stamp;
+    const surface = alignedPlacement ? null :
+      (drag?.dragSurface ?? sdf).raycast(ray.origin, ray.direction, MAX_PICK_DISTANCE, tolerance);
+    if (alignedPlacement && surfaceSnap) {
+      const support = supportAt(this.project, ray, MAX_PICK_DISTANCE);
+      if (support) {
+        if (snapContact(support, support.distance, gridStep)) this.snapStep = gridStep;
+        this.onSurface = true;
+        this.onClone = support.clone;
+        this.position.copy(support.position);
+        this.normal.copy(support.normal);
+        return;
+      }
+    }
     if ((placingScan || mode === 'logic' || mode === 'paint' || mode === 'coat') && surfaceSnap) {
-      const hit = assembly.raycastClones(ray, surface.hit ? surface.distance : MAX_PICK_DISTANCE);
+      const hit = assembly.raycastClones(ray, surface?.hit ? surface.distance : MAX_PICK_DISTANCE);
       if (hit) {
         this.onSurface = this.onClone = true;
         this.position.copy(hit);
@@ -64,10 +86,18 @@ export class EditorCursor implements BrushPoint {
     }
 
     const editingMaterial = mode === 'coat' || mode === 'effects';
-    if (surface.hit && (surfaceSnap || mode === 'sculpt' || editingMaterial)) {
+    if (surface?.hit && (surfaceSnap || mode === 'sculpt' || editingMaterial)) {
       this.onSurface = true;
       this.position.copy(surface.point);
       this.normal.copy(surface.normal);
+      if (align) {
+        if (surfaceSnap) {
+          if (snapContact(this, (x, y, z) => sdf.evaluateDistance(x, y, z), gridStep)) this.snapStep = gridStep;
+        } else {
+          snapFloor(this.position, gridStep);
+          this.snapStep = gridStep;
+        }
+      }
       return;
     }
 
@@ -76,7 +106,10 @@ export class EditorCursor implements BrushPoint {
     if ((mode === 'paint' && !surfaceSnap || mode === 'sculpt' && this.project.objectDraft) && !placingScan) {
       const facing = camera.getWorldDirection(new Vector3()).negate();
       const plane = new Plane().setFromNormalAndCoplanarPoint(facing, target);
-      if (ray.intersectPlane(plane, this.position)) this.normal.copy(mode === 'paint' ? facing : UP);
+      if (ray.intersectPlane(plane, this.position)) {
+        if (align) this.snapPlane(plane);
+        this.normal.copy(mode === 'paint' ? facing : UP);
+      }
       return;
     }
     const paint = editingMaterial ? this.pickPaint(ray) : null;
@@ -85,12 +118,26 @@ export class EditorCursor implements BrushPoint {
     if (floor && (paint || floor.distanceTo(target) < 18)) {
       this.position.copy(floor);
       this.normal.copy(UP);
+      if (align) {
+        this.position.y = 0;
+        snapFloor(this.position, gridStep);
+        this.snapStep = gridStep;
+      }
       return;
     }
 
     const facing = camera.getWorldDirection(new Vector3()).negate();
     const fallback = new Plane().setFromNormalAndCoplanarPoint(facing, target);
-    if (ray.intersectPlane(fallback, this.position)) this.normal.copy(facing);
+    if (ray.intersectPlane(fallback, this.position)) {
+      this.normal.copy(facing);
+      if (align) this.snapPlane(fallback);
+    }
+  }
+
+  private snapPlane(plane: Plane): void {
+    const { normal: n, constant } = plane;
+    const { gridStep } = this.project.guides;
+    if (snapContact(this, (x, y, z) => n.x * x + n.y * y + n.z * z + constant, gridStep, n)) this.snapStep = gridStep;
   }
 
   /** File-picker imports land on the nearest surface below the orbit target. */

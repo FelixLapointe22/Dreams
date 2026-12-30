@@ -250,12 +250,18 @@ export interface ScenePreset {
   logic?: LogicGraph;
 }
 
+export const GRID_STEPS = [.1, .25, .5, 1] as const;
+export type GridStep = typeof GRID_STEPS[number];
+
 export interface GuideSettings {
   mirrorX: boolean;
   kaleidoscope: boolean;
   kaleidoscopeCount: number;
   surfaceSnap: boolean;
   showGrid: boolean;
+  snapToGrid: boolean;
+  gridStep: GridStep;
+  backdrop: 'visible' | 'dim' | 'hidden';
   studioLighting: boolean;
   pauseEffects: boolean;
 }

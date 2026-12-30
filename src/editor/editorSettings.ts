@@ -53,6 +53,9 @@ export function createGuideSettings(): GuideSettings {
     kaleidoscopeCount: 5,
     surfaceSnap: true,
     showGrid: false,
+    snapToGrid: false,
+    gridStep: .5,
+    backdrop: 'dim',
     studioLighting: false,
     pauseEffects: false,
   };

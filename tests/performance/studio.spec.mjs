@@ -162,20 +162,30 @@ test('move all placed objects without re-uploading their splats on every pointer
   await page.locator('#mode-assembly-btn').click();
   await page.locator('#asm-tool-multi').click();
   await page.locator('#object-dock [data-clones=all]').click();
-  await page.mouse.move(1096, 233); // Lantern above the right island
-  await page.waitForTimeout(400);
   const marks = page.locator('.selection-dots');
-  const before = await marks.getAttribute('d');
-  await measure(page, 'Move all', async () => {
-    await page.mouse.down();
-    await page.mouse.move(1200, 270, { steps: 55 });
-    await page.mouse.move(1065, 263, { steps: 55 });
-    await page.mouse.up();
-  }, SCENE_SPLATS);
-  await expect(page.locator('#undo-btn')).toBeEnabled();
-  await expect(marks).not.toHaveAttribute('d', before);
-  await page.locator('#undo-btn').click();
-  await expect(marks).toHaveAttribute('d', before);
+  for (const snap of [false, true]) {
+    if (snap) {
+      await page.keyboard.press('g');
+      await page.keyboard.press('a');
+    }
+    await page.mouse.move(1096, 233); // Lantern above the right island
+    await page.waitForTimeout(400);
+    const before = await marks.getAttribute('d');
+    await measure(page, snap ? 'Move all on grid' : 'Move all', async () => {
+      await page.mouse.down();
+      await page.mouse.move(1200, 270, { steps: 55 });
+      await page.mouse.move(1065, 263, { steps: 55 });
+      await page.mouse.up();
+    }, SCENE_SPLATS);
+    await expect(page.locator('#undo-btn')).toBeEnabled();
+    await expect(marks).not.toHaveAttribute('d', before);
+    await page.locator('#undo-btn').click();
+    await expect(marks).toHaveAttribute('d', before);
+    if (snap) {
+      await expect(page.locator('#assembly-grid-btn')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('#assembly-magnet-btn')).toHaveAttribute('aria-pressed', 'true');
+    }
+  }
 });
 
 test('turn and scale a full group, rejecting an over-budget copy atomically', async ({ page }) => {

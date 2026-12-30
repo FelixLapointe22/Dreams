@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { Field, SPLAT_STRIDE } from '../../splats/layout.ts';
 import type { SdfEngine } from '../../sdf/sdfEngine.ts';
-import type { PaintStroke, PlacedCloneInstance, Point3 } from '../../types.ts';
+import type { GuideSettings, PaintStroke, PlacedCloneInstance, Point3 } from '../../types.ts';
+import type { AssemblySystem } from '../assemblySystem.ts';
 import { rotationQuaternion } from '../instanceRotation.ts';
 import { localScale } from '../instanceScale.ts';
 import type { ObjectPart } from '../objectParts.ts';
@@ -68,11 +69,15 @@ export class ObjectStage extends THREE.Group {
 
   /** Sample a bounded, dim reference from the actual scenery. Use a single
    * draw call, independent of the number of shapes in the original scene. */
-  enter(sdf: SdfEngine | undefined, strokes: PaintStroke[], origin: Point3, instance?: PlacedCloneInstance): void {
+  enter(
+    sdf: SdfEngine | undefined, strokes: PaintStroke[], origin: Point3,
+    assembly: AssemblySystem, scenery: PlacedCloneInstance[], instance?: PlacedCloneInstance,
+  ): void {
     const scale = instance ? localScale(instance) : new THREE.Vector3(1, 1, 1);
     const vertices: number[] = [], colors: number[] = [];
     const chunks = sdf ? [...sdf.getBrickChunks()] : [];
-    const count = chunks.reduce((n, c) => n + c.count, 0) + strokes.reduce((n, s) => n + s.samples.length, 0);
+    const count = chunks.reduce((n, c) => n + c.count, 0) + strokes.reduce((n, s) => n + s.samples.length, 0)
+      + scenery.reduce((n, c) => n + assembly.splatCost(c.blueprintId, c.decorated), 0);
     const stride = Math.max(1, Math.ceil(count / 32000));
     let i = 0;
     for (const chunk of chunks) {
@@ -88,6 +93,7 @@ export class ObjectStage extends THREE.Group {
       vertices.push(...s.position);
       colors.push(...s.color);
     }
+    assembly.sampleBackdrop(scenery, stride, i, vertices, colors);
     const mesh = this.backdrop;
     mesh.geometry.dispose();
     mesh.geometry = new THREE.BufferGeometry();
@@ -99,8 +105,14 @@ export class ObjectStage extends THREE.Group {
     mesh.matrix.compose(new THREE.Vector3(...origin), instance ? rotationQuaternion(instance) : new THREE.Quaternion(), scale).invert();
     mesh.matrixWorldNeedsUpdate = true;
     mesh.material.size = Math.min(.48, .16 * Math.sqrt(stride) / Math.cbrt(scale.x * scale.y * scale.z));
-    mesh.visible = vertices.length > 0;
     this.pedestal.visible = true;
+  }
+
+  get hasBackdrop(): boolean { return !!this.backdrop.geometry.getAttribute('position')?.count; }
+
+  setBackdrop(level: GuideSettings['backdrop']): void {
+    this.backdrop.visible = level !== 'hidden' && this.hasBackdrop;
+    this.backdrop.material.opacity = level === 'visible' ? .3 : .049;
   }
 
   setRadius(radius: number): void { this.pedestal.scale.set(radius, 1, radius); }

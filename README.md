@@ -58,7 +58,7 @@ Touchez le nom du projet puis **Fichiers et créations**, ou appuyez sur **Ctrl 
 | 5 | Objets | Créez un modèle, réunissez des formes ou placez des exemplaires du catalogue et de **Mes objets**. |
 | 6 | Logique | Placez les gadgets, reliez-les et testez le résultat. |
 
-Dans **Réglages**, **Guides et animation** regroupe le miroir (**M**), la rosace (**K**), le suivi de surface (**S**) et la grille (**G**). Ouvrez **Ciel et lumière** pour régler le soleil, la brume et le vent. La molette zoome et **Maj + molette** ajuste le pinceau. Utilisez **Ctrl/⌘ + Z** pour annuler.
+Dans **Réglages**, **Grille, guides et animation** regroupe le miroir (**M**), la rosace (**K**), le suivi de surface (**S**), la grille (**G**) et l’aimantation (**A**). Ouvrez **Ciel et lumière** pour régler le soleil, la brume et le vent. La molette zoome et **Maj + molette** ajuste le pinceau. Utilisez **Ctrl/⌘ + Z** pour annuler.
 
 Dans **Réglages → Aide et raccourcis**, décochez **Tab pour jouer depuis la scène** pour réserver cette touche à la navigation. **Échap** ferme la fiche active ou interrompt l’action en cours.
 
@@ -72,21 +72,40 @@ En jeu, faites glisser le doigt sur la scène pour orienter la caméra. Le menu 
 
 Pour réunir des formes déjà dessinées, ouvrez **Objets → Grouper**. Si un exemplaire est sélectionné, touchez **Placer** ou ouvrez **Ajuster → Grouper des formes**. Touchez les formes dans la vue, ou ouvrez **Formes** pour cocher les volumes, les creux et les traits de peinture. Les nouveaux tracés continus se sélectionnent en un seul geste. Incluez les creux et la peinture qui doivent suivre le volume. **Grouper** ouvre le plateau. **Terminer** remplace la sélection à son emplacement d’origine. Les objets déjà placés, les scans et les gadgets restent dans la scène.
 
+Pour voir les objets voisins pendant la modification, ouvrez **Réglages → Décor de l’atelier**. Choisissez **Visible**, **Atténué** (par défaut) ou **Masqué**. Cet aperçu allégé sert de repère. Vos gestes agissent uniquement sur le modèle. Le réglage apparaît quand il existe un décor autour du modèle.
+
 L’atelier a son propre historique. La croix revient à la scène sans appliquer les changements. Une fois revenu dans la scène, **Annuler** défait toute l’opération en une fois. La bibliothèque reste indépendante de cet historique.
 
 ### Modifier un modèle dans Mes objets
 
-Ouvrez **Objets → Mes objets** et touchez **Modifier** sous la vignette. L’atelier ouvre le modèle seul, même s’il n’est pas dans la scène. Touchez **Terminer** pour revenir à la bibliothèque. Si la scène contient des exemplaires liés, choisissez de les mettre à jour avec le modèle ou d’**enregistrer une variante**. La variante laisse les exemplaires en place et conserve le modèle d’origine. Les autres projets enregistrés gardent leur version.
+Ouvrez **Objets → Mes objets** et touchez **Modifier** sous la vignette. L’atelier ouvre le modèle même s’il n’est pas dans la scène. Si des copies liées sont présentes, la première sert de repère pour le décor. Touchez **Terminer** pour revenir à la bibliothèque. Si la scène contient des exemplaires liés, choisissez de les mettre à jour avec le modèle ou d’**enregistrer une variante**. La variante laisse les exemplaires en place et conserve le modèle d’origine. Les autres projets enregistrés gardent leur version.
 
 Pour ajouter un exemplaire, touchez **Placer** sous la vignette, puis touchez la scène et confirmez **Poser**. L’exemplaire est alors sélectionné. Pour en poser plusieurs à la suite, activez **Placer** dans la palette de gauche. **Série** règle le nombre et la courbure des copies.
 
 La bibliothèque est locale à ce navigateur et à cette adresse. Retirer une vignette conserve les exemplaires présents dans les scènes. Un projet JSON contient les modèles qu’il utilise. Après ouverture sur un autre appareil, choisissez **Mes objets → Dans cette scène uniquement → Garder** pour les ajouter à sa bibliothèque.
 
+### Aligner les pièces et cadrer la vue
+
+Dans **Objets**, ouvrez la fiche avec le dernier bouton de la palette ou touchez à nouveau **Objets**. **Afficher la grille** (**G**) montre les lignes au sol. **Aimanter** (**A**) active le placement par pas de **0,10 m**, **0,25 m**, **0,50 m** ou **1 m**, même si les lignes sont masquées. Les deux options sont désactivées au démarrage. Un point orange indique la position retenue avant la validation.
+
+| Déplacement | Effet de l’aimantation |
+| --- | --- |
+| **Sol** | Aligne X et Z, conserve la hauteur. |
+| **Surface** (**S**) | Suit le support sous la pièce ou le groupe. Le pas est mesuré sur la pente. Au bord d’un trou, un point de grille sans appui est ignoré. |
+| **Hauteur** | Aligne Y et garde X et Z fixes. |
+| **Vue** (**Maj + glisser**) | Déplace dans le plan de l’écran et cale la hauteur quand l’angle de vue le permet. |
+
+Pour raccorder deux ponts, sélectionnez le second, choisissez **Surface**, **Aimanter** et **0,50 m**. Glissez une planche jusqu’au raccord. Le pivot commun s’aligne, la courbure et les écarts entre planches restent intacts. Désactivez **Aimanter** pour affiner la pose. Les champs numériques permettent toujours une position libre.
+
+En **Placer**, la grille agit sur les extrémités d’une série. Les pièces intermédiaires suivent la courbe. **Modeler → Tampon** utilise le même pas. Les traits continus de modelage et de peinture restent libres.
+
+Touchez **Cadrer** (**C**) pour faire tourner la caméra autour du centre de la sélection. Après inspection, **Vue précédente** (**Maj + C**) retrouve la position et le pivot d’origine. Ces commandes sont aussi dans **Réglages**. Elles gardent l’historique **Annuler** disponible pour les modifications de la scène. **F** reste réservé au vol libre.
+
 ### Déplacer plusieurs objets
 
 Dans **Objets → Plusieurs**, touchez les pièces à déplacer. Une coche marque chaque pièce choisie. Touchez une pièce à nouveau pour la retirer. Le compteur au-dessus des six modes ouvre la **Liste**, pratique pour atteindre les pièces masquées. **Tout** et **Aucun** agissent sur le niveau ouvert, y compris les scans, les groupes et les copies liées. Les formes de **Modeler** et les gadgets gardent leurs propres outils.
 
-- Glissez une pièce cochée pour déplacer la sélection en conservant les écarts. Dans **Liste**, choisissez **Sol** ou **Plan de vue**. Un deuxième doigt ou **Échap** interrompt le déplacement. **Annuler** et **Rétablir** agissent sur tout le geste.
+- Glissez une pièce cochée pour déplacer la sélection en conservant les écarts. Dans **Liste**, choisissez **Sol**, **Surface**, **Hauteur** ou **Vue**. Un deuxième doigt ou **Échap** interrompt le déplacement. **Annuler** et **Rétablir** agissent sur tout le geste.
 - Après une pose en **Série**, les exemplaires créés sont sélectionnés ensemble. Si **Placer** reste actif pour enchaîner les poses, touchez **Sélectionner la série** pour reprendre la dernière.
 - À la souris, utilisez **Maj + clic** pour ajouter ou retirer une pièce, **Ctrl/⌘ + A** pour tout sélectionner et **Maj + glisser** pour déplacer dans le plan de vue.
 - **Sélect.** ou la croix de la barre revient à la sélection simple. S’il reste une seule pièce ou un seul groupe, il reste sélectionné. La sélection elle-même est temporaire.
@@ -181,7 +200,9 @@ npm run test:browser
 
 Si Chrome est déjà installé, `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` permet de l’utiliser sous macOS ou Linux. Le serveur de test utilise le port 4174 et laisse le serveur de développement disponible.
 
-Pour mesurer la fluidité sur une machine avec accélération graphique, lancez séparément `PLAYWRIGHT_CHANNEL=chrome npm run test:performance`. Le test utilise une fenêtre de 1 440 × 900 en densités 1× et 2×. Il mesure le premier coup de pinceau après ouverture, les ajouts à 495 000 splats et les gestes qui restent disponibles à 500 000 splats. Les résultats dépendent du GPU, du navigateur et des autres applications en cours.
+Pour rejouer le placement et le cadrage avec WebKit sur Mac, installez le navigateur avec `npx playwright install webkit` puis lancez `npm run test:browser -- tests/browser/placement.spec.mjs --browser=webkit --grep-invert @cdp`. Le scénario à deux doigts avec stylet utilise le protocole de Chrome. La pression du Pencil et la fluidité sur iPad restent à vérifier sur tablette.
+
+Pour mesurer la fluidité sur une machine avec accélération graphique, lancez séparément `PLAYWRIGHT_CHANNEL=chrome npm run test:performance`. Le test utilise une fenêtre de 1 440 × 900 en densités 1× et 2×. Il mesure le premier coup de pinceau après ouverture, les ajouts à 495 000 splats et les gestes qui restent disponibles à 500 000 splats, dont le déplacement libre et aimanté de toute la sélection. Les résultats dépendent du GPU, du navigateur et des autres applications en cours.
 
 Le [guide de maintenance](./docs/architecture.md) indique où modifier un outil, ajouter une scène et faire évoluer le format des scans.
 

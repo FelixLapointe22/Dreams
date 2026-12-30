@@ -228,10 +228,29 @@ export class DreamsEditorController {
     this.setRadius(this.brush.radius + Math.sign(fraction) * step);
   }
 
+  private get selectingObjects(): boolean {
+    return this.brush.mode === 'assembly' && this.brush.assembly.subTool === 'select';
+  }
+
+  get followingSurface(): boolean {
+    return this.selectingObjects ? this.interaction.dragPlane === 'surface' : this.guides.surfaceSnap;
+  }
+
+  toggleSurface(): void {
+    if (this.selectingObjects) this.interaction.dragPlane = this.followingSurface ? 'floor' : 'surface';
+    else this.guides.surfaceSnap = !this.guides.surfaceSnap;
+    this.updateGuides();
+    this.refreshUi();
+  }
+
   updateGuides(): void {
     if (this.puppet.isPossessed) return;
     this.viewport.overlays.update();
     this.splats.setStudioLighting(this.guides.studioLighting);
+    // The magnet may be toggled from the keyboard with a stationary grab.
+    // Recompute the shared delta now so release matches the visible preview.
+    if (this.strokes.translation) this.strokes.move(this.viewport.cursor, this.viewport.pressure);
+    else if (!this.drawing) this.viewport.reaim();
     this.rebuildGhostMeshes();
   }
 
@@ -307,6 +326,7 @@ export class DreamsEditorController {
   }
 
   get drawing(): boolean { return this.pointerActive; }
+  get movingSelection(): boolean { return this.strokes.movingClones; }
   get selectionPreview() { return this.strokes.translation ?? this.handles.collectivePreview; }
   get canManageFiles(): boolean { return !this.editingLocked && !this.objects.draft; }
 
@@ -492,6 +512,7 @@ export class DreamsEditorController {
     this.splats.update(this.camera, this.effectClock, this.selectionPreview);
     this.viewport.updateResolution(this.splats.sceneCount, this.splats.coverage);
     this.renderer.render(this.scene, this.camera);
+    this.viewport.syncGridPoint(this.strokes.snappedPivot);
     this.handles.sync();
   };
 }

@@ -367,7 +367,9 @@ export function bindEditorInput(
       if (event.type === 'lostpointercapture' && mouseStroke()) return;
       const released = event.type === 'pointerup';
       const selecting = brush.mode === 'assembly' && brush.assembly.subTool === 'select' && !editor.objects.selection;
-      if (released && !active.play && !active.flight && (navigation.spawn || active.handle || continuous() || selecting)) move(event);
+      const placing = guides.snapToGrid && placementTool() &&
+        (event.clientX !== active.last.x || event.clientY !== active.last.y);
+      if (released && !active.play && !active.flight && (navigation.spawn || active.handle || continuous() || selecting || placing)) move(event);
       if (event.target !== dom) cursor.inside = false;
       end(!released);
     }

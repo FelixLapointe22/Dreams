@@ -1,10 +1,10 @@
 import type { DreamsEditorController } from '../editor/editorController';
-import type { SkyThemeId } from '../types';
+import { gridLabel } from '../editor/tools/placementGrid';
+import { GRID_STEPS, type SkyThemeId } from '../types';
 import { bindSlider, buttons, byId, degrees, describe, percent, pressed, symbol } from './controls';
 
 const guideButtons = [
-  ['mirror', 'mirrorX'], ['kaleido', 'kaleidoscope'], ['snap', 'surfaceSnap'],
-  ['grid', 'showGrid'], ['lighting', 'studioLighting'],
+  ['mirror', 'mirrorX'], ['kaleido', 'kaleidoscope'], ['lighting', 'studioLighting'],
 ] as const;
 const skySliders = [
   ['sun-azimuth', 'sunAzimuth', degrees],
@@ -84,8 +84,53 @@ function bindCamera(editor: DreamsEditorController): () => void {
   return drawCamera;
 }
 
+function bindAlignment(editor: DreamsEditorController): () => void {
+  const { guides } = editor;
+  const settings = byId('guide-menu').querySelector<HTMLElement>('.grid-tools')!;
+  const objects = settings.cloneNode(true) as HTMLElement;
+  for (const button of objects.querySelectorAll('button')) button.id = button.id.replace('guide-', 'assembly-');
+  byId('assembly-guides').append(objects);
+  const toggles = buttons('[data-grid-toggle]').map(button => {
+    const key = button.dataset.gridToggle as 'showGrid' | 'snapToGrid';
+    button.onclick = () => {
+      guides[key] = !guides[key];
+      editor.updateGuides();
+      editor.refreshUi();
+    };
+    return { button, key };
+  });
+  const choices = [settings, objects].flatMap(section => GRID_STEPS.map(step => {
+    const button = document.createElement('button');
+    button.dataset.step = String(step);
+    button.textContent = gridLabel(step);
+    button.onclick = () => {
+      guides.gridStep = step;
+      editor.updateGuides();
+      editor.refreshUi();
+    };
+    section.querySelector('.grid-steps')!.append(button);
+    return { button, step };
+  }));
+  const surfaces = buttons('#guide-snap-btn, #placement-surface');
+  for (const button of surfaces) button.onclick = () => editor.toggleSurface();
+  const levels = buttons('[data-backdrop]');
+  for (const button of levels) button.onclick = () => {
+    guides.backdrop = button.dataset.backdrop as typeof guides.backdrop;
+    editor.objects.updateBackdrop();
+    editor.refreshUi();
+  };
+  return () => {
+    for (const { button, key } of toggles) pressed(button, guides[key]);
+    for (const { button, step } of choices) pressed(button, guides.gridStep === step);
+    for (const button of surfaces) pressed(button, editor.followingSurface);
+    byId('workshop-backdrop').hidden = !editor.objects.hasBackdrop;
+    for (const button of levels) pressed(button, guides.backdrop === button.dataset.backdrop);
+  };
+}
+
 export function bindGuides(editor: DreamsEditorController): () => void {
   const camera = bindCamera(editor);
+  const alignment = bindAlignment(editor);
   const count = byId('kaleido-count-input', 'input');
   const guides = guideButtons.map(([name, key]) => {
     const button = byId('guide-' + name + '-btn', 'button');
@@ -144,6 +189,7 @@ export function bindGuides(editor: DreamsEditorController): () => void {
 
   return () => {
     camera();
+    alignment();
     for (const { button, key } of guides) pressed(button, editor.guides[key]);
     count.value = String(editor.guides.kaleidoscopeCount);
     for (const button of snap) pressed(button, editor.guides.surfaceSnap === (button.dataset.snap === 'surface'));

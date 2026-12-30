@@ -143,7 +143,7 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
   byId('select-series-btn').onclick = () => chooseAction('multi');
   for (const button of planes) {
     button.onclick = () => {
-      interaction.dragPlane = button.dataset.plane === 'view' ? 'view' : 'floor';
+      interaction.dragPlane = button.dataset.plane as typeof interaction.dragPlane;
       editor.refreshUi();
     };
   }
@@ -342,6 +342,8 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
       : interaction.series === 'points' ? 'Touchez le début puis la fin de la série.'
       : 'Touchez pour poser un objet ou glissez pour en répéter plusieurs.';
     byId('placement-options').hidden = !placing;
+    byId('placement-surface').hidden = !placing;
+    byId('movement-plane').hidden = placing;
     byId('selection-options').hidden = placing;
     byId('slider-clone-arc', 'input').disabled = tool.multiCloneCount === 1;
     picker.value = tool.blueprintId;

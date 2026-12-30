@@ -78,7 +78,10 @@ export function bindToolbar(editor: DreamsEditorController): () => void {
   leave.onclick = () => editor.togglePlayPossess(false);
   undo.onclick = () => editor.undo();
   redo.onclick = () => editor.redo();
-  byId('reset-view-btn').onclick = () => editor.resetCameraView();
+  byId('reset-view-btn').onclick = () => {
+    editor.resetCameraView();
+    editor.refreshUi();
+  };
 
   function syncActions(): void {
     if (editor.drawing) return;
