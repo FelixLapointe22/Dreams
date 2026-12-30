@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import type { AtmosphereSettings, PlacedCloneInstance } from '../types';
+import { ROTATION_FIELDS, SCALE_AXES, type AtmosphereSettings, type PlacedCloneInstance } from '../types.ts';
 import {
   PORTS, type CombineMode, type Keyframe, type LogicGadget, type LogicGraph,
   type LogicWire, type Point3, type SoundGadget,
@@ -69,11 +69,16 @@ function applyKeyframe(g: Keyframe, clone: PlacedCloneInstance | undefined, sky:
   if (pose.position) {
     for (let i = 0; i < 3; i++) clone.position[i] = lerp(clone.position[i], pose.position[i], t);
   }
-  if (pose.rotationY !== undefined) {
-    const delta = pose.rotationY - clone.rotationY;
-    clone.rotationY += t * Math.atan2(Math.sin(delta), Math.cos(delta));
+  for (const axis of ROTATION_FIELDS) {
+    if (pose[axis] === undefined) continue;
+    const start = clone[axis] ?? 0;
+    const delta = pose[axis] - start;
+    clone[axis] = start + t * Math.atan2(Math.sin(delta), Math.cos(delta));
   }
   if (pose.scale !== undefined) clone.scale = lerp(clone.scale, pose.scale, t);
+  for (const axis of SCALE_AXES) {
+    if (pose[axis] !== undefined) clone[axis] = lerp(clone[axis] ?? 1, pose[axis], t);
+  }
   // Interpolate tint with its opacity so an untinted clone starts in its original colours.
   const amount = lerp(clone.tintAmount, pose.tintAmount ?? clone.tintAmount, t);
   if (pose.tintHex && amount > 0) {
@@ -154,6 +159,10 @@ export class LogicEngine {
     Object.assign(this.sky, this.restSky);
     for (const [id, c] of this.targets) {
       const base = this.rest.get(id)!;
+      // A released keyframe must also clear tilt on older yaw-only instances.
+      if (base.rotationX === undefined && c.rotationX !== undefined) delete c.rotationX;
+      if (base.rotationZ === undefined && c.rotationZ !== undefined) delete c.rotationZ;
+      for (const axis of SCALE_AXES) if (base[axis] === undefined && c[axis] !== undefined) delete c[axis];
       Object.assign(c, base, { position: [...base.position] });
     }
 

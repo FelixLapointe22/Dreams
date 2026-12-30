@@ -2,20 +2,41 @@
 
 Modelez un paysage, peignez les surfaces et explorez votre création en 3D dans le navigateur. Le studio s’inspire des outils de création de **Dreams** sur PlayStation 4.
 
+## Créer sur iPad
+
+Le jardin s’ouvre directement dans la vue 3D. Choisissez l’un des six modes dans la barre du bas. La palette à gauche donne accès à ses commandes principales. Un deuxième appui sur le mode actif ou un appui long sur son icône ouvre tous ses réglages. Touchez la croix ou le décor pour fermer la fiche. Le toucher de fermeture laisse la scène intacte.
+
+- **Au doigt**, choisissez **Créer** pour tracer ou **Vue** pour tourner la caméra. Pincez à deux doigts pour zoomer et déplacez les deux doigts ensemble pour recadrer. Un second doigt annule le trait en cours.
+- **Au Pencil**, la pointe dessine et un doigt déplace la caméra en mode automatique. Le pouce peut modifier le rayon pendant le trait. Touchez la valeur du rayon pour saisir un nombre entre 0,08 et 2,20.
+- **Tampon et Objets** gardent un aperçu au lever du doigt. Ajustez-le, puis choisissez **Poser**, **Creuser** ou **Annuler**. Pour une série, choisissez **Deux points** et touchez ses deux extrémités.
+- **Réglages** en haut à droite permet de placer la palette de l’autre côté, de changer de profil tactile, de fixer le rayon au Pencil ou de recentrer la caméra.
+- Le **nom du projet** ouvre la galerie, l’import, l’export et la liste des scènes de départ. Les flèches à sa droite annulent et rétablissent les changements.
+
 ## Essayer le Jardin des orbes
 
-Appuyez sur **Tab** puis avancez tout droit avec **↑** pour collecter les deux orbes. Le relais vert devient votre point de retour avec **R**. Le deuxième orbe fait descendre la colonne sous l’arche et change la lumière. À droite, une dalle monte et pivote au rythme de son horloge.
+Touchez **Jouer** ou appuyez sur **Tab** depuis la scène. Avancez tout droit avec le manche tactile ou **↑** pour collecter les deux orbes. Le relais vert devient votre point de retour avec **R**. Le deuxième orbe fait descendre la colonne sous l’arche et change la lumière. À droite, une dalle monte et pivote au rythme de son horloge.
 
-Revenez à l’édition avec **Tab**, puis appuyez sur **6** et **Tester**. Survolez le décor pour simuler la présence du personnage et suivre les signaux dans les fils. **Échap** arrête le test.
+Revenez à l’édition avec **Éditer** ou **Tab**, puis choisissez **Logique** et **Tester**. Touchez ou survolez le décor pour simuler la présence du personnage. Touchez à nouveau **Logique** pour consulter les signaux. **Arrêter** met fin au test.
+
+## Explorer les autres scènes
+
+Touchez le nom du projet, puis **Scènes de départ**. Chaque décor se modifie avec les outils du studio. Pour conserver une variante, choisissez **Créer un remix**.
+
+| Scène | À essayer |
+| --- | --- |
+| **La cascade** | Remontez le courant jusqu’aux lanternes du saule. En jeu, sautez sur les trois dalles jusqu’au cristal. |
+| **Archipel céleste** | Faites le tour du moulin, passez sous l’arche et suivez la traînée dorée vers le sommet. |
+| **Temple lunaire** | Tournez autour des lunes pour observer l’inclinaison des anneaux et le croissant sculpté. Regardez le cadran de haut. |
+| **Atelier vide** | Modelez sur le plateau libre. Sa base et son liseré sont sculptés. Aucun trait de peinture ni objet du catalogue n’occupe la surface. |
 
 ## Utiliser les fichiers et la galerie
 
-Ouvrez **Fichiers** à côté du sélecteur de scène, ou appuyez sur **Ctrl + S** ou **⌘ + S** en mode édition.
+Touchez le nom du projet puis **Fichiers et créations**, ou appuyez sur **Ctrl + S** ou **⌘ + S** en mode édition.
 
 - **Enregistrer** ajoute la scène à **Mes créations** avec une vignette. **Créer un remix** conserve l’original et donne un nouvel identifiant à la copie.
 - **Scène JSON** exporte un projet modifiable avec les scans, les clones, les animations et les gadgets. Gardez une copie JSON pour changer d’appareil ou avant d’effacer les données du navigateur.
 - **PLY** et **SPLAT** exportent la géométrie statique pour une visionneuse 3DGS. Vous pouvez intégrer la lumière du soleil et du ciel.
-- Déposez un fichier **.ply** ou **.splat** dans la vue pour l’ajouter au catalogue **Objets**. Le premier clone est sélectionné. Appuyez sur **Tab** pour tester les collisions. Déposer un **.json** ouvre la scène qu’il contient.
+- Déposez un fichier **.ply** ou **.splat** dans la vue pour l’ajouter au catalogue **Objets**. Le premier clone est sélectionné. Touchez **Jouer** pour tester les collisions. Déposer un **.json** ouvre la scène qu’il contient.
 
 ## Outils du studio
 
@@ -25,23 +46,59 @@ Ouvrez **Fichiers** à côté du sélecteur de scène, ou appuyez sur **Ctrl + S
 | 2 | Peindre | Dessinez un trait sur la surface ou dans l’air avec **S**. La pression du stylet ajuste sa taille. |
 | 3 | Teinter | Choisissez les propriétés à modifier, puis passez sur une forme, un trait ou un objet. |
 | 4 | Animer | Appliquez une brise, un frisson, un courant, de la vapeur ou une pulsation. **Espace** suspend le mouvement. |
-| 5 | Objets | Cliquez pour placer une copie ou glissez pour en répartir plusieurs le long d’une courbe. |
+| 5 | Objets | Créez un modèle, réunissez des formes ou placez des exemplaires du catalogue et de **Mes objets**. |
 | 6 | Logique | Placez les gadgets, reliez-les et testez le résultat. |
 
-**Guides** regroupe le miroir (**M**), la rosace (**K**), le suivi de surface (**S**) et la grille (**G**). Ouvrez **Ciel** pour régler le soleil, la brume et le vent. La molette zoome et **Maj + molette** ajuste le pinceau. Utilisez **Ctrl/⌘ + Z** pour annuler.
+Dans **Réglages**, **Guides et animation** regroupe le miroir (**M**), la rosace (**K**), le suivi de surface (**S**) et la grille (**G**). Ouvrez **Ciel et lumière** pour régler le soleil, la brume et le vent. La molette zoome et **Maj + molette** ajuste le pinceau. Utilisez **Ctrl/⌘ + Z** pour annuler.
 
-En jeu, déplacez-vous avec les flèches, ZQSD ou WASD. **Espace** permet de sauter deux fois et **Maj** de courir. Une manette est aussi prise en charge.
+Dans **Réglages → Aide et raccourcis**, décochez **Tab pour jouer depuis la scène** pour réserver cette touche à la navigation. **Échap** ferme la fiche active ou interrompt l’action en cours.
+
+En jeu, faites glisser le doigt sur la scène pour orienter la caméra. Le menu de pause permet d’inverser les commandes tactiles. Au clavier, déplacez-vous avec les flèches, ZQSD ou WASD. **Espace** permet de sauter deux fois et **Maj** de courir. Une manette est aussi prise en charge.
+
+### Créer et réutiliser un objet
+
+1. Ouvrez **Objets → Nouvel objet**. Touchez le nom en haut à gauche pour le changer. Sur le plateau, vous pouvez **Modeler**, **Peindre**, **Teinter** et **Animer**. Pour commencer uniquement avec de la peinture, choisissez **Air**.
+2. Touchez **Terminer**. Le modèle rejoint **Mes objets** et un premier exemplaire apparaît au centre de la vue. Faites-le glisser pour le déplacer.
+3. Touchez **Dupliquer** pour créer une copie liée. **Modifier** propose de changer **cet objet seulement**, ce qui crée une variante indépendante, ou **les exemplaires liés** de cette scène. Chaque exemplaire garde ses réglages et ses connexions aux gadgets. **Réglages → Capacité** estime le coût des copies pendant la modification.
+
+Pour réunir des formes déjà dessinées, ouvrez **Objets → Grouper**. Si un exemplaire est sélectionné, touchez **Placer** ou ouvrez **Ajuster → Grouper**. Touchez les formes dans la vue, ou ouvrez **Formes** pour cocher les volumes, les creux et les traits de peinture. Les nouveaux tracés continus se sélectionnent en un seul geste. Incluez les creux et la peinture qui doivent suivre le volume. **Grouper** ouvre le plateau. **Terminer** remplace la sélection à son emplacement d’origine. Les objets déjà placés, les scans et les gadgets restent dans la scène.
+
+L’atelier a son propre historique. La croix revient à la scène sans appliquer les changements. Une fois revenu dans la scène, **Annuler** défait toute l’opération en une fois. La bibliothèque reste indépendante de cet historique.
+
+### Modifier un modèle dans Mes objets
+
+Ouvrez **Objets → Mes objets** et touchez **Modifier** sous la vignette. L’atelier ouvre le modèle seul, même s’il n’est pas dans la scène. Touchez **Terminer** pour revenir à la bibliothèque. Si la scène contient des exemplaires liés, choisissez de les mettre à jour avec le modèle ou d’**enregistrer une variante**. La variante laisse les exemplaires en place et conserve le modèle d’origine. Les autres projets enregistrés gardent leur version.
+
+Pour ajouter un exemplaire, touchez **Placer** sous la vignette, puis touchez la scène et confirmez **Poser**. L’exemplaire est alors sélectionné. Pour en poser plusieurs à la suite, activez **Placer** dans la palette de gauche. **Série** règle le nombre et la courbure des copies.
+
+La bibliothèque est locale à ce navigateur et à cette adresse. Retirer une vignette conserve les exemplaires présents dans les scènes. Un projet JSON contient les modèles qu’il utilise. Après ouverture sur un autre appareil, choisissez **Mes objets → Dans cette scène uniquement → Garder** pour les ajouter à sa bibliothèque.
+
+### Transformer un exemplaire
+
+Dans **Objets**, touchez un exemplaire dans la scène. Si vous êtes en train de placer une série, repassez par **Sélect.**. Vous pouvez aussi choisir un objet masqué par un autre dans **Ajuster → Objets de la scène**.
+
+- Faites glisser l’objet pour le déplacer. Tirez la **flèche orange** dans la direction de votre choix pour tourner l’objet comme une boule sous le doigt. Changez de direction pendant le geste pour combiner les rotations.
+- Tirez la **double flèche verte** pour agrandir ou réduire l’exemplaire en conservant ses proportions. Touchez-la sans la déplacer pour ouvrir **Transformer**. Sous **Taille**, chaque curseur et sa valeur agissent sur une seule ligne. **Tout** règle la taille globale. **X**, **Y** et **Z** sont des multiplicateurs le long des axes locaux de l’objet. Avec **Tout** à 0,50 × et **Y** à 2,00 ×, un arbre retrouve sa hauteur d’origine tout en gardant la moitié de sa largeur et de sa profondeur.
+- Pour étirer directement dans la scène, touchez la lettre **X**, **Y** ou **Z** à gauche d’un curseur de taille et fermez la fiche. La lettre sur la poignée indique l’axe choisi. Tirez en diagonale pour ajuster cette dimension. Touchez **Tout** pour reprendre le redimensionnement proportionnel. Changer d’exemplaire libère aussi la poignée.
+- Dans **Transformer**, réglez les tailles de **0,20 à 3,50 ×**, les angles **X, Y et Z** au dixième de degré et la position. Pour les angles et la taille, le point et la virgule sont acceptés. **Taille 1 × et rotation 0°** remet les trois proportions à 1 en conservant la position. **Ajuster** permet aussi de modifier la teinte et l’étiquette.
+- Chaque geste validé se défait en une fois. Posez un deuxième doigt pour abandonner le geste et reprendre la caméra. Au clavier, **Échap** annule le geste et **Maj** règle l’angle par pas de 15° ou la taille par pas de 0,10 ×. Les autres exemplaires gardent leurs transformations.
+
+### Précision de la sculpture
+
+Les cinq scènes de départ s’ouvrent à **1,00 ×**. Maintenez **Modeler** enfoncé, puis ouvrez **Précision de la scène** au bas de la fiche. Montez jusqu’à **1,55 ×** pour affiner les contours ou descendez à **0,40 ×** pour retrouver l’espacement de l’ancien 1 ×. L’éditeur recalcule toute la sculpture au relâchement. **Annuler** rétablit la précision précédente.
+
+Les projets enregistrés conservent leur multiplicateur. La grille plus fine peut donc augmenter le nombre de points à la réouverture. Si une ancienne scène atteint sa capacité, réduisez sa précision avant l’export. Le rayon de la brosse, les traits de peinture et les scans restent inchangés.
 
 ### Capacité de la scène
 
-Cliquez sur **Scène** en bas à gauche pour voir les splats utilisés par la sculpture, la peinture et les objets. La scène dispose de **500 000 splats**. Le personnage et ses particules ont leur propre réserve. La mémoire du rendu augmente par paliers au fil des besoins.
+Ouvrez **Réglages → Capacité** pour voir les splats utilisés par la sculpture, la peinture et les objets. La scène dispose de **500 000 splats**. Le personnage et ses particules ont leur propre réserve. La mémoire du rendu augmente par paliers au fil des besoins.
 
 Chaque point d’un trait libre ajoute un splat par copie de symétrie. Changer la couleur ou le mouvement conserve le nombre de splats. La précision de la sculpture et la densité d’une texture peuvent le modifier. Pour garder les gestes fluides, le studio adapte la résolution de la vue 3D au nombre de splats et à leur superposition à l’écran. Les gros plans très denses peuvent donc paraître plus doux. Ce réglage conserve tous les points de la scène et ne modifie ni le projet ni les exports 3D.
 
 ### Phase 4 — Logique, animation et son spatial
 
 - **Logique (`6`)** permet de placer sept types de gadgets, de les relier en 3D et de tester leur fonctionnement à 60 Hz. Les capteurs détectent le personnage ou les objets portant une étiquette.
-- **Moteur et Keyframe** animent les clones et les réglages du ciel. Le personnage suit la translation et la rotation de son support jusqu’au saut.
+- **Moteur et Pose clé** animent les clones et les réglages du ciel. Le personnage suit la translation et la rotation de son support jusqu’au saut.
 - **Relais et orbes** mémorisent le point de retour et le score pendant la partie. Le signal *Tous les orbes* peut ouvrir une porte.
 - **Son** synthétise les effets en Web Audio et les spatialise par rapport à la caméra. Le son peut être coupé pendant le test et le jeu.
 - **JSON v4** et **Annuler / Rétablir** conservent le graphe et les poses enregistrées. L’export exclut les changements temporaires du jeu.
@@ -50,7 +107,7 @@ Le [guide de la phase 4](./docs/roadmap-phases-4-5.md#utiliser-le-mode-logic) d�
 
 ### Phase 5 — Scans 3DGS, fichiers et galerie locale
 
-L’import accepte les PLY non compressés et le SPLAT de 32 octets par gaussienne. Par défaut, l’éditeur adapte le scan à une étendue de 2,4 m et le réduit si le budget est insuffisant. Décochez les options dans **Fichiers** pour conserver les coordonnées d’origine ou refuser une réduction. Les collisions reposent sur une grille de 32³ cellules. Les détails fins et les surfaces transparentes peuvent être traversés.
+L’import accepte les PLY non compressés et le SPLAT de 32 octets par gaussienne. Par défaut, l’éditeur adapte le scan à une étendue de 2,4 m et propose de le réduire si le budget est insuffisant. Vérifiez le nombre de points conservés avant de confirmer. Décochez les options dans **Fichiers et créations** pour conserver les coordonnées d’origine ou refuser une réduction. Les collisions reposent sur une grille de 32³ cellules. Les détails fins et les surfaces transparentes peuvent être traversés.
 
 La galerie utilise IndexedDB et reste propre au navigateur et à l’adresse du site. Le [guide de la phase 5](./docs/roadmap-phases-4-5.md#utiliser-les-fichiers) décrit les formats, les limites du rendu et les métadonnées de remix.
 

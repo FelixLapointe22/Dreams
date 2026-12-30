@@ -1,13 +1,15 @@
 import type { PlacedCloneInstance, ScenePreset } from '../../types.ts';
+import { offset } from '../marks.ts';
+import { meadow } from '../meadow.ts';
 import { scenePrimitive } from '../primitives.ts';
-import { floweringTree, meadow } from '../landscape.ts';
-import { makeWaterfallStream } from '../strokes.ts';
+import { tree } from '../trees.ts';
+import { lanterns, pool, waterfall, waterLilies } from '../waterfall.ts';
 
 const CLAIRIERE_STEPPING_CLONES: PlacedCloneInstance[] = [
   {
     id: 'step-pad-1',
-    blueprintId: 'floating-pad',
-    position: [2.45, 0.82, 0.65],
+    blueprintId: 'floating-pad', decorated: true,
+    position: [2.62, 0.82, 0.53],
     rotationY: 0.2,
     scale: 0.86,
     tintHex: '#d47c4b',
@@ -15,8 +17,8 @@ const CLAIRIERE_STEPPING_CLONES: PlacedCloneInstance[] = [
   },
   {
     id: 'step-pad-2',
-    blueprintId: 'floating-pad',
-    position: [3.25, 1.42, -0.55],
+    blueprintId: 'floating-pad', decorated: true,
+    position: [3.56, 1.42, -1.68],
     rotationY: 0.8,
     scale: 0.84,
     tintHex: '#e2a857',
@@ -24,8 +26,8 @@ const CLAIRIERE_STEPPING_CLONES: PlacedCloneInstance[] = [
   },
   {
     id: 'step-pad-3',
-    blueprintId: 'floating-pad',
-    position: [2.45, 2.05, -1.85],
+    blueprintId: 'floating-pad', decorated: true,
+    position: [1.32, 2.05, -2.68],
     rotationY: 1.5,
     scale: 0.92,
     tintHex: '#388e84',
@@ -33,8 +35,8 @@ const CLAIRIERE_STEPPING_CLONES: PlacedCloneInstance[] = [
   },
   {
     id: 'step-goal-lantern',
-    blueprintId: 'crystal-lantern',
-    position: [2.45, 2.18, -1.85],
+    blueprintId: 'crystal-lantern', decorated: true,
+    position: [1.32, 2.21, -2.68],
     rotationY: 0,
     scale: 0.85,
     tintHex: '#e2a857',
@@ -42,11 +44,34 @@ const CLAIRIERE_STEPPING_CLONES: PlacedCloneInstance[] = [
   },
 ];
 
+const terrain = [
+  scenePrimitive('island-core', 'sphere', 'add', [0, -0.35, 0], [2.35, 1.05, 2.2], [0.056, 0.045, 0.16], {
+    blend: 0.35,
+    profile: 0,
+    roughness: 0.78,
+  }),
+  scenePrimitive('island-keel', 'capsule', 'add', [0, -1.05, 0], [1.05, 1.15, 1.05], [0.045, 0.041, 0.11], {
+    blend: 0.55,
+    profile: 0,
+    roughness: 0.85,
+  }),
+  scenePrimitive('moss-top', 'cylinder', 'add', [0, 0.28, 0], [2.12, 0.34, 1.98], [0.03, 0.29, 0.27], {
+    blend: 0.26,
+    profile: 0,
+    roughness: 0.7,
+    waxMetal: -0.2,
+  }),
+  scenePrimitive('grotto-cut', 'sphere', 'sub', [0.55, -0.22, 1.35], [0.78, 0.68, 0.95], [0.24, 0.26, 0.32], {
+    blend: 0.18,
+    profile: 0,
+  }),
+];
+
 export const CLEARING: ScenePreset = {
   id: 'clairiere-hybride',
   name: 'La cascade',
   description: 'Un vieux saule domine la cascade. Rejoignez la lumière sur les hauteurs.',
-  sculptureDetail: 1.05,
+  sculptureDetail: 1,
   spawnPoint: [-0.25, 0.65, 1.0],
   atmosphere: {
     theme: 'dusk',
@@ -57,26 +82,15 @@ export const CLEARING: ScenePreset = {
     windStrength: 0.9,
   },
   sculptEdits: [
-    scenePrimitive('island-core', 'sphere', 'add', [0, -0.35, 0], [2.35, 1.05, 2.2], [0.056, 0.045, 0.16], {
-      blend: 0.35,
-      profile: 0,
-      roughness: 0.78,
-    }),
-    scenePrimitive('island-keel', 'capsule', 'add', [0, -1.05, 0], [1.05, 1.15, 1.05], [0.045, 0.041, 0.11], {
-      blend: 0.55,
-      profile: 0,
-      roughness: 0.85,
-    }),
-    scenePrimitive('moss-top', 'cylinder', 'add', [0, 0.28, 0], [2.12, 0.34, 1.98], [0.03, 0.29, 0.27], {
-      blend: 0.26,
-      profile: 0,
-      roughness: 0.7,
-      waxMetal: -0.2,
-    }),
-    scenePrimitive('grotto-cut', 'sphere', 'sub', [0.55, -0.22, 1.35], [0.78, 0.68, 0.95], [0.24, 0.26, 0.32], {
-      blend: 0.18,
-      profile: 0,
-    }),
+    ...terrain,
+    scenePrimitive('pool-ledge', 'sphere', 'add', offset(pool, 0, -0.32, -0.12),
+      [0.96, 0.3, 1.06], [0.035, 0.088, 0.16], { blend: 0.08 }),
+    scenePrimitive('pool-bed', 'cylinder', 'add', offset(pool, 0, -0.15, 0),
+      [0.98, 0.16, 0.95], [0.012, 0.23, 0.34], { blend: 0.04, roughness: 0.2 }),
+    scenePrimitive('pool-rock', 'sphere', 'add', offset(pool, 0.62, -0.12, 0.14),
+      [0.26, 0.28, 0.28], [0.054, 0.11, 0.19], { blend: 0.08, profile: 1 }),
+    scenePrimitive('pool-rocklet', 'sphere', 'add', offset(pool, -0.62, -0.12, -0.18),
+      [0.26, 0.34, 0.34], [0.092, 0.17, 0.19], { blend: 0.08, profile: 1 }),
     scenePrimitive('rock-1', 'box', 'add', [-1.28, 0.58, 0.35], [0.44, 0.28, 0.36], [0.48, 0.47, 0.45], {
       quaternion: [0.05, 0.28, -0.04, 0.958],
       blend: 0.1,
@@ -90,7 +104,7 @@ export const CLEARING: ScenePreset = {
       profile: 1,
       ruffle: 0.14,
     }),
-    scenePrimitive('trunk-base', 'capsule', 'add', [-0.35, 1.05, -0.35], [0.32, 0.82, 0.32], [0.12, 0.032, 0.087], {
+    scenePrimitive('trunk-base', 'capsule', 'add', [-0.35, 1.05, -0.35], [0.41, 0.82, 0.41], [0.12, 0.032, 0.087], {
       quaternion: [0.04, 0, -0.08, 0.996],
       blend: 0.22,
       profile: 1,
@@ -113,7 +127,7 @@ export const CLEARING: ScenePreset = {
       effect: 1,
       effectAmount: 0.55,
     }),
-    scenePrimitive('canopy-warm', 'sphere', 'add', [0.58, 2.42, -0.08], [0.54, 0.42, 0.5], [0.04, 0.57, 0.36], {
+    scenePrimitive('canopy-warm', 'sphere', 'add', [0.44, 2.45, -0.29], [0.44, 0.32, 0.36], [0.04, 0.57, 0.36], {
       blend: 0.34,
       profile: 4,
       looseness: 1.25,
@@ -149,9 +163,11 @@ export const CLEARING: ScenePreset = {
     }),
   ],
   paintStrokes: [
-    ...meadow(1.8, 0.63, ['#93dbff', '#79ffea', '#fff29d', '#efa5ff'], 0.43),
-    ...floweringTree([-0.15, 2.52, -0.35], ['#152e50', '#096468', '#09a593', '#5dd7ad', '#eafd95']),
-    makeWaterfallStream(),
+    ...meadow(terrain, 'spring'),
+    ...tree([-0.15, 2.52, -0.35], 'willow'),
+    ...lanterns(),
+    ...waterfall(),
+    ...waterLilies(),
   ],
   clones: CLAIRIERE_STEPPING_CLONES,
 };

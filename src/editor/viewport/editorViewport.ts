@@ -1,17 +1,21 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { BrushPoint } from '../tools/brushGeometry.ts';
 import type { SceneProject } from '../sceneProject.ts';
 import { EditorCursor, type CursorDrag } from './editorCursor.ts';
 import { EditorGuides } from './editorGuides.ts';
 import { drawingRatio } from './resolution.ts';
 
 export class EditorViewport {
+  private readonly project: SceneProject;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(46, 1, 0.08, 160);
   readonly renderer: THREE.WebGLRenderer;
   readonly controls: OrbitControls;
   readonly cursor: EditorCursor;
   readonly overlays: EditorGuides;
+  anchor: BrushPoint | null = null;
+  pressure = 1;
   private readonly savedPosition = new THREE.Vector3();
   private readonly savedTarget = new THREE.Vector3();
   private readonly resizeObserver: ResizeObserver;
@@ -21,6 +25,7 @@ export class EditorViewport {
   private coverage = 0;
 
   constructor(container: HTMLElement, project: SceneProject) {
+    this.project = project;
     this.renderer = new THREE.WebGLRenderer({
       // The splat shader smooths its own edges. Multisampling all overlapping
       // transparent quads is particularly expensive on tile-based GPUs.
@@ -29,6 +34,8 @@ export class EditorViewport {
       alpha: false,
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.domElement.tabIndex = 0;
+    this.renderer.domElement.setAttribute('aria-label', 'Scène 3D');
     container.appendChild(this.renderer.domElement);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -69,11 +76,28 @@ export class EditorViewport {
     const ratio = drawingRatio(width, height, window.devicePixelRatio, count, coverage, resize ? 0 : current);
     if (!resize && ratio === current) return;
     renderer.setDrawingBufferSize(width, height, ratio);
+    this.overlays.footprint.material.uniforms.ratio.value = ratio;
+  }
+
+  /** Remove the rest of a damped orbit before starting a stroke. */
+  stopOrbit(): void {
+    const { controls, camera } = this;
+    const position = camera.position.clone();
+    const target = controls.target.clone();
+    controls.enableDamping = false;
+    controls.update();
+    camera.position.copy(position);
+    controls.target.copy(target);
+    controls.update();
+    camera.updateMatrixWorld();
+    controls.enableDamping = true;
   }
 
   resetCamera(): void {
-    this.camera.position.set(6.2, 4.65, 7.35);
-    this.controls.target.set(-0.46, 0.98, 0.4);
+    this.stopOrbit();
+    // Leave the lower edge of the floating island clear of the creation dock.
+    this.camera.position.set(7.2, 3.96, 7.96);
+    this.controls.target.set(0, 0, 0.46);
     this.controls.update();
   }
 
@@ -99,7 +123,14 @@ export class EditorViewport {
   }
 
   syncPreview(): void {
-    this.overlays.positionAt(this.cursor, this.cursor.inside);
+    const { brush, interaction, guides } = this.project;
+    const needsSurface = brush.mode === 'sculpt' && brush.op === 'sub' || brush.mode === 'paint' && guides.surfaceSnap;
+    const valid = (!needsSurface || this.cursor.onSurface) &&
+      !(brush.mode === 'assembly' && brush.assembly.subTool === 'select') &&
+      !(brush.mode === 'coat' && (this.cursor.onClone
+        ? !brush.coatChannels.applyTint : !Object.values(brush.coatChannels).some(Boolean)));
+    this.overlays.positionAt(this.anchor ?? this.cursor,
+      !!this.anchor || this.cursor.inside && interaction.showCursor && valid, this.pressure);
   }
 
   captureThumbnail(logicView: THREE.Object3D): Promise<Blob> {

@@ -90,14 +90,20 @@ test('four timers emit bounded signals and reset on loss of power', () => {
 
 test('keyframe blends pose, tint and sky without drift, then releases or holds within the session', () => {
   const zone = gadget('trigger', { radii: [1, 1, 1], falloff: 1 });
-  const k = gadget('keyframe', { pose: { position: [4, 2, 0], rotationY: Math.PI, scale: 2,
+  const k = gadget('keyframe', { pose: { position: [4, 2, 0], rotationX: .6, rotationY: Math.PI, rotationZ: -.9, scale: 2,
+    scaleX: 1.5, scaleY: .8, scaleZ: 3,
     tintAmount: 0.8, tintHex: '#ff0000' }, sky: { sunIntensity: 1.8, theme: 'dawn' } });
   const e = session([k, zone], [wire(zone, k)]);
   const result = e.targets.get('pad');
   for (let i = 0; i < 120; i++) e.stepLogic([1.5, 0, 0]);
   assert.deepEqual(result.position, [2, 1, 0]);
+  close(result.rotationX, .3);
   close(result.rotationY, Math.PI / 2);
+  close(result.rotationZ, -.45);
   close(result.scale, 1.5);
+  close(result.scaleX, 1.25);
+  close(result.scaleY, .9);
+  close(result.scaleZ, 2);
   close(result.tintAmount, 0.4);
   assert.equal(result.tintHex, '#ff0000');
   close(e.sky.sunIntensity, 1.4);
@@ -149,6 +155,34 @@ test('demo can collect either orb first, activate the checkpoint, open the gate 
     assert.equal(e.sky.theme, 'dawn');
   }
   assert.equal(JSON.stringify(scene), snapshot);
+});
+
+test('stretch respects a local pivot, surface distances and the rider’s contact point', () => {
+  const assembly = new AssemblySystem();
+  const flat = { ...pad, scale: 1.25, scaleX: .2, scaleY: 2, scaleZ: 3.5 };
+  assembly.setClones([pad]);
+  const down = new Vector3(0, -1, 0);
+  const top = assembly.raycastClones(new Ray(new Vector3(0, 4, 0), down), 5).y;
+  // Ray picking stops a few millimetres above the surface. Put the feet
+  // on the actual surface before scaling that small gap as well.
+  const local = new Vector3(.17, top, .01);
+  for (let i = 0; i < 4; i++) local.y -= assembly.evaluateClonesDistance(local.x, local.y, local.z);
+  assembly.setClones([flat]);
+  const height = top * flat.scale * flat.scaleY;
+  const hit = assembly.raycastClones(new Ray(new Vector3(0, 10, 0), down), 11);
+  close(hit.y, height, .02);
+  close(assembly.evaluateClonesDistance(0, height + .21, 0), .21, .02);
+  const rider = local.clone().multiply(new Vector3(flat.scaleX, flat.scaleY, flat.scaleZ)).multiplyScalar(flat.scale);
+  const target = { ...pad, position: [.5, 1, .1], scaleX: 1.5, scaleY: .75, scaleZ: .52, rotationY: .56, rotationZ: .1 };
+  const targets = new Map([[pad.id, target]]);
+  assembly.setMotionTargets(targets);
+  for (let i = 12; i > 0; i--) assembly.advanceMotion(targets, 1 / i, rider);
+  const expected = local.multiply(new Vector3(target.scaleX, target.scaleY, target.scaleZ))
+    .applyAxisAngle(new Vector3(0, 0, 1), target.rotationZ).applyAxisAngle(new Vector3(0, 1, 0), -target.rotationY)
+    .add(new Vector3(...target.position));
+  close(rider.distanceTo(expected), 0);
+  assembly.setMotionTargets();
+  assert.deepEqual(assembly.getClones()[0], flat);
 });
 
 test('real SDF substeps carry a standing rider through translation, descent and rotation, and release on jump', () => {

@@ -32,7 +32,8 @@ export class SdfSurface {
   }
 
   public evaluateNormal(wx: number, wy: number, wz: number, outNormal: THREE.Vector3): THREE.Vector3 {
-    return fieldNormal(this.compiled, wx, wy, wz, outNormal);
+    fieldNormal(this.compiled, wx, wy, wz, outNormal);
+    return outNormal;
   }
 
   public raycast(origin: THREE.Vector3, direction: THREE.Vector3, maxDist = 45): RaycastHit {

@@ -3,7 +3,7 @@ import type { CoatChannels, SculptPrimitive, SplatBufferChunk, SplatEffectId } f
 import { SurfaceBrick } from './surfaceBrick.ts';
 import { projectBricks, type BrickPatch } from './projection.ts';
 import type { ProjectionQueue } from './projectionQueue.ts';
-import { compilePrimitive, primitiveDistance } from './field.ts';
+import { compilePrimitive, evaluateField, MaterialWeights, primitiveDistance } from './field.ts';
 import { SdfSurface } from './surface.ts';
 
 export type { SdfSampleResult } from './field.ts';
@@ -12,8 +12,11 @@ export type { RaycastHit } from './surface.ts';
 type CoatTarget = Required<Pick<SculptPrimitive,
   'color' | 'roughness' | 'waxMetal' | 'glow' | 'profile' | 'looseness' | 'ruffle'>>;
 
+// World-space sampling interval at 1×, shared by initial and rebuilt surfaces.
+const DEFAULT_STEP = 1 / 20;
+
 function sampleStep(detail: number): number {
-  return 0.125 / Math.max(0.55, Math.min(1.75, detail));
+  return DEFAULT_STEP / Math.max(0.4, Math.min(1.75, detail));
 }
 
 function sameShape(a: SculptPrimitive, b: SculptPrimitive): boolean {
@@ -29,11 +32,12 @@ export class SdfEngine extends SdfSurface {
   private bricks = new Map<string, SurfaceBrick>();
   private previous?: { step: number; primitives: SculptPrimitive[]; bricks: Map<string, SurfaceBrick> };
   private readonly changedMaterials = new Set<number>();
-  private baseStep = 0.115;
+  private baseStep = DEFAULT_STEP;
   private queue?: ProjectionQueue;
 
   /** Catalog assets and noninteractive tools use the synchronous path. */
   useProjectionQueue(queue: ProjectionQueue): void {
+    if (queue === this.queue) return;
     this.queue?.dispose();
     this.queue = queue;
   }
@@ -64,6 +68,18 @@ export class SdfEngine extends SdfSurface {
 
   public getPrimitives(): SculptPrimitive[] {
     return this.primitives;
+  }
+
+  /** Resolve a hit on a blended or carved boundary in the same order as the renderer. */
+  primitiveAt({ x, y, z }: THREE.Vector3): SculptPrimitive | undefined {
+    const weights = new MaterialWeights(this.compiled.map((_, index) => index));
+    evaluateField(this.compiled, x, y, z, undefined, weights);
+    const { values } = weights.pack();
+    let index = values[0];
+    for (let i = 1; i < values.length; i += 2) {
+      if (values[i + 1] >= .5) index = values[i];
+    }
+    return this.primitives[index];
   }
 
   public getBrickChunks(): IterableIterator<SplatBufferChunk> {

@@ -21,7 +21,7 @@ export function createBrushSettings(): BrushSettings {
     waxMetal: 0.0,
     glow: 0.0,
     opacity: 0.96,
-    sculptureDetail: 1.05,
+    sculptureDetail: 1,
     effect: 0,
     effectAmount: 0.7,
     hueCycle: 0.0,
@@ -38,7 +38,8 @@ export function createBrushSettings(): BrushSettings {
       cloneScaleStep: 1.0,
       cloneSpinStep: 20,
       instanceScale: 0.9,
-      instanceRotationY: 0,
+      instanceStretch: {},
+      instanceRotationX: 0, instanceRotationY: 0, instanceRotationZ: 0,
       tintAmount: 0.0,
     },
   };

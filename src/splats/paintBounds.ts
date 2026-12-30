@@ -1,10 +1,30 @@
-import { Box3 } from 'three';
+import { Box3, Vector3, type Ray } from 'three';
 import type { PaintSample, PaintStroke } from '../types.ts';
 
 const bounds = new WeakMap<PaintSample[], { box: Box3; length: number }>();
 
 export function paintHitRadius(sample: PaintSample): number {
   return Math.max(0.18, sample.radius * 2.2);
+}
+
+/** A small pick tolerance keeps fine, air-painted details selectable. */
+export function pickStroke(ray: Ray, strokes: readonly PaintStroke[], limit = Infinity) {
+  let result: { stroke: PaintStroke; distance: number } | undefined;
+  const point = new Vector3();
+  for (const stroke of strokes) {
+    if (!ray.intersectsBox(paintBounds(stroke))) continue;
+    for (const sample of stroke.samples) {
+      point.fromArray(sample.position);
+      const radius = Math.max(.055, sample.radius * 1.5);
+      if (ray.distanceSqToPoint(point) > radius * radius) continue;
+      const distance = point.sub(ray.origin).dot(ray.direction);
+      if (distance > .01 && distance < limit) {
+        result = { stroke, distance };
+        limit = distance;
+      }
+    }
+  }
+  return result;
 }
 
 /** Samples only append during a live stroke. Finished arrays can be shared

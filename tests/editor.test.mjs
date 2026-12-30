@@ -30,6 +30,16 @@ function setup(preset = blank) {
   return { scene, logic, tools, begin, step };
 }
 
+test('the brush and every starting scene open at 1×, saved precision survives reopening', () => {
+  assert.equal(createBrushSettings().sculptureDetail, 1);
+  for (const preset of SCENE_PRESETS) assert.equal(preset.sculptureDetail, 1, preset.name);
+  const { scene, logic } = setup(SCENE_PRESETS.at(-1));
+  const saved = { ...scene.document(logic), sculptureDetail: 1.4 };
+  scene.load(parseScene(serializeScene(saved)));
+  assert.equal(scene.brush.sculptureDetail, 1.4);
+  assert.equal(scene.sdf.setDetail(1.4), false);
+});
+
 test('each studio has fresh settings and brush orientation agrees with the current tool', () => {
   const brush = createBrushSettings();
   brush.mixerColors.length = 0;
@@ -241,4 +251,88 @@ test('overlapping tints keep earlier paint and sculpt history intact', () => {
   assert.deepEqual(snapshots(), original);
   assert.ok(step('redo') && step('redo'));
   assert.deepEqual(snapshots(), twice);
+});
+test('a cancelled gesture restores its starting state and retains the redo branch', () => {
+  const { scene, tools, begin, logic, step } = setup();
+  const original = structuredClone(scene.document(logic));
+  scene.beginGesture();
+  begin(point());
+  tools.move(point(1), 1);
+  tools.finish();
+  assert.equal(scene.canUndo, false);
+  scene.endGesture('commit', logic);
+  const committed = structuredClone(scene.document(logic));
+  assert.notDeepEqual(committed.sculptEdits, original.sculptEdits);
+  assert.ok(step('undo'));
+  assert.equal(scene.canUndo, false);
+
+  scene.beginGesture();
+  begin(point(2));
+  // The first checkpoint is authoritative, even if other parts of a
+  // single interaction request another one.
+  scene.checkpoint(logic);
+  scene.atmosphere.theme = 'dawn';
+  tools.abort();
+  assert.ok(scene.endGesture('cancel', logic));
+  assert.deepEqual(scene.document(logic), original);
+  assert.ok(!scene.canUndo && scene.canRedo);
+
+  scene.brush.mode = 'coat';
+  scene.beginGesture();
+  begin(point(40));
+  tools.finish();
+  assert.equal(tools.changed, false);
+  assert.equal(scene.endGesture('empty', logic), false);
+  assert.ok(step('redo'));
+  assert.deepEqual(scene.document(logic), committed);
+});
+
+test('an object preview can be re-aimed, limited and cancelled independently of the saved scene', () => {
+  const { scene, tools, begin, logic, step } = setup();
+  const { assembly, brush } = scene;
+  brush.mode = 'assembly';
+  const cost = assembly.splatCost(brush.assembly.blueprintId);
+  begin(point(), cost * 2);
+  tools.park();
+  tools.resume(point(2), 1);
+  tools.park();
+  assert.deepEqual(tools.clonePreview.map(c => c.position), [[2, 0, 0]]);
+  tools.resume(point(3), 1);
+  tools.abort();
+  assert.deepEqual(tools.anchor.position.toArray(), [2, 0, 0]);
+  tools.abort();
+  assert.equal(tools.active, false);
+  assert.ok(!scene.canUndo && !scene.hasUnsavedChanges(logic));
+
+  begin(point(2), cost * 2);
+  tools.park(true);
+  tools.resume(point(7), 1);
+  tools.park();
+  assert.equal(tools.placement.requested, 4);
+  assert.equal(tools.clonePreview.length, 2);
+  tools.updatePlacement(cost * 3);
+  assert.equal(tools.clonePreview.length, 3);
+  assert.equal(assembly.getClones().length, 0);
+  assert.ok(!scene.canUndo && !scene.hasUnsavedChanges(logic));
+  tools.finish();
+  assert.equal(assembly.getClones().length, 3);
+  assert.ok(step('undo'));
+  assert.ok(!scene.canUndo && !scene.hasUnsavedChanges(logic));
+});
+
+test('a surface gap splits a paint stroke without duplicating the undo entry or exceeding its budget', () => {
+  const { scene, tools, begin, step, logic } = setup();
+  scene.brush.mode = 'paint';
+  scene.beginGesture();
+  begin(point(), 3);
+  tools.move(point(1), 1);
+  tools.breakRibbon();
+  tools.move(point(4), 1);
+  assert.equal(tools.move(point(5), 1), false);
+  tools.finish();
+  scene.endGesture('commit', logic);
+  assert.deepEqual(scene.paintStrokes.map(s => s.samples.length), [2, 1]);
+  assert.ok(step('undo'));
+  assert.equal(scene.paintStrokes.length, 0);
+  assert.ok(!scene.canUndo);
 });

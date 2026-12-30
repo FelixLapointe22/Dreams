@@ -1,139 +1,38 @@
-/* Logic editor */
-.mode-tab.active[data-mode='logic'],
-.logic-action {
-  background: var(--accent-sage-soft);
-  color: #97ead8;
-}
-
-#panel-logic {
-  border: 0;
-  gap: 10px;
-}
-
-#panel-logic .mode-helper {
-  line-height: 1.55;
-  color: var(--text-secondary);
-}
-
+#panel-logic h2 { font-size: 15px; }
 .logic-palette {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 5px;
-}
-
-.logic-tool {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  padding: 7px 8px;
-  font: 600 11.5px var(--font-sans);
-  cursor: pointer;
-  color: var(--text-primary);
-  background: var(--surface-control);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
-}
-
-.logic-tool:hover {
-  background: var(--surface-control-hover);
-}
-
-.logic-tool[aria-pressed='true'] {
-  color: var(--gadget-color);
-  border-color: currentColor;
-}
-
-.logic-tool svg {
-  width: 17px;
-  height: 17px;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
-  fill: none;
-  stroke: var(--gadget-color);
-}
-
-.logic-row,
-.logic-wire,
-.logic-meter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  color: var(--text-secondary);
-  font-size: 11.5px;
-}
-
-.logic-row input:not([type='checkbox']),
-.logic-row select {
-  min-width: 0;
-  width: 64%;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  background: hsla(28, 12%, 9%, 0.65);
-  color: var(--text-primary);
-  font: 500 11.5px var(--font-sans);
-  padding: 5px;
-  color-scheme: dark;
-  text-overflow: ellipsis;
-}
-
-.logic-row input[type='color'],
-.logic-row input[type='number'] {
-  width: 34%;
-  font-family: var(--font-mono);
-}
-
-.logic-row input[type='checkbox'] {
-  accent-color: var(--accent-sage);
-}
-
-.logic-vector {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
-  color: var(--text-secondary);
-  font-size: 11.5px;
 }
-
-.logic-vector > span {
-  grid-column: 1 / -1;
+#panel-logic .logic-tool {
+  flex-direction: column;
+  font-size: 12px;
+  padding: 10px 2px 8px;
 }
-
-.logic-vector .logic-row {
-  gap: 3px;
-  font: 10px var(--font-mono);
+.logic-tool svg { color: var(--gadget-color); }
+.logic-tool[aria-pressed=true] svg { color: var(--ink); }
+.logic-palette .mini-pill-btn { grid-column: span 2; font-size: 13px; }
+#studio-sidebar[data-page=gadget] #panel-logic > :not(.logic-palette),
+#studio-sidebar[data-page=gadget] .logic-palette .mini-pill-btn { display: none; }
+.logic-row, .logic-wire { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.logic-row { font-size: 13px; min-width: 0; }
+.logic-row input:not([type=checkbox]), .logic-row select { width: 59%; }
+.logic-row input[type=number] { max-width: 100px; }
+.logic-row input[type=color] { height: 44px; }
+.logic-row:has(input[type=checkbox]) { min-height: 44px; }
+.logic-vector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
 }
-
-.logic-vector input[type='number'] {
-  width: 100%;
-}
-
-.logic-wires {
-  border-top: 1px solid var(--border-strong);
-  padding-top: 9px;
-}
-
-.logic-wire button:first-child {
-  color: #91dfca;
-}
-
-.logic-meter meter {
-  flex: 1;
-  min-width: 0;
-  accent-color: var(--accent-sage);
-}
-
-.logic-meter span {
-  width: 80px;
-}
-
-.logic-meter output {
-  text-align: right;
-  width: 40px;
-  font: 11px var(--font-mono);
-}
-
-.section-header .record-title {
-  color: #ffa18c;
-}
+.logic-vector > span { grid-column: 1 / -1; }
+.logic-vector label { display: grid; gap: 4px; min-width: 0; color: var(--text-secondary); }
+.logic-vector input[type=number] { padding: 6px; width: 100%; }
+.logic-wires { display: grid; gap: 6px; }
+.logic-wire button:first-child { flex: 1; overflow-wrap: anywhere; }
+.logic-meter { display: grid; grid-template-columns: 1fr 1fr 47px; align-items: center; gap: 8px; font-size: 13px; }
+.logic-meter meter { width: 100%; height: 20px; }
+.logic-meter output { text-align: right; font-variant-numeric: tabular-nums; }
+.section-header .record-title { color: var(--accent); }

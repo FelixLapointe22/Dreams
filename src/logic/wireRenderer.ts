@@ -5,9 +5,11 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 import { PORTS, type LogicGadget, type LogicGraph, type LogicWire, type Point3 } from './logicTypes';
 import type { LogicEngine } from './logicEngine';
 
-const width = 100;
-const height = 32;
-const portX = 0.39;
+// Keep the 100 × 32 artwork compact, with transparent padding around it
+// for a 44 px contact and enough room to aim beside the output dot.
+const width = 122;
+const height = 44;
+const portX = 39 / width;
 const segments = 32;
 
 function badge(g: LogicGadget, index: number): THREE.Sprite {
@@ -17,17 +19,17 @@ function badge(g: LogicGadget, index: number): THREE.Sprite {
   canvas.height = height * 3;
   const ctx = canvas.getContext('2d')!;
   ctx.scale(3, 3);
-  ctx.fillStyle = '#211f1c';
+  ctx.fillStyle = '#192133';
   ctx.strokeStyle = info.color;
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.roundRect(1, 1, width - 2, height - 2, 9);
+  ctx.roundRect(12, 7, 98, 30, 9);
   ctx.fill();
   ctx.stroke();
   ctx.textAlign = 'center';
   ctx.fillStyle = info.color;
   ctx.font = 'bold 11px system-ui';
-  ctx.fillText(info.label + ' ' + (index + 1), width / 2, 20, 62);
+  ctx.fillText(info.label + ' ' + (index + 1), width / 2, height / 2 + 4, 62);
   for (const side of [-1, 1]) {
     if (side === -1 && info.level === 0 || side === 1 && info.level === 3) continue;
     ctx.beginPath();
@@ -145,11 +147,17 @@ export class WireRenderer {
     }
   }
 
-  pick(raycaster: THREE.Raycaster): { gadget: LogicGadget; output: boolean } | null {
-    const hit = raycaster.intersectObjects([...this.badges.values()], false)[0];
-    if (!hit) return null;
-    const gadget: LogicGadget = hit.object.userData.gadget;
-    return { gadget, output: PORTS[gadget.kind].level < 3 && (hit.uv?.x ?? 0) > 0.79 };
+  pick(raycaster: THREE.Raycaster, expanded: boolean): { gadget: LogicGadget; output: boolean }[] {
+    const hits = [];
+    for (const hit of raycaster.intersectObjects([...this.badges.values()], false)) {
+      if (!hit.uv) continue;
+      const x = (hit.uv.x - .5) * width;
+      const y = (hit.uv.y - .5) * height;
+      if (!expanded && (Math.abs(x) > 50 || Math.abs(y) > 16)) continue;
+      const gadget: LogicGadget = hit.object.userData.gadget;
+      hits.push({ gadget, output: PORTS[gadget.kind].level < 3 && x > (expanded ? 17 : 29) });
+    }
+    return hits;
   }
 
   private drawCable(
@@ -201,7 +209,7 @@ export class WireRenderer {
       const depth = -this.point.copy(sprite.position).applyMatrix4(camera.matrixWorldInverse).z;
       if (g.kind === 'prize' || g.kind === 'checkpoint') {
         const side = g.kind === 'prize' ? 1 : -1;
-        sprite.position.addScaledVector(this.right, side * (0.26 + unit * depth * width * 0.65));
+        sprite.position.addScaledVector(this.right, side * (0.26 + unit * depth * 65));
       }
       const selected = id === selectedId || id === wiring;
       const zoom = unit * Math.max(0.1, depth) * (selected ? 1.1 : 1);

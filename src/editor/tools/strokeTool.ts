@@ -7,13 +7,19 @@ import { symmetryTransforms, type BrushPoint } from './brushGeometry.ts';
 import { ColorMixer } from './colorMixer.ts';
 
 type BrushGesture =
-  | { kind: 'sculpt'; color: [number, number, number]; surface: SdfSurface }
+  | { kind: 'sculpt'; color: [number, number, number]; surface: SdfSurface; strokeId: string }
   | { kind: 'paint'; stroke: PaintStroke; limit: number }
   | { kind: 'coat' | 'effects' };
 
-type Gesture = BrushGesture
-  | { kind: 'move'; target: PlacedCloneInstance }
-  | { kind: 'stamp'; start: Vector3; limit: number; preview: PlacedCloneInstance[] };
+type Placement =
+  | { kind: 'imprint'; point: BrushPoint; pressure: number }
+  | { kind: 'stamp'; start: Vector3; end: Vector3; limit: number; requested: number; preview: PlacedCloneInstance[] };
+type Gesture = BrushGesture | Placement
+  | { kind: 'move'; target: PlacedCloneInstance; offset: Vector3 };
+
+function copyPoint(point: BrushPoint): BrushPoint {
+  return { position: point.position.clone(), normal: point.normal.clone() };
+}
 
 function spacing(kind: BrushGesture['kind'], radius: number): number {
   switch (kind) {
@@ -31,6 +37,9 @@ export class StrokeTool {
   private readonly plane = new Plane();
   private readonly last = new Vector3();
   private gesture: Gesture | null = null;
+  private parked: 'second' | 'review' | null = null;
+  private previousAim?: { gesture: Placement; stage: 'second' | 'review' };
+  private edited = false;
 
   constructor(project: SceneProject, checkpoint: () => void) {
     this.project = project;
@@ -39,6 +48,18 @@ export class StrokeTool {
   }
 
   get active(): boolean { return !!this.gesture; }
+  get changed(): boolean { return this.edited; }
+  get awaitingPlacement() { return this.parked; }
+  get placement() {
+    const g = this.gesture;
+    return g?.kind === 'imprint' || g?.kind === 'stamp' ? g : null;
+  }
+  get anchor(): BrushPoint | null {
+    const g = this.placement;
+    if (!g) return null;
+    if (g.kind === 'imprint') return g.point;
+    return { position: g.end, normal: new Vector3(0, 1, 0) };
+  }
   get paintPreview() { return this.gesture?.kind === 'paint' ? this.gesture.stroke : null; }
   get clonePreview() { return this.gesture?.kind === 'stamp' ? this.gesture.preview : null; }
 
@@ -59,6 +80,7 @@ export class StrokeTool {
   ): 'edit' | 'selection' | 'overBudget' {
     const { brush, assembly } = this.project;
     const { mode, assembly: tool } = brush;
+    this.edited = false;
     if (mode === 'logic' || this.active) throw new Error('Geste incompatible avec le mode actif.');
 
     if (mode === 'assembly') {
@@ -66,24 +88,33 @@ export class StrokeTool {
         const target = assembly.pickClone(ray.origin, ray.direction);
         assembly.selectedCloneId = target?.id ?? null;
         if (!target) return 'selection';
-        this.checkpoint();
-        this.gesture = { kind: 'move', target };
         const normal = vertical ? viewNormal : new Vector3(0, 1, 0);
-        this.plane.setFromNormalAndCoplanarPoint(normal, new Vector3(...target.position));
+        const position = new Vector3(...target.position);
+        this.plane.setFromNormalAndCoplanarPoint(normal, position);
+        const hit = ray.intersectPlane(this.plane, new Vector3());
+        if (!hit) return 'selection';
+        this.gesture = { kind: 'move', target, offset: position.sub(hit) };
       } else {
         const cost = assembly.splatCost(tool.blueprintId);
         if (!cost || cost > remaining) return 'overBudget';
-        this.checkpoint();
         const start = point.position.clone();
         const normal = new Vector3(viewNormal.x * 0.35, 0.92, viewNormal.z * 0.35).normalize();
         this.plane.setFromNormalAndCoplanarPoint(normal, start);
-        this.gesture = { kind: 'stamp', start, limit: Math.floor(remaining / cost), preview: this.preview(start, start, 1) };
+        this.gesture = {
+          kind: 'stamp', start, end: start, limit: Math.floor(remaining / cost),
+          requested: 1, preview: this.preview(start, start, 1),
+        };
       }
       return 'edit';
     }
 
     if (mode === 'paint' && remaining < symmetryTransforms(this.project.guides, point.position).length) return 'overBudget';
     if (mode === 'sculpt' && brush.op === 'add' && !remaining) return 'overBudget';
+    if (mode === 'sculpt' && brush.application === 'stamp') {
+      this.gesture = { kind: 'imprint', point: copyPoint(point), pressure };
+      return 'edit';
+    }
+    if (mode === 'coat' && !Object.values(brush.coatChannels).some(Boolean)) return 'selection';
     this.checkpoint();
     this.plane.setFromNormalAndCoplanarPoint(viewNormal, point.position);
     this.last.copy(point.position);
@@ -92,23 +123,79 @@ export class StrokeTool {
       case 'sculpt':
         // Pick against the surface before the first dab, never against the
         // material just deposited or removed by this same gesture.
-        this.gesture = { kind: mode, color, surface: this.project.sdf.beginStroke() };
+        this.gesture = { kind: mode, color, surface: this.project.sdf.beginStroke(), strokeId: MathUtils.generateUUID() };
         break;
       case 'paint': this.gesture = { kind: mode, stroke: newPaintStroke(brush), limit: remaining }; break;
       case 'coat': case 'effects': this.gesture = { kind: mode }; break;
     }
-    this.dab(this.gesture, point, pressure);
+    this.edited = this.dab(this.gesture, point, pressure);
     return 'edit';
   }
 
   private preview(start: Vector3, end: Vector3, count: number): PlacedCloneInstance[] {
     const { brush, assembly } = this.project;
     const tool = brush.assembly;
+    if (!count) return [];
     return assembly.buildMultiClonePreview(
       tool.blueprintId, start, end, count, MathUtils.degToRad(tool.instanceRotationY),
       tool.instanceScale, tool.cloneArcHeight, tool.cloneScaleStep, tool.cloneSpinStep,
-      brush.colorHex, tool.tintAmount,
+      brush.colorHex, tool.tintAmount, MathUtils.degToRad(tool.instanceRotationX), MathUtils.degToRad(tool.instanceRotationZ),
+      tool.instanceStretch,
     );
+  }
+
+  /** A parked preview is not part of the document. It survives orbit/zoom,
+   * and re-aiming can be cancelled without losing the previous anchor. */
+  park(secondPoint = false): void {
+    if (!this.placement) return;
+    this.previousAim = undefined;
+    this.parked = secondPoint ? 'second' : 'review';
+  }
+
+  resume(point: BrushPoint, pressure: number): void {
+    const g = this.placement;
+    if (!g || !this.parked) return;
+    this.previousAim = { gesture: g, stage: this.parked };
+    this.parked = null;
+    if (g.kind === 'imprint') {
+      this.gesture = { ...g, point: copyPoint(point), pressure };
+    } else {
+      // Repositioning a single parked object moves the origin. A two-point
+      // gesture and an existing series keep the first anchor fixed.
+      const single = this.previousAim.stage === 'review' && g.requested === 1;
+      this.gesture = { ...g, start: single ? point.position.clone() : g.start };
+      this.move(point, pressure);
+    }
+  }
+
+  aimImprint(point: BrushPoint, pressure: number): void {
+    if (this.gesture?.kind !== 'imprint') return;
+    this.gesture.point = copyPoint(point);
+    this.gesture.pressure = pressure;
+  }
+
+  updatePlacement(remaining: number): void {
+    const g = this.placement;
+    if (g?.kind !== 'stamp') return;
+    const cost = this.project.assembly.splatCost(this.project.brush.assembly.blueprintId);
+    g.limit = cost ? Math.floor(remaining / cost) : 0;
+    this.updateSeries(g);
+  }
+
+  private updateSeries(g: Extract<Placement, { kind: 'stamp' }>): void {
+    const { start, end } = g;
+    g.requested = start.distanceTo(end) < .25 ? 1 : this.project.brush.assembly.multiCloneCount;
+    const count = Math.min(g.limit, g.requested);
+    g.preview = this.preview(g.requested === 1 ? end : start, end, count);
+  }
+
+  /** No tangent or coloured samples are carried across a gap in the surface. */
+  breakRibbon(): void {
+    const g = this.gesture;
+    if (g?.kind !== 'paint' || !g.stroke.samples.length) return;
+    this.project.paintStrokes.push(g.stroke);
+    g.limit -= g.stroke.samples.length;
+    g.stroke = newPaintStroke(this.project.brush);
   }
 
   /** True means the renderer needs to refresh static geometry. */
@@ -117,18 +204,23 @@ export class StrokeTool {
     if (!gesture) return false;
     const { brush } = this.project;
     if (gesture.kind === 'move') {
-      gesture.target.position = point.position.toArray();
+      const position = point.position.clone().add(gesture.offset);
+      if (position.distanceTo(new Vector3(...gesture.target.position)) < .001) return false;
+      if (!this.edited) this.checkpoint();
+      this.edited = true;
+      gesture.target.position = position.toArray();
       return true;
     }
     if (gesture.kind === 'stamp') {
-      const count = gesture.start.distanceTo(point.position) < 0.25
-        ? 1 : Math.min(gesture.limit, brush.assembly.multiCloneCount);
-      gesture.preview = this.preview(gesture.start, point.position, count);
+      gesture.end = point.position.clone();
+      this.updateSeries(gesture);
       return true;
     }
-    if (gesture.kind === 'sculpt' && brush.application === 'stamp') return false;
-    if (point.position.distanceTo(this.last) < spacing(gesture.kind, brush.radius)) return false;
+    if (gesture.kind === 'imprint') return false;
+    if (gesture.kind === 'paint' && !gesture.stroke.samples.length) this.last.copy(point.position);
+    else if (point.position.distanceTo(this.last) < spacing(gesture.kind, brush.radius)) return false;
     const changed = this.dab(gesture, point, pressure);
+    if (changed) this.edited = true;
     this.last.copy(point.position);
     return changed;
   }
@@ -137,7 +229,7 @@ export class StrokeTool {
     const { project, mixer } = this;
     switch (gesture.kind) {
       case 'sculpt':
-        sculptDab(project, point, pressure, project.brush.mixerSpin ? mixer.sample() : gesture.color);
+        sculptDab(project, point, pressure, project.brush.mixerSpin ? mixer.sample() : gesture.color, gesture.strokeId);
         return true;
       case 'paint':
         return paintDab(project, point, pressure, gesture.stroke, point.position.clone().sub(this.last), mixer, gesture.limit);
@@ -146,10 +238,32 @@ export class StrokeTool {
     }
   }
 
+  abort(): void {
+    this.gesture = this.previousAim?.gesture ?? null;
+    this.parked = this.previousAim?.stage ?? null;
+    this.previousAim = undefined;
+    this.edited = false;
+  }
+
   finish(): void {
     const gesture = this.gesture;
     this.gesture = null;
-    if (gesture?.kind === 'stamp') this.project.assembly.addClones(gesture.preview);
+    this.parked = null;
+    this.previousAim = undefined;
+    if (gesture?.kind === 'stamp' && gesture.preview.length) {
+      this.checkpoint();
+      this.project.assembly.addClones(gesture.preview);
+      if (this.project.interaction.selectAfterPlacement) {
+        this.project.brush.assembly.subTool = 'select';
+        this.project.interaction.selectAfterPlacement = false;
+      }
+      this.edited = true;
+    }
+    if (gesture?.kind === 'imprint') {
+      this.checkpoint();
+      sculptDab(this.project, gesture.point, gesture.pressure, this.mixer.sample());
+      this.edited = true;
+    }
     if (gesture?.kind === 'paint' && gesture.stroke.samples.length) this.project.paintStrokes.push(gesture.stroke);
   }
 }

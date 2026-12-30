@@ -1,8 +1,15 @@
+import { InteractionSettings } from './interactionSettings.ts';
 import type { LogicGraph, Point3 } from '../logic/logicTypes.ts';
-import type { ElementCatalogId, PaintStroke, PlacedCloneInstance, ScenePreset, SculptPrimitive } from '../types.ts';
+import type {
+  AssemblyToolSettings, AtmosphereSettings, CsgOp, ElementCatalogId, ObjectSource, PaintStroke,
+  PlacedCloneInstance, ScenePreset, SculptPrimitive,
+} from '../types.ts';
 import type { ScanAsset } from '../io/scanCollision.ts';
 import { SCENE_APP, SCENE_VERSION, newGenealogy, type LoadedScene, type SceneDocument } from '../io/sceneFile.ts';
 import { SdfEngine } from '../sdf/sdfEngine.ts';
+import type { ProjectionQueue } from '../sdf/projectionQueue.ts';
+import { createDraft, prepareObject, type ObjectDraft, type ObjectRequest } from './objectDraft.ts';
+import { geometryCount } from './objectGeometry.ts';
 import { AssemblySystem } from './assemblySystem.ts';
 import { createAtmosphereSettings, createBrushSettings, createGuideSettings } from './editorSettings.ts';
 
@@ -16,6 +23,8 @@ interface AuthoredLogic {
 }
 
 interface Snapshot {
+  atmosphere: AtmosphereSettings;
+  detail: number;
   sculptEdits: SculptPrimitive[];
   paintStrokes: PaintStroke[];
   clones: PlacedCloneInstance[];
@@ -24,6 +33,7 @@ interface Snapshot {
   selectedCloneId: string | null;
   blueprintId: ElementCatalogId;
   scans: readonly ScanAsset[];
+  objects: readonly ObjectSource[];
 }
 
 interface LogicHistory extends AuthoredLogic {
@@ -33,7 +43,10 @@ interface LogicHistory extends AuthoredLogic {
 
 /** Authored data, local identity and undo lifetime. No canvas, storage or event listeners. */
 export class SceneProject {
-  readonly sdf = new SdfEngine();
+  readonly interaction = new InteractionSettings();
+  private surface = new SdfEngine();
+  private queue?: ProjectionQueue;
+  get sdf() { return this.surface; }
   readonly assembly = new AssemblySystem();
   readonly brush = createBrushSettings();
   readonly guides = createGuideSettings();
@@ -44,10 +57,101 @@ export class SceneProject {
   presetId: string | null = null;
   private description = '';
   private savedState = '';
-  private readonly past: Snapshot[] = [];
-  private readonly future: Snapshot[] = [];
+  private past: Snapshot[] = [];
+  private future: Snapshot[] = [];
+  private transaction?: { before?: Snapshot };
+  private studio?: {
+    draft: ObjectDraft;
+    budget: { fixed: number; copies: number };
+    before: Snapshot;
+    sdf: SdfEngine;
+    past: Snapshot[];
+    future: Snapshot[];
+    op: CsgOp;
+    action: AssemblyToolSettings['subTool'];
+  };
+
+  get objectDraft(): ObjectDraft | undefined { return this.studio?.draft; }
+  get objectBudget() { return this.studio?.budget; }
+
+  useProjectionQueue(queue: ProjectionQueue): void {
+    this.queue = queue;
+    this.sdf.useProjectionQueue(queue);
+  }
+
+  private focus(surface: SdfEngine): void {
+    this.queue?.reset();
+    this.surface = surface;
+    if (this.queue) surface.useProjectionQueue(this.queue);
+  }
+
+  /** Park the scene intact. Draft gestures have a separate undo/redo lifetime. */
+  beginObject(request: ObjectRequest, logic: AuthoredLogic): void {
+    if (this.studio || this.transaction || this.sdf.pending) throw new Error('Terminez le geste en cours.');
+    const draft = createDraft(this.assembly, this.sdf, this.brush.sculptureDetail, request);
+    const targets = new Set(draft.targets);
+    const fixed = this.assembly.getClones().reduce((n, clone) => targets.has(clone.id) ? n :
+      n + this.assembly.splatCost(clone.blueprintId, clone.decorated),
+      geometryCount(draft.remainder?.surface ?? this.sdf, draft.remainder?.paintStrokes ?? this.paintStrokes));
+    this.studio = {
+      budget: { fixed: !targets.size && draft.kind === 'library' ? 0 : fixed, copies: Math.max(1, targets.size) },
+      before: this.snapshot(logic), sdf: this.sdf, draft,
+      past: this.past, future: this.future, op: this.brush.op, action: this.brush.assembly.subTool,
+    };
+    this.past = [];
+    this.future = [];
+    this.focus(new SdfEngine());
+    this.sdf.setPrimitives(draft.sculptEdits, draft.detail);
+    this.paintStrokes = draft.paintStrokes.slice();
+    this.assembly.setClones([]);
+    this.brush.sculptureDetail = draft.detail;
+    this.brush.mode = 'sculpt';
+    this.brush.op = 'add';
+  }
+
+  /** Library writes can fail. Prepare the immutable edition first and keep
+   * the draft (including its undo stack) open until storage has succeeded. */
+  prepareObject(variant = false) {
+    if (!this.studio || this.transaction) throw new Error('Terminez le geste en cours.');
+    const { before, sdf, draft } = this.studio;
+    return prepareObject(this.assembly, { ...before, sdf }, draft, this.sdf,
+      this.paintStrokes, this.brush.sculptureDetail, variant);
+  }
+
+  finishObject(apply: boolean | ReturnType<typeof prepareObject>) {
+    if (!this.studio || this.transaction) throw new Error('Terminez le geste en cours.');
+    const { before, sdf, draft, past, future, op, action } = this.studio;
+    const result = typeof apply === 'boolean' ? apply ? this.prepareObject() : undefined : apply;
+    const change = result?.change;
+    this.past = past;
+    this.future = future;
+    this.studio = undefined;
+    if (change) {
+      this.remember(before);
+      this.assembly.setObjects(change.objects, result.compiled);
+    } else if (result?.previous && this.assembly.objects.includes(result.previous)) {
+      // A model can be ready for placement without being part of the document.
+      this.assembly.setObjects(this.assembly.objects.map(m => m === result.previous ? result.compiled.source : m),
+        result.compiled);
+    }
+    this.focus(change?.surface ?? sdf);
+    this.paintStrokes = change?.strokes ?? before.paintStrokes;
+    this.assembly.selectedCloneId = change?.selected ?? before.selectedCloneId;
+    this.assembly.setClones(change?.clones ?? before.clones);
+    Object.assign(this.atmosphere, before.atmosphere);
+    this.brush.sculptureDetail = before.detail;
+    this.brush.mode = 'assembly';
+    this.brush.op = op;
+    this.brush.assembly.subTool = change && draft.kind !== 'library' ? 'select' : action;
+    const armed = result && (draft.kind !== 'library' || before.blueprintId === result.previous?.id &&
+      this.assembly.object(result.compiled.source.id));
+    this.brush.assembly.blueprintId = armed ? result.compiled.source.id : before.blueprintId;
+    return result;
+  }
 
   load(scene: ScenePreset | LoadedScene): void {
+    if (this.studio) throw new Error('Terminez votre objet avant d’ouvrir une scène.');
+    this.assembly.setObjects(scene.objects ?? []);
     this.name = scene.name;
     this.description = scene.description;
     if ('genealogy' in scene) {
@@ -59,6 +163,7 @@ export class SceneProject {
       this.presetId = scene.id;
       this.assembly.setScans([]);
     }
+    this.transaction = undefined;
     this.past.length = this.future.length = 0;
     this.brush.assembly.blueprintId = 'floating-pad';
     this.brush.sculptureDetail = scene.sculptureDetail;
@@ -71,9 +176,11 @@ export class SceneProject {
 
   /** Scans are immutable shared sources. Their collision grids are derived data. */
   document(logic: AuthoredLogic): SceneDocument {
+    if (this.studio) throw new Error('Terminez votre objet avant d’enregistrer la scène.');
     const clones = this.assembly.getClones();
     const scans = this.assembly.scans.map(({ id, name, sourceCount, data }) => ({ id, name, sourceCount, data }));
     const elements = [...new Set([...clones.map(c => c.blueprintId), ...scans.map(s => s.id)])];
+    const objects = this.assembly.objects.filter(source => elements.includes(source.id));
     return {
       version: SCENE_VERSION, app: SCENE_APP,
       id: this.genealogy.id, name: this.name, description: this.description,
@@ -81,6 +188,7 @@ export class SceneProject {
       logic: logic.graph, spawnPoint: logic.authoredSpawn,
       atmosphere: this.atmosphere, sculptureDetail: this.brush.sculptureDetail,
       sculptEdits: this.sdf.getPrimitives(), paintStrokes: this.paintStrokes, clones, scans,
+      ...(objects.length ? { objects } : {}),
     };
   }
 
@@ -98,8 +206,12 @@ export class SceneProject {
     this.savedState = this.editableState(logic);
   }
 
+  forgetSavedCopy(): void {
+    this.savedState = '';
+  }
+
   hasUnsavedChanges(logic: AuthoredLogic): boolean {
-    return this.savedState !== this.editableState(logic);
+    return !!this.studio || this.savedState !== this.editableState(logic);
   }
 
   get canUndo(): boolean { return this.past.length > 0; }
@@ -107,6 +219,8 @@ export class SceneProject {
 
   private snapshot(logic: AuthoredLogic): Snapshot {
     return {
+      atmosphere: { ...this.atmosphere },
+      detail: this.brush.sculptureDetail,
       // Geometry is append-only. Material tools replace the touched records,
       // so snapshots can share all unchanged primitives, strokes and samples.
       sculptEdits: this.sdf.getPrimitives().slice(),
@@ -117,11 +231,32 @@ export class SceneProject {
       selectedCloneId: this.assembly.selectedCloneId,
       blueprintId: this.brush.assembly.blueprintId,
       scans: this.assembly.scans,
+      objects: this.assembly.objects,
     };
   }
 
+  /** A second finger or a system interruption can cancel a gesture after it
+   * has already drawn. Keep the undo AND redo lists intact until release. */
+  beginGesture(): void {
+    this.transaction = {};
+  }
+
+  endGesture(status: 'commit' | 'empty' | 'cancel', logic: LogicHistory): boolean {
+    const before = this.transaction?.before;
+    this.transaction = undefined;
+    if (!before || status === 'empty') return false;
+    if (status === 'commit') this.remember(before);
+    else this.restore(before, logic);
+    return true;
+  }
+
   checkpoint(logic: AuthoredLogic): void {
-    this.past.push(this.snapshot(logic));
+    if (this.transaction) this.transaction.before ??= this.snapshot(logic);
+    else this.remember(this.snapshot(logic));
+  }
+
+  private remember(snapshot: Snapshot): void {
+    this.past.push(snapshot);
     if (this.past.length > HISTORY_LIMIT) this.past.shift();
     this.future.length = 0;
   }
@@ -132,14 +267,21 @@ export class SceneProject {
     const entry = source.pop();
     if (!entry) return false;
     destination.push(this.snapshot(logic));
-    this.sdf.setPrimitives(entry.sculptEdits);
+    this.restore(entry, logic);
+    return true;
+  }
+
+  private restore(entry: Snapshot, logic: LogicHistory): void {
+    Object.assign(this.atmosphere, entry.atmosphere);
+    this.brush.sculptureDetail = entry.detail;
+    this.sdf.setPrimitives(entry.sculptEdits, entry.detail);
     this.paintStrokes = entry.paintStrokes;
     this.assembly.setScans(entry.scans);
+    this.assembly.setObjects(entry.objects);
     this.brush.assembly.blueprintId = entry.blueprintId;
     this.assembly.selectedCloneId = entry.selectedCloneId;
     this.assembly.setClones(entry.clones);
     logic.load(entry.logic);
     logic.select(entry.selectedGadgetId);
-    return true;
   }
 }

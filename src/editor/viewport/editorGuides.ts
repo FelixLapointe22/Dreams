@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { SculptPreview } from './sculptPreview.ts';
 import type { BrushSettings, GuideSettings, PrimitiveType } from '../../types.ts';
-import { brushOrientation, symmetryTransforms, type BrushPoint } from '../tools/brushGeometry.ts';
+import { createFootprint } from './footprint.ts';
+import { brushOrientation, effectiveRadius, symmetryTransforms, type BrushPoint } from '../tools/brushGeometry.ts';
 
 /** All editor-only meshes live under one root so play and thumbnail capture can hide them together. */
 export class EditorGuides {
@@ -16,10 +17,10 @@ export class EditorGuides {
   private radialCount = 0;
   private readonly ghost = new THREE.Group();
   private readonly ghostGeometries: Record<PrimitiveType, THREE.BufferGeometry>;
-  private readonly ghostMatAdd: THREE.MeshBasicMaterial;
-  private readonly ghostMatSub: THREE.MeshBasicMaterial;
-  private readonly ghostRing: THREE.Line;
-  private readonly ghostSphereWire: THREE.Mesh;
+  readonly footprint = createFootprint();
+  private readonly wire = new THREE.MeshBasicMaterial({
+    color: 0xffc58d, wireframe: true, transparent: true, opacity: .13, depthWrite: false,
+  });
   private readonly brush: BrushSettings;
   private readonly guides: GuideSettings;
 
@@ -36,39 +37,6 @@ export class EditorGuides {
     };
     this.sculpt = new SculptPreview(this.ghostGeometries);
     this.root.add(this.sculpt);
-    this.ghostMatAdd = new THREE.MeshBasicMaterial({
-      color: 0xf4a261,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.34,
-      depthTest: true,
-    });
-    this.ghostMatSub = new THREE.MeshBasicMaterial({
-      color: 0xe76f51,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.48,
-      depthTest: true,
-    });
-
-    const ringPts: THREE.Vector3[] = [];
-    for (let i = 0; i <= 48; i++) {
-      const a = (i / 48) * Math.PI * 2;
-      ringPts.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0));
-    }
-    this.ghostRing = new THREE.Line(
-      new THREE.BufferGeometry().setFromPoints(ringPts),
-      new THREE.LineBasicMaterial({ color: 0xf8e9d2, transparent: true, opacity: 0.78 })
-    );
-    this.ghostSphereWire = new THREE.Mesh(
-      new THREE.SphereGeometry(1, 16, 12),
-      new THREE.MeshBasicMaterial({
-        color: 0x76c8b2,
-        wireframe: true,
-        transparent: true,
-        opacity: 0.28,
-      })
-    );
   }
 
   private createFloorGrid(): THREE.Group {
@@ -137,23 +105,29 @@ export class EditorGuides {
     this.ghost.clear();
     if (mode === 'logic') return;
 
-    // Assembly uses its own multi-clone preview independently of symmetry.
-    if (mode === 'assembly') {
-      this.ghost.add(this.ghostRing.clone().rotateX(-Math.PI / 2));
-      return;
-    }
-    const copies = symmetryTransforms(this.guides, new THREE.Vector3()).length;
-    for (let i = 0; i < copies; i++) {
-      if (mode === 'sculpt') {
-        const material = op === 'sub' ? this.ghostMatSub : this.ghostMatAdd;
-        this.ghost.add(new THREE.Mesh(this.ghostGeometries[primitive], material));
-      } else {
-        this.ghost.add(mode === 'paint' ? this.ghostRing.clone() : this.ghostSphereWire.clone());
+    const sculpt = mode === 'sculpt';
+    const marker = new THREE.Group();
+    const contact = this.footprint.clone();
+    contact.material.uniforms.square.value = sculpt && primitive === 'box';
+    contact.material.uniforms.cut.value = sculpt && op === 'sub';
+    if (sculpt || mode === 'assembly') contact.rotateX(-Math.PI / 2);
+    if (sculpt) {
+      if (primitive === 'box' || primitive === 'cylinder') contact.scale.setScalar(.82);
+      if (primitive === 'capsule') contact.scale.setScalar(.58);
+      // Volume is useful for tall and hollow primitives. A sphere only
+      // needs its tangent footprint, as in the iPad reference.
+      if (primitive !== 'sphere') {
+        const hull = new THREE.Mesh(this.ghostGeometries[primitive], this.wire);
+        hull.renderOrder = 4;
+        marker.add(hull);
       }
     }
+    marker.add(contact);
+    const copies = mode === 'assembly' ? 1 : symmetryTransforms(this.guides, new THREE.Vector3()).length;
+    for (let i = 0; i < copies; i++) this.ghost.add(i === 0 ? marker : marker.clone());
   }
 
-  positionAt({ position, normal }: BrushPoint, visible: boolean): void {
+  positionAt({ position, normal }: BrushPoint, visible: boolean, pressure: number): void {
     this.ghost.visible = visible;
     if (!visible || !this.ghost.children.length) return;
     if (this.brush.mode === 'assembly') {
@@ -162,12 +136,14 @@ export class EditorGuides {
       ring.scale.setScalar(0.72 * this.brush.assembly.instanceScale);
       return;
     }
-    const rotation = brushOrientation(this.brush.mode, this.guides.surfaceSnap, normal);
+    const mode = this.brush.mode;
+    const rotation = brushOrientation(mode === 'sculpt' ? mode : 'paint', this.guides.surfaceSnap, normal);
+    const radius = effectiveRadius(mode, this.brush.radius, pressure);
     const transforms = symmetryTransforms(this.guides, position, rotation);
     this.ghost.children.forEach((child, index) => {
       child.position.copy(transforms[index].position);
       child.quaternion.copy(transforms[index].quaternion);
-      child.scale.setScalar(this.brush.radius);
+      child.scale.setScalar(radius);
     });
   }
 }

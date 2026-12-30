@@ -12,8 +12,10 @@ import { LogicEditor } from './logicEditor.ts';
 import { SCENE_PRESETS } from './presets.ts';
 import { PuppetController } from './puppetController.ts';
 import { SceneProject } from './sceneProject.ts';
+import { ObjectEditor } from './objectEditor.ts';
 import { StrokeTool } from './tools/strokeTool.ts';
 import { EditorViewport } from './viewport/editorViewport.ts';
+import { TransformHandles } from './viewport/transformHandles.ts';
 
 /** Coordinates the editable project, the viewport and the live play session. */
 export class DreamsEditorController {
@@ -25,10 +27,16 @@ export class DreamsEditorController {
   private readonly timer = new THREE.Timer();
   private effectClock = 0;
   private strokePending = false;
+  private pointerActive = false;
+  private restoreTool?: () => void;
+  private cloneDraft?: PlacedCloneInstance;
   private fpsFrames = 0;
   private fpsAccum = 0;
 
-  readonly sdf = this.project.sdf;
+  readonly interaction = this.project.interaction;
+  get sdf() { return this.project.sdf; }
+  readonly objects: ObjectEditor;
+  readonly handles: TransformHandles;
   readonly assembly = this.project.assembly;
   readonly brush = this.project.brush;
   readonly guides = this.project.guides;
@@ -37,7 +45,8 @@ export class DreamsEditorController {
   readonly puppet = new PuppetController();
   readonly logic: LogicEditor;
 
-  onMessage?: (message: string) => void;
+  confirmRemoval?: (kind: 'object' | 'gadget', count: number) => Promise<boolean>;
+  onMessage?: (message: string, duration?: number) => void;
   private onUiSyncCallback?: () => void;
   private onStrokeSyncCallback?: () => void;
   private onStatsCallback?: (stats: ThermometerStats) => void;
@@ -48,13 +57,21 @@ export class DreamsEditorController {
     // first, synchronous surface. Both paths start from the same edits.
     const initial = SCENE_PRESETS[0];
     this.projections.prepare(initial.sculptEdits);
-    this.viewport = new EditorViewport(container, this.project);
+    try {
+      this.viewport = new EditorViewport(container, this.project);
+    } catch (error) {
+      this.projections.dispose();
+      this.splats.dispose();
+      throw error;
+    }
     this.scene.add(this.splats.skyDome, this.splats.mesh);
     this.logic = new LogicEditor(this);
+    this.objects = new ObjectEditor(this, this.project, this.viewport);
+    this.handles = new TransformHandles(this);
     this.puppet.onUnpossess(() => this.togglePlayPossess(false));
     bindEditorInput(this, this.viewport, this.strokes, this.signal);
     this.loadPreset(initial);
-    this.sdf.useProjectionQueue(this.projections);
+    this.project.useProjectionQueue(this.projections);
     this.timer.connect(document);
     this.timer.reset();
     this.renderer.setAnimationLoop(this.animate);
@@ -82,15 +99,77 @@ export class DreamsEditorController {
   onUiSync(cb: () => void): void { this.onUiSyncCallback = cb; }
   onStrokeSync(cb: () => void): void { this.onStrokeSyncCallback = cb; }
 
-  /** Only placement can also change the selected object and the inspector. */
+  /** Placement updates the selection. Workshop strokes also affect Terminer. */
   refreshStrokeUi(): void {
-    if (this.brush.mode === 'assembly') this.refreshUi();
+    if (this.brush.mode === 'assembly' || this.objects.draft) this.refreshUi();
     else this.onStrokeSyncCallback?.();
   }
 
   onStats(cb: (stats: ThermometerStats) => void): void { this.onStatsCallback = cb; }
   onMixerTick(cb: (angle: number) => void): void { this.onMixerTickCallback = cb; }
-  refreshUi(): void { this.onUiSyncCallback?.(); }
+  refreshUi(): void {
+    this.handles.invalidate();
+    if (this.cloneDraft) this.previewSelectedClone();
+    if (this.strokes.awaitingPlacement) this.refreshPlacement();
+    this.onUiSyncCallback?.();
+  }
+
+  get pendingPlacement() {
+    return this.strokes.awaitingPlacement ? this.strokes.placement : null;
+  }
+
+  get awaitingSecondPoint() { return this.strokes.awaitingPlacement === 'second'; }
+
+  refreshPlacement(): void {
+    this.strokes.updatePlacement(this.remainingSplats);
+    this.viewport.anchor = this.strokes.anchor;
+    this.viewport.syncPreview();
+    if (this.strokes.clonePreview) this.scheduleStrokePreview();
+  }
+
+  resolvePlacement(apply: boolean): void {
+    const pending = this.pendingPlacement;
+    if (!pending) return;
+    if (apply) {
+      this.refreshPlacement();
+      if (pending.kind === 'stamp' && !pending.preview.length) {
+        this.onMessage?.('Espace insuffisant pour cette série.');
+        return;
+      }
+      this.strokes.finish();
+    } else this.strokes.abort();
+    this.viewport.anchor = null;
+    this.viewport.pressure = 1;
+    this.viewport.syncPreview();
+    this.scheduleStrokePreview();
+    this.refreshUi();
+  }
+
+  beginGesture(): void {
+    this.pointerActive = true;
+    if (this.brush.mode === 'assembly') {
+      const { selectedCloneId } = this.assembly;
+      this.restoreTool = () => { this.assembly.selectedCloneId = selectedCloneId; };
+    } else if (this.brush.mode === 'logic') this.restoreTool = this.logic.preserveTool();
+    this.project.beginGesture();
+  }
+
+  endGesture(status: 'commit' | 'empty' | 'cancel'): void {
+    this.pointerActive = false;
+    const changed = this.project.endGesture(status, this.logic);
+    if (status === 'cancel') this.restoreTool?.();
+    this.restoreTool = undefined;
+    const pending = this.pendingPlacement;
+    this.viewport.pressure = pending?.kind === 'imprint' ? pending.pressure : 1;
+    this.viewport.anchor = pending ? this.strokes.anchor : null;
+    this.viewport.syncPreview();
+    if (status === 'cancel') {
+      this.scheduleStrokePreview();
+      if (changed) this.updateAtmosphere();
+    }
+    if (this.pendingPlacement || this.brush.mode === 'logic') this.refreshUi();
+    else this.refreshStrokeUi();
+  }
 
   private notifyUi(): void {
     this.updateGuides();
@@ -100,7 +179,16 @@ export class DreamsEditorController {
 
   setMode(mode: EditorMode): void {
     if (this.editingLocked) return;
+    if (this.objects.selection || this.objects.draft && (mode === 'assembly' || mode === 'logic')) {
+      this.onMessage?.('Terminez ou annulez l’objet en cours.');
+      return;
+    }
+    if (this.logic.testing || this.logic.wiring || this.logic.choosingSource) {
+      this.onMessage?.(this.logic.testing ? 'Arrêtez le test avant de changer de mode.' : 'Terminez ou annulez le fil.');
+      return;
+    }
     this.logic.cancelTool();
+    if (mode === 'assembly' && this.brush.mode !== 'assembly') this.brush.assembly.subTool = 'select';
     this.brush.mode = mode;
     this.notifyUi();
   }
@@ -114,7 +202,19 @@ export class DreamsEditorController {
   }
 
   resetCameraView(): void {
-    this.viewport.resetCamera();
+    if (this.objects.draft) this.objects.frameDraft();
+    else this.viewport.resetCamera();
+  }
+
+  hint(text: string): void {
+    if (this.interaction.showHints) this.onMessage?.(text, 1800);
+  }
+
+  setRadius(radius: number): void {
+    if (!Number.isFinite(radius)) return;
+    this.brush.radius = THREE.MathUtils.clamp(Math.round(radius * 100) / 100, 0.08, 2.2);
+    this.viewport.syncPreview();
+    this.refreshUi();
   }
 
   updateGuides(): void {
@@ -134,25 +234,43 @@ export class DreamsEditorController {
   }
 
   setSculptureDetail(detail: number): void {
+    if (this.editingLocked || this.brush.sculptureDetail === detail) return;
+    this.pushUndoState();
     this.brush.sculptureDetail = detail;
     this.sdf.setDetail(detail);
+    this.refreshUi();
   }
 
-  deleteSelectedClone(): void {
-    if (this.strokes.active || !this.assembly.selectedCloneId) return;
+  async deleteSelectedClone(): Promise<void> {
+    const clone = this.assembly.getSelectedClone();
+    if (!clone || this.editingLocked || this.logic.testing) return;
+    const attached = this.logic.graph.gadgets.filter(g => 'cloneId' in g && g.cloneId === clone.id);
+    if (attached.length && !await this.confirmRemoval?.('object', attached.length)) return;
+    if (this.signal.aborted || this.editingLocked || this.assembly.getSelectedClone() !== clone) return;
     this.pushUndoState();
-    this.logic.detachClone(this.assembly.selectedCloneId);
+    this.logic.detachClone(clone.id);
     if (this.assembly.deleteSelectedClone()) {
       this.syncAllStaticSplats();
       this.notifyUi();
     }
   }
 
+  /** Keep live slider previews out of the file, undo stack and play session. */
+  previewSelectedClone(patch?: Partial<PlacedCloneInstance>): void {
+    const clone = this.assembly.getSelectedClone();
+    this.cloneDraft = patch && clone && !this.editingLocked ? { ...clone, ...patch } : undefined;
+    this.scheduleStrokePreview();
+  }
+
   updateSelectedCloneProps(patch: Partial<PlacedCloneInstance>): void {
+    if (this.cloneDraft) this.previewSelectedClone();
     const sel = this.assembly.getSelectedClone();
-    if (!sel) return;
+    if (!sel || this.editingLocked) return;
+    if (Object.keys(patch).every(key => sel[key as keyof PlacedCloneInstance] === patch[key as keyof PlacedCloneInstance])) return;
+    this.pushUndoState();
     Object.assign(sel, patch);
     this.scheduleStrokePreview();
+    this.refreshUi();
   }
 
   canUndo(): boolean { return this.project.canUndo; }
@@ -167,19 +285,23 @@ export class DreamsEditorController {
     if (!this.project.stepHistory(direction, this.logic)) return;
     this.syncAllStaticSplats();
     this.notifyUi();
+    // Restore the hit targets with the pose, before a second gesture can begin.
+    this.handles.sync();
   }
 
   private get editingLocked(): boolean {
-    return this.puppet.isPossessed || this.strokes.active || !!this.logic.recording;
+    return this.puppet.isPossessed || this.pointerActive || this.strokes.active || !!this.logic.recording ||
+      !!this.objects.selection || this.objects.busy;
   }
 
-  get canManageFiles(): boolean { return !this.editingLocked; }
+  get drawing(): boolean { return this.pointerActive; }
+  get canManageFiles(): boolean { return !this.editingLocked && !this.objects.draft; }
 
   loadPreset(preset: ScenePreset | LoadedScene): void {
-    if (this.strokes.active) return;
+    if (this.strokes.active || this.drawing || this.objects.draft || this.objects.selection || this.objects.busy) return;
     if (this.puppet.isPossessed) this.togglePlayPossess(false);
-    this.logic.load(preset.logic);
     this.project.load(preset);
+    this.logic.load(preset.logic);
     this.puppet.setSpawnPoint(...(preset.spawnPoint ?? [0, 1, 0.8]));
     this.project.markSaved(this.logic);
     this.syncAllStaticSplats();
@@ -194,6 +316,10 @@ export class DreamsEditorController {
   markSaved(saved?: Pick<SceneDocument, 'name' | 'genealogy'>): void {
     this.project.markSaved(this.logic, saved);
     this.refreshUi();
+  }
+
+  forgetSavedCopy(): void {
+    this.project.forgetSavedCopy();
   }
 
   get remainingSplats(): number {
@@ -226,8 +352,9 @@ export class DreamsEditorController {
     this.brush.assembly.subTool = 'select';
     this.brush.assembly.multiCloneCount = 1;
     this.brush.assembly.instanceScale = 1;
+    this.brush.assembly.instanceStretch = {};
     this.brush.assembly.tintAmount = 0;
-    this.brush.assembly.instanceRotationY = 0;
+    this.brush.assembly.instanceRotationX = this.brush.assembly.instanceRotationY = this.brush.assembly.instanceRotationZ = 0;
     this.setMode('assembly');
     this.syncAllStaticSplats();
   }
@@ -246,9 +373,16 @@ export class DreamsEditorController {
   }
 
   captureThumbnail(): Promise<Blob> {
-    this.splats.update(this.camera, this.effectClock);
-    this.viewport.updateResolution(this.splats.sceneCount, this.splats.coverage);
-    return this.viewport.captureThumbnail(this.logic.root);
+    const highlighted = this.assembly.selectedCloneId && !this.logic.engine;
+    if (highlighted) this.syncAllStaticSplats(false);
+    try {
+      this.splats.update(this.camera, this.effectClock);
+      this.viewport.updateResolution(this.splats.sceneCount, this.splats.coverage);
+      return this.viewport.captureThumbnail(this.logic.root);
+    } finally {
+      // The viewport copies the frame synchronously before WebP encoding.
+      if (highlighted) this.scheduleStrokePreview();
+    }
   }
 
   evaluateWorldDistance = (x: number, y: number, z: number): number => Math.min(
@@ -257,14 +391,14 @@ export class DreamsEditorController {
   );
 
   togglePlayPossess(forceState?: boolean): void {
+    if (this.objects.draft || this.objects.selection || this.objects.busy) return;
     const playing = forceState ?? !this.puppet.isPossessed;
-    if (playing === this.puppet.isPossessed || this.strokes.active || this.logic.recording) return;
+    if (playing === this.puppet.isPossessed || this.drawing || this.strokes.active || this.logic.recording) return;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 
     if (playing) {
       this.logic.cancelTool();
       this.viewport.setPlaying(true);
-      this.guides.pauseEffects = false;
       this.puppet.enterPossession(this.camera);
       this.logic.start();
     } else {
@@ -280,12 +414,13 @@ export class DreamsEditorController {
   /** Keep all brush samples, but only repack the scene once per displayed frame. */
   scheduleStrokePreview(): void { this.strokePending = true; }
 
-  syncAllStaticSplats(): void {
+  syncAllStaticSplats(highlight = true): void {
     this.strokePending = false;
     this.splats.syncSplats(
       this.sdf.getBrickChunks(), this.project.paintStrokes, this.strokes.paintPreview,
       (buf, start, max, retained) => this.assembly.writeCloneSplatsToBuffer(
-        buf, start, max, this.strokes.clonePreview, false, !this.logic.engine, retained,
+        buf, start, max, this.strokes.clonePreview, false, highlight && !this.logic.engine, retained,
+        this.handles.preview ?? this.cloneDraft,
       ),
       this.assembly.totalSplatCost(this.strokes.clonePreview),
     );
@@ -294,7 +429,7 @@ export class DreamsEditorController {
 
   private syncPuppet(): void {
     this.splats.updateDynamicTail(
-      (buf, start, max) => this.puppet.writePuppetSplatsToBuffer(buf, start, max),
+      (buf, start, max) => this.objects.draft ? 0 : this.puppet.writePuppetSplatsToBuffer(buf, start, max),
     );
   }
 
@@ -325,7 +460,7 @@ export class DreamsEditorController {
   private animate = (time: number): void => {
     this.timer.update(time);
     const dt = this.timer.getDelta();
-    if (!this.guides.pauseEffects || this.puppet.isPossessed) this.effectClock += dt;
+    if (this.puppet.isPossessed ? !this.puppet.paused : !this.guides.pauseEffects) this.effectClock += dt;
     if (this.brush.mixerSpin && !this.puppet.isPossessed) {
       this.strokes.mixer.advance(dt);
       this.onMixerTickCallback?.(this.mixerAngle);
@@ -335,11 +470,12 @@ export class DreamsEditorController {
     overlays.sculpt.sync(this.sdf.getPrimitives(), this.projections.previewFrom);
     if (this.strokePending) this.syncAllStaticSplats();
     if (!this.puppet.isPossessed) this.controls.update();
-    this.logic.update(dt, cursor.position, this.effectClock, cursor.inside);
+    if (!this.objects.draft) this.logic.update(dt, cursor.position, this.effectClock, cursor.inside);
     if (this.puppet.isPossessed) this.syncPuppet();
     this.reportStats(dt);
     this.splats.update(this.camera, this.effectClock);
     this.viewport.updateResolution(this.splats.sceneCount, this.splats.coverage);
     this.renderer.render(this.scene, this.camera);
+    this.handles.sync();
   };
 }

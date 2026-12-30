@@ -6,6 +6,13 @@ export interface BrushPoint {
   normal: Vector3;
 }
 
+/** Shared by the live footprint and the dab committed to the document. */
+export function effectiveRadius(mode: EditorMode, radius: number, pressure: number): number {
+  if (mode === 'sculpt') return Math.max(.07, radius * (.4 + .6 * pressure));
+  if (mode === 'paint') return Math.max(.025, radius * .34 * (.35 + .65 * pressure));
+  return Math.max(.1, radius * (.5 + .5 * pressure));
+}
+
 export function brushOrientation(mode: EditorMode, snap: boolean, normal: Vector3): Quaternion {
   const q = new Quaternion();
   if (mode === 'sculpt' && snap) q.setFromUnitVectors(new Vector3(0, 1, 0), normal);

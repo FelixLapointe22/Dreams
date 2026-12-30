@@ -15,6 +15,8 @@ export class EditorCursor implements BrushPoint {
   readonly normal = UP.clone();
   readonly raycaster = new Raycaster();
   inside = false;
+  onSurface = false;
+  onClone = false;
   private readonly ndc = new Vector2();
   private readonly ground = new Plane(UP.clone());
   private readonly project: SceneProject;
@@ -31,15 +33,17 @@ export class EditorCursor implements BrushPoint {
     const { ray } = this.raycaster;
     const { brush: { mode }, guides: { surfaceSnap }, sdf, assembly } = this.project;
 
+    this.onSurface = this.onClone = false;
     if (drag?.dragPlane && ray.intersectPlane(drag.dragPlane, this.position)) {
       this.normal.copy(UP);
       return;
     }
 
     const surface = (drag?.dragSurface ?? sdf).raycast(ray.origin, ray.direction, MAX_PICK_DISTANCE);
-    if ((placingScan || mode === 'logic') && surfaceSnap) {
+    if ((placingScan || mode === 'logic' || mode === 'paint' || mode === 'coat') && surfaceSnap) {
       const hit = assembly.raycastClones(ray, surface.hit ? surface.distance : MAX_PICK_DISTANCE);
       if (hit) {
+        this.onSurface = this.onClone = true;
         this.position.copy(hit);
         this.normal.copy(UP);
         return;
@@ -48,12 +52,22 @@ export class EditorCursor implements BrushPoint {
 
     const editingMaterial = mode === 'coat' || mode === 'effects';
     if (surface.hit && (surfaceSnap || mode === 'sculpt' || editingMaterial)) {
+      this.onSurface = true;
       this.position.copy(surface.point);
       this.normal.copy(surface.normal);
       return;
     }
 
+    // On an empty model the first gesture follows the screen through the
+    // turntable, instead of shooting away towards the horizon.
+    if ((mode === 'paint' && !surfaceSnap || mode === 'sculpt' && this.project.objectDraft) && !placingScan) {
+      const facing = camera.getWorldDirection(new Vector3()).negate();
+      const plane = new Plane().setFromNormalAndCoplanarPoint(facing, target);
+      if (ray.intersectPlane(plane, this.position)) this.normal.copy(mode === 'paint' ? facing : UP);
+      return;
+    }
     const paint = editingMaterial ? this.pickPaint(ray) : null;
+    this.onSurface = !!paint;
     const floor = paint ?? ray.intersectPlane(this.ground, new Vector3());
     if (floor && (paint || floor.distanceTo(target) < 18)) {
       this.position.copy(floor);

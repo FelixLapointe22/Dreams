@@ -4,13 +4,13 @@
   max-width: none;
   max-height: calc(100dvh - 28px);
   padding: 0;
-  background: hsl(28, 11%, 14%);
+  background: var(--panel);
   color: var(--text-primary);
   border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
+  border-radius: 22px;
   box-shadow: var(--shadow-panel);
   color-scheme: dark;
-  font-size: 12px;
+  font-size: 14px;
 }
 
 #files-dialog[open] {
@@ -24,7 +24,7 @@
 }
 
 #files-dialog :focus-visible {
-  outline: 2px solid var(--accent-ochre);
+  outline: 2px solid var(--peach);
   outline-offset: 2px;
 }
 
@@ -72,6 +72,7 @@
 }
 
 .file-tools label {
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -80,42 +81,43 @@
 
 .file-tools input:not([type]) {
   margin-left: auto;
-  width: 78%;
+  width: 74%;
   padding: 7px 9px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-canvas);
+  border-radius: 10px;
+  background: var(--ink);
   border: 1px solid var(--border-strong);
-  font: inherit;
+  font-size: 16px;
   color: var(--text-primary);
   user-select: text;
 }
 
 .file-tools input[type="checkbox"] {
   margin: 0;
-  accent-color: var(--accent-ochre);
+  accent-color: var(--peach);
 }
 
 .file-buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .file-buttons .chip-btn {
   flex: 1;
-  height: 32px;
-  font-size: 12px;
+  min-height: 44px;
+  font-size: 14px;
   color: var(--text-primary);
 }
 
 .file-buttons .primary {
-  background: var(--accent-ochre);
-  color: var(--bg-canvas);
+  background: var(--peach);
+  color: var(--ink);
   font-weight: 650;
 }
 
 .file-buttons .primary:hover:not(:disabled) {
   background: hsl(39, 87%, 66%);
-  color: var(--bg-canvas);
+  color: var(--ink);
 }
 
 #choose-file {
@@ -128,32 +130,32 @@
   color: var(--text-primary);
   border: 1px dashed var(--border-strong);
   padding: 12px;
-  background: var(--surface-control);
-  border-radius: var(--radius-md);
+  background: var(--card);
+  border-radius: 14px;
   cursor: pointer;
 }
 
 #choose-file svg {
   width: 24px;
-  color: var(--accent-ochre);
+  color: var(--peach);
 }
 
 #choose-file:hover, #files-dialog.dragging #choose-file {
-  border-color: var(--accent-ochre);
-  background: var(--accent-ochre-soft);
+  border-color: var(--peach);
+  background: #644b42;
 }
 
 .files-body small, .creation-gallery p {
   display: block;
   color: var(--text-secondary);
-  font-size: 11.5px;
+  font-size: 13px;
   line-height: 1.5;
   margin: 0;
 }
 
 #file-budget, #library-count {
-  font: 11px var(--font-mono);
-  color: hsl(39, 80%, 72%);
+  font: 13px var(--font-mono);
+  color: var(--accent);
 }
 
 .creation-gallery {
@@ -191,7 +193,7 @@
 .creation-row img {
   width: 100%;
   aspect-ratio: 8 / 5;
-  border-radius: var(--radius-sm);
+  border-radius: 10px;
 }
 
 .creation-row strong, .creation-row small {
@@ -224,30 +226,11 @@
   cursor: progress;
 }
 
-#studio-message, #drop-hint {
-  position: fixed;
-  z-index: 100;
-  bottom: 78px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: 90vw;
-  overflow-wrap: anywhere;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  background: var(--surface-elevated);
-  padding: 12px 18px;
-  pointer-events: none;
-  box-shadow: var(--shadow-panel);
-}
-
-#drop-hint {
-  bottom: 48%;
-  border: 1px dashed var(--accent-ochre);
-  font-size: 16px;
-  padding: 24px;
-}
-
+#files-dialog .mini-pill-btn.active { background: var(--peach); color: var(--ink); }
+#files-dialog .file-buttons button { padding-inline: 7px; }
+.files-body { overscroll-behavior: contain; }
+.files-header, #file-status { flex-shrink: 0; }
+.file-tools, .creation-gallery { min-width: 0; }
 @media (max-width: 710px) {
   .files-body {
     grid-template-columns: minmax(0, 1fr);
@@ -262,3 +245,24 @@
     overflow: visible;
   }
 }
+#decision-dialog {
+  background: var(--panel);
+  color: var(--text-primary);
+  width: min(372px, 100% - 24px);
+  max-width: none;
+  max-height: calc(100dvh - 20px);
+  padding: 20px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 22px;
+  box-shadow: var(--shadow-panel);
+  overflow-wrap: anywhere;
+}
+#decision-dialog::backdrop { background: #080e2285; }
+#decision-dialog h2 { font-size: 18px; }
+#decision-dialog p { margin: 10px 0 16px; font-size: 14px; color: var(--text-secondary); }
+#decision-dialog form { display: flex; flex-direction: column-reverse; gap: 7px; }
+#decision-dialog button { font-size: 14px; background: var(--card); border-radius: 12px; }
+#decision-dialog [value=accept] { background: var(--peach); color: var(--ink); }
+#decision-dialog .destructive { background: #7a3743; color: white; }
+#decision-dialog [value=cancel] { background: none; }
+#decision-dialog [value=alternate] { color: #ffcfbe; }

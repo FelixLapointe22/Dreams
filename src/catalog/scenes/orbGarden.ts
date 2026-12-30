@@ -1,22 +1,28 @@
 import type { ScenePreset } from '../../types.ts';
+import { gardenLife } from '../landscape.ts';
+import { meadow } from '../meadow.ts';
 import { scenePrimitive } from '../primitives.ts';
-import { archInlay, floweringTree, meadow } from '../landscape.ts';
+import { tree } from '../trees.ts';
+
+const terrain = [
+  scenePrimitive('garden-rock', 'sphere', 'add', [0, -0.62, 0], [2.63, 1.13, 2.63], [0.046, 0.056, 0.16]),
+  scenePrimitive('garden-soil', 'cylinder', 'add', [0, -0.15, 0], [2.97, 0.48, 2.97], [0.115, 0.09, 0.22]),
+  scenePrimitive('garden-lawn', 'cylinder', 'add', [0, 0.21, 0], [3.06, 0.32, 3.06], [0.048, 0.38, 0.205],
+    { blend: 0.10, roughness: 0.96 }),
+];
 
 export const ORB_GARDEN: ScenePreset = {
   id: 'jardin-des-orbes',
   name: 'Jardin des orbes',
   description: 'Récupérez les deux orbes pour libérer le passage sous l’arche. Le relais vert sert de point de retour.',
-  sculptureDetail: 1.08,
+  sculptureDetail: 1,
   spawnPoint: [1.36, 0.55, 1.6],
   atmosphere: {
     theme: 'daylight', sunAzimuth: 115, sunElevation: 46,
     sunIntensity: 1.05, fogDensity: 0.2, windStrength: 0.75,
   },
   sculptEdits: [
-    scenePrimitive('garden-rock', 'sphere', 'add', [0, -0.62, 0], [2.63, 1.13, 2.63], [0.046, 0.056, 0.16]),
-    scenePrimitive('garden-soil', 'cylinder', 'add', [0, -0.15, 0], [2.97, 0.48, 2.97], [0.115, 0.09, 0.22]),
-    scenePrimitive('garden-lawn', 'cylinder', 'add', [0, 0.21, 0], [3.06, 0.32, 3.06], [0.048, 0.38, 0.205],
-      { blend: 0.10, roughness: 0.96 }),
+    ...terrain,
     scenePrimitive('garden-trunk', 'capsule', 'add', [-1.62, 0.85, 0.75], [0.31, 0.93, 0.31], [0.14, 0.033, 0.067]),
     scenePrimitive('garden-canopy', 'sphere', 'add', [-1.6, 2.05, 0.79], [0.8, 0.6, 0.73], [0.68, 0.042, 0.158],
       { profile: 4, effect: 1, effectAmount: 0.38, ruffle: 0.28 }),
@@ -24,22 +30,22 @@ export const ORB_GARDEN: ScenePreset = {
       { profile: 4, effect: 1, effectAmount: 0.45 }),
   ],
   paintStrokes: [
-    ...meadow(2.56, 0.49, ['#fff1ac', '#ffc53c', '#ff865c', '#ffedf1'], 0.29),
-    ...floweringTree([-1.65, 2.08, 0.75], ['#9b174e', '#e43157', '#ff686f', '#ff9b83', '#fff0c7']),
-    ...archInlay([-1.25, 0.924, -1.48], 1.44, 0.7, '#ffcf4a'),
+    ...meadow(terrain, 'garden'),
+    ...gardenLife(),
+    ...tree([-1.65, 2.08, 0.75], 'cherry'),
   ],
   clones: [
-    { id: 'gate', blueprintId: 'stone-pillar', position: [-1.25, 0.47, -1.48], rotationY: -0.7,
-      scale: 1.05, tintHex: '#24305b', tintAmount: 0.86 },
-    { id: 'arch', blueprintId: 'ancient-arch', position: [-1.25, -0.52, -1.48], rotationY: -0.7,
-      scale: 1.52, tintHex: '#cd6a34', tintAmount: 0.54 },
-    { id: 'exit', blueprintId: 'floating-pad', position: [-2.14, 0.24, -2.52], rotationY: 0,
+    { id: 'gate', blueprintId: 'stone-pillar', decorated: true, position: [-1.25, 0.47, -1.48], rotationY: -0.7,
+      scale: 1.05, tintHex: '#24305b', tintAmount: 0.74 },
+    { id: 'arch', blueprintId: 'ancient-arch', decorated: true, position: [-1.25, -0.52, -1.48], rotationY: -0.7,
+      scale: 1.52, tintHex: '#4c4168', tintAmount: 0.34 },
+    { id: 'exit', blueprintId: 'floating-pad', decorated: true, position: [-2.14, 0.24, -2.52], rotationY: 0,
       scale: 1.6, tintHex: '#f7cf69', tintAmount: 0.22 },
-    { id: 'lift', blueprintId: 'floating-pad', position: [2.7, 0.42, -1.6], rotationY: 0,
+    { id: 'lift', blueprintId: 'floating-pad', decorated: true, position: [2.7, 0.42, -1.6], rotationY: 0,
       scale: 1.3, tintHex: '#52bba8', tintAmount: 0.25, tag: 'ascenseur' },
-    { id: 'lookout', blueprintId: 'floating-pad', position: [2.2, 1.65, -3.15], rotationY: 0,
+    { id: 'lookout', blueprintId: 'floating-pad', decorated: true, position: [2.2, 1.65, -3.15], rotationY: 0,
       scale: 1.25, tintHex: '#efc278', tintAmount: 0.18 },
-    { id: 'light', blueprintId: 'crystal-lantern', position: [2.2, 1.86, -3.15], rotationY: 0,
+    { id: 'light', blueprintId: 'crystal-lantern', decorated: true, position: [2.2, 1.86, -3.15], rotationY: 0,
       scale: 0.92, tintHex: '#44dee8', tintAmount: 0.2 },
     { id: 'fern', blueprintId: 'wind-bush', position: [1.35, 0.44, -0.88], rotationY: 0,
       scale: 0.75, tintHex: '#009784', tintAmount: 0.64 },

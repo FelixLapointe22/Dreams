@@ -1,19 +1,21 @@
 import type { DreamsEditorController } from '../editor/editorController';
-import { bindSlider, byId, percent } from './controls';
+import { bindSlider, byId, describe, percent, pressed } from './controls';
 
 const ARTIST_SWATCHES = [
-  { hex: '#d47c4b', name: 'Terracotta' },
-  { hex: '#e2a857', name: 'Ocre Doré' },
-  { hex: '#dfd3c3', name: 'Argile Ivoire' },
-  { hex: '#4f9d59', name: 'Mousse Clairière' },
-  { hex: '#388e84', name: 'Sauge Profonde' },
-  { hex: '#4a86b8', name: 'Azur Céleste' },
-  { hex: '#c8523b', name: 'Braise Corail' },
-  { hex: '#6e5243', name: 'Écorce Brune' },
-  { hex: '#8c96a0', name: 'Acier Poli' },
+  { hex: '#d47c4b', name: 'Terre cuite' },
+  { hex: '#e2a857', name: 'Ocre doré' },
+  { hex: '#dfd3c3', name: 'Argile ivoire' },
+  { hex: '#4f9d59', name: 'Mousse clairière' },
+  { hex: '#388e84', name: 'Sauge profonde' },
+  { hex: '#4a86b8', name: 'Azur céleste' },
+  { hex: '#c8523b', name: 'Braise corail' },
+  { hex: '#6e5243', name: 'Écorce brune' },
+  { hex: '#8c96a0', name: 'Acier poli' },
 ];
 
 export function bindPalette(editor: DreamsEditorController): () => void {
+  const trigger = byId('color-btn');
+  const name = byId('pigment-name');
   const grid = byId('swatch-grid');
   const colorInput = byId('input-color-hex', 'input');
   const mixerCanvas = byId('mixer-wheel', 'canvas');
@@ -22,32 +24,42 @@ export function bindPalette(editor: DreamsEditorController): () => void {
   const drawJitter = bindSlider('jitter', () => editor.brush.colorJitter,
     value => { editor.brush.colorJitter = value; }, percent);
 
-  function chooseColor(hex: string): void {
+  const sheet = byId('studio-sidebar');
+  const pigment = byId('section-pigment', 'details');
+  const mixer = byId('mixer', 'details');
+  function chooseColor(hex: string, preview = false): void {
     editor.brush.colorHex = hex;
-    if (editor.brush.mode === 'assembly' && editor.assembly.selectedCloneId) {
-      editor.updateSelectedCloneProps({
-        tintHex: hex,
-        tintAmount: Math.max(0.35, editor.brush.assembly.tintAmount),
-      });
+    if (editor.brush.mode === 'assembly' && editor.brush.assembly.subTool === 'select' && editor.assembly.selectedCloneId) {
+      const amount = editor.assembly.getSelectedClone()?.tintAmount || editor.brush.assembly.tintAmount || .35;
+      const tint = { tintHex: hex, tintAmount: amount };
+      if (preview) {
+        editor.previewSelectedClone(tint);
+        render(hex);
+        return;
+      }
+      editor.updateSelectedCloneProps(tint);
     }
     editor.refreshUi();
   }
 
-  colorInput.oninput = () => chooseColor(colorInput.value);
+  colorInput.oninput = () => chooseColor(colorInput.value, true);
+  colorInput.onchange = () => chooseColor(colorInput.value);
   const swatches = ARTIST_SWATCHES.map(({ hex, name }, i) => {
     const button = document.createElement('button');
     button.type = 'button';
     button.id = 'swatch-btn-' + i;
     button.className = 'color-swatch';
-    button.style.backgroundColor = hex;
+    button.style.setProperty('--pigment', hex);
+    button.append(document.createElement('i'));
     button.title = name;
     button.setAttribute('aria-label', name);
     button.onclick = () => chooseColor(hex);
     return { hex, button };
   });
-  grid.replaceChildren(...swatches.map(item => item.button));
+  grid.prepend(...swatches.map(item => item.button));
 
   function drawMixerWheel(angle = editor.mixerAngle): void {
+    if (sheet.hidden || pigment.hidden || !pigment.open || !mixer.open) return;
     const ctx = mixerCanvas.getContext('2d')!;
     const w = mixerCanvas.width;
     const h = mixerCanvas.height;
@@ -103,16 +115,23 @@ export function bindPalette(editor: DreamsEditorController): () => void {
     render();
   };
   editor.onMixerTick(drawMixerWheel);
+  mixer.ontoggle = pigment.ontoggle = () => drawMixerWheel();
 
-  function render(): void {
-    const { colorHex, mixerColors, mixerSpin } = editor.brush;
+  function render(pendingTint?: string): void {
+    const { mixerColors, mixerSpin, mode, assembly } = editor.brush;
+    const clone = mode === 'assembly' && assembly.subTool === 'select' ? editor.assembly.getSelectedClone() : null;
+    const colorHex = pendingTint ?? (clone?.tintAmount ? clone.tintHex : editor.brush.colorHex);
     colorInput.value = colorHex;
     for (const { hex, button } of swatches) {
-      button.classList.toggle('active', hex === colorHex.toLowerCase());
+      pressed(button, hex === colorHex.toLowerCase());
     }
-    spin.classList.toggle('active', mixerSpin);
+    name.textContent = ARTIST_SWATCHES.find(entry => entry.hex === colorHex.toLowerCase())?.name ?? colorHex.toUpperCase();
+    trigger.style.setProperty('--pigment', colorHex);
+    describe(trigger, 'Couleur · ' + name.textContent);
+    pressed(spin, mixerSpin);
     spin.textContent = mixerSpin ? 'Arrêter' : 'Mélanger';
-    status.textContent = `${mixerColors.length} goutte${mixerColors.length > 1 ? 's' : ''}`;
+    status.textContent = `${mixerColors.length} goutte${mixerColors.length > 1 ? 's' : ''}` +
+      (mixerColors.length === 7 ? ' · La prochaine remplacera la plus ancienne.' : '');
     drawMixerWheel();
     drawJitter();
   }

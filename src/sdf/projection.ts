@@ -11,9 +11,7 @@ export function projectBricks(primitives: CompiledPrimitive[], step: number, fro
   const indices = new Map<CompiledPrimitive, number>();
   for (let i = 0; i < primitives.length; i++) indices.set(primitives[i], i);
   const grid = samplingGrid(step);
-  // A seed moves by at most one capture band on the first projection,
-  // twice that on the second. Leave room for the final normal probes.
-  const reach = grid.radius + 3 * grid.captureBand + NORMAL_RADIUS;
+  const reach = grid.radius + grid.probeRadius;
   const influence = reach + grid.captureBand + NORMAL_RADIUS;
   const patch: BrickPatch = new Map();
   for (let i = from; i < primitives.length; i++) {

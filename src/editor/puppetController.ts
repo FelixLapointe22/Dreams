@@ -22,6 +22,9 @@ interface DustPuff {
  */
 export class PuppetController {
   public isPossessed = false;
+  public paused = false;
+  public readonly stick = new THREE.Vector2();
+  public running = false;
   public spawnPoint = new THREE.Vector3(0, 1.4, 0.8);
 
   public readonly position = new THREE.Vector3(0, 1.4, 0.8);
@@ -67,7 +70,8 @@ export class PuppetController {
 
   public enterPossession(camera: THREE.Camera): void {
     this.isPossessed = true;
-    this.keys.clear();
+    this.paused = false;
+    this.releaseInput();
     this.respawn();
 
     // Align 3rd-person camera yaw smoothly from current editor camera azimuth
@@ -78,7 +82,8 @@ export class PuppetController {
 
   public exitPossession(): void {
     this.isPossessed = false;
-    this.keys.clear();
+    this.paused = false;
+    this.releaseInput();
     this.puffs.length = 0;
   }
 
@@ -96,9 +101,16 @@ export class PuppetController {
     this.spawnBurst(this.position.x, this.position.y + 0.2, this.position.z, [0.98, 0.76, 0.38], 10);
   }
 
+  public releaseInput(): void {
+    this.keys.clear();
+    this.stick.set(0, 0);
+    this.running = false;
+  }
+
   public handleKeyDown(e: KeyboardEvent): boolean {
     if (!this.isPossessed) return false;
     const code = e.code;
+    if (this.paused && code !== 'Escape') return false;
     this.keys.add(code);
 
     if (code === 'Space') {
@@ -124,17 +136,18 @@ export class PuppetController {
   }
 
   public handlePointerDrag(movementX: number, movementY: number): void {
-    if (!this.isPossessed) return;
+    if (!this.isPossessed || this.paused) return;
     this.camYaw -= movementX * 0.0055;
     this.camPitch = Math.max(0.06, Math.min(1.22, this.camPitch + movementY * 0.0045));
   }
 
   public handleWheel(deltaY: number): void {
-    if (!this.isPossessed) return;
+    if (!this.isPossessed || this.paused) return;
     this.camDistance = Math.max(2.0, Math.min(11.0, this.camDistance + (deltaY > 0 ? 0.42 : -0.42)));
   }
 
-  private triggerJump(): void {
+  public triggerJump(): void {
+    if (!this.isPossessed || this.paused) return;
     if (this.isGrounded || this.coyoteTimer > 0) {
       this.onSound?.('jump');
       this.velocity.y = 6.9;
@@ -200,14 +213,14 @@ export class PuppetController {
 
     // Read Keyboard (WASD + ZQSD via physical KeyW/KeyA/KeyS/KeyD codes! In browser event.code, physical W/Z on AZERTY is KeyW, physical A/Q is KeyA!)
     // Also support literal Arrow keys
-    let moveRight = 0;
-    let moveForward = 0;
+    let moveRight = this.stick.x;
+    let moveForward = this.stick.y;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) moveForward += 1;
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) moveForward -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) moveRight += 1;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) moveRight -= 1;
 
-    let sprinting = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    let sprinting = this.running || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
 
     // Poll Gamepad API natively (Phase 3 specification)
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];

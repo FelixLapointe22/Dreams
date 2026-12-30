@@ -31,6 +31,7 @@ function setText(element: HTMLElement, value: string): void {
 
 export function bindThermometer(editor: DreamsEditorController): void {
   const hud = byId('thermometer-hud', 'details');
+  const warning = byId('capacity-warning');
   const ring = byId('ring-splats');
   const circumference = 2 * Math.PI * Number(ring.getAttribute('r'));
   ring.setAttribute('stroke-dasharray', String(circumference));
@@ -44,15 +45,24 @@ export function bindThermometer(editor: DreamsEditorController): void {
   const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 1 }).format;
 
   editor.onStats(stats => {
-    const ratio = Math.min(1, stats.totalSplats / stats.maxSplats);
+    const budget = editor.objects.budget;
+    const total = budget ? budget.fixed + budget.copies * stats.totalSplats : stats.totalSplats;
+    const ratio = Math.min(1, total / stats.maxSplats);
     const offset = String(circumference * (1 - ratio));
     if (ring.getAttribute('stroke-dashoffset') !== offset) ring.setAttribute('stroke-dashoffset', offset);
     hud.classList.toggle('near-limit', ratio >= 0.9);
+    warning.hidden = ratio < 0.9 || stats.isPlaying;
+    if (!warning.hidden) {
+      const value = ratio === 1 ? 'Pleine' : percent(ratio);
+      if (warning.dataset.compact !== value) warning.dataset.compact = value;
+      setText(warning, ratio === 1 ? 'Scène pleine' : 'Capacité · ' + value);
+    }
     used(ratio === 1 ? 'Pleine' : percent(ratio));
     fps(stats.fps + ' i/s');
-    setText(splats, fmt(stats.totalSplats) + ' / ' + fmt(stats.maxSplats) + ' splats');
-    setText(split, fmt(stats.sculptSplats) + ' de sculpture · ' + fmt(stats.paintSplats) + ' de peinture');
-    setText(edits, fmt(stats.cloneSplats) + ' pour les objets');
+    setText(splats, fmt(total) + ' / ' + fmt(stats.maxSplats) + ' splats');
+    setText(split, budget ? fmt(stats.totalSplats) + ' par exemplaire × ' + fmt(budget.copies)
+      : fmt(stats.sculptSplats) + ' de sculpture · ' + fmt(stats.paintSplats) + ' de peinture');
+    setText(edits, budget ? fmt(budget.fixed) + ' pour le reste de la scène' : fmt(stats.cloneSplats) + ' pour les objets');
     setText(sort, 'Tri en ' + stats.sortMs.toFixed(1).replace('.', ',') + ' ms');
   });
 }

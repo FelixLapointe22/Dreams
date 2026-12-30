@@ -2,7 +2,7 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link
       rel="icon"
       type="image/svg+xml"
@@ -13,151 +13,637 @@
     <meta name="description" content="Modelez, peignez et explorez vos propres mondes en 3D." />
   </head>
   <body>
-    <div id="app">
-      <main id="viewport-container" aria-label="Canevas de création et de jeu 3D"></main>
-
-      <!-- Barre supérieure d'atelier -->
-      <header id="studio-topbar">
-        <div class="brand-cluster">
-          <button
-            id="toggle-sidebar-btn"
-            aria-controls="studio-sidebar"
-            class="icon-btn mobile-only"
-            type="button"
-            aria-label="Afficher ou masquer la palette d'outils"
-            title="Outils"
-          >
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
-              <path d="M3 5h14M3 10h10M3 15h14" stroke-linecap="round" />
-            </svg>
-          </button>
-          <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-            <ellipse cx="14" cy="18" rx="14" ry="8" transform="rotate(-40 14 18)" fill="#ff9964"/>
-            <ellipse cx="14" cy="18" rx="9" ry="4" transform="rotate(-40 14 18)" fill="#ffdfad"/>
-            <path d="m25 1 1.6 5L32 8l-5.4 1.8L25 15l-1.7-5.2L18 8l5.3-2Z" fill="#fff6da"/>
+    <section id="studio-start" class="floating" aria-live="polite">
+      <p>Préparation du jardin…</p>
+      <div id="studio-recovery" hidden>
+        <button id="studio-retry" type="button">Réessayer</button>
+        <p id="recovery-status">Recherche des créations enregistrées dans ce navigateur…</p>
+        <div id="recovery-files"></div>
+      </div>
+    </section>
+    <div id="app" inert>
+      <main id="viewport-container" aria-label="Canevas de création et de jeu 3D">
+        <div id="object-handles" role="group" aria-label="Transformer la sélection" hidden>
+          <svg class="handle-guides" aria-hidden="true">
+            <path class="turn-track"/>
+            <path class="turn-value"/>
+            <path class="size-track"/>
           </svg>
-          <div class="brand-titles">
-            <h1>SplatShaper</h1>
-          </div>
-          <label class="sr-only" for="preset-select">Choisir une scène</label>
-          <select id="preset-select" title="Charger une scène de démonstration"></select>
-          <button id="files-btn" class="chip-btn" type="button" aria-haspopup="dialog" aria-controls="files-dialog" title="Mes créations, import et export (Ctrl ou ⌘ + S)">
-            <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-              <path d="M2 6V4a1 1 0 0 1 1-1h5l2 2h7a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6Zm0 2h16" />
-            </svg>
-            Fichiers
+          <button id="rotate-handle" data-handle="rotate" aria-label="Tourner l’objet" aria-controls="studio-sidebar" aria-describedby="rotate-help"
+            title="Rotation libre · Glissez dans toutes les directions ou touchez pour régler X, Y et Z">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 11a8.6 8.6 0 1 0-2.4 7.1M21 4.8v6.4h-6.4"/></svg>
           </button>
+          <button id="scale-handle" data-handle="scale" aria-label="Redimensionner l’objet" aria-controls="studio-sidebar" aria-describedby="scale-help"
+            title="Taille · Glissez vers l’extérieur ou touchez pour saisir la taille">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 13.5v6h6m3-15h6v6M5 19 19 5"/></svg>
+          </button>
+          <span class="sr-only" id="rotate-help">Glissez dans toutes les directions pour tourner librement. Touchez pour saisir les angles X, Y et Z.</span>
+          <span class="sr-only" id="scale-help">Glissez en diagonale pour changer la taille. Touchez pour choisir Tout, X, Y ou Z et régler les valeurs.</span>
+          <output id="handle-value" aria-live="off" hidden></output>
         </div>
+      </main>
 
-        <nav id="editor-mode-nav" class="mode-switcher" aria-label="Modes de création">
-          <button id="mode-sculpt-btn" class="mode-tab active" type="button" data-mode="sculpt" title="Modeler la scène (1)">
-            <span>Modeler</span>
-            <kbd>1</kbd>
-          </button>
-          <button id="mode-paint-btn" class="mode-tab" type="button" data-mode="paint" title="Tracer un ruban (2)">
-            <span>Peindre</span>
-            <kbd>2</kbd>
-          </button>
-          <button id="mode-coat-btn" class="mode-tab" type="button" data-mode="coat" title="Changer les couleurs et la matière (3)">
-            <span>Teinter</span>
-            <kbd>3</kbd>
-          </button>
-          <button id="mode-effects-btn" class="mode-tab" type="button" data-mode="effects" title="Animer une surface (4)">
-            <span>Animer</span>
-            <kbd>4</kbd>
-          </button>
-          <button id="mode-assembly-btn" class="mode-tab" type="button" data-mode="assembly" title="Placer des objets (5)">
-            <span>Objets</span>
-            <kbd>5</kbd>
-          </button>
-          <button id="mode-logic-btn" class="mode-tab" type="button" data-mode="logic" title="Gadgets et fils 3D (6)">
-            <span>Logique</span>
-            <kbd>6</kbd>
-          </button>
-        </nav>
-
-        <div class="guides-cluster" role="toolbar" aria-label="Jeu, guides et historique">
-          <button
-            id="possess-play-btn"
-            class="possess-cta-btn"
-            type="button"
-            title="Explorer la scène (Tab)"
-          >
-            <svg viewBox="0 0 20 20" fill="currentColor">
-              <path d="M6.5 4.5v11l9-5.5-9-5.5Z" />
+      <header id="studio-topbar" aria-label="Commandes de l’atelier">
+        <div class="cluster" id="project-actions">
+          <button id="project-btn" data-sheet="project" class="floating" aria-expanded="false" aria-controls="studio-sidebar" aria-label="Projet · Jardin des orbes">
+            <svg class="comet" viewBox="0 0 34 34" aria-hidden="true">
+              <path d="M26 2l1 6 5 1-5 2C26 22 12 34 5 28S9 9 22 8Z" fill="#fff"/>
+              <ellipse cx="14" cy="19" rx="11" ry="6.8" transform="rotate(-43 14 19)" fill="#ff9c46"/>
+              <ellipse cx="13" cy="20" rx="6.6" ry="3.2" transform="rotate(-43 13 20)" fill="#fff6db"/>
             </svg>
-            <span id="possess-btn-label">Jouer</span>
-            <kbd>Tab</kbd>
+            <span>Jardin des orbes</span><svg aria-hidden="true"><use href="#chevron"/></svg>
           </button>
-
-          <span class="toolbar-divider" aria-hidden="true"></span>
-
-          <div id="edit-toolbar-controls" class="edit-toolbar-sub">
-            <button class="chip-btn" type="button" popovertarget="guide-menu" title="Guides de dessin">
-              <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-                <path d="M2 5h4m4 0h8M2 14h9m4 0h3"/><circle cx="8" cy="5" r="2"/><circle cx="13" cy="14" r="2"/>
-              </svg>
-              Guides
-            </button>
-            <div popover id="guide-menu">
-              <button id="guide-mirror-btn" class="chip-btn" type="button" title="Symétrie Miroir X (M)">
-                <span>Miroir</span>
-              </button>
-              <div class="kaleido-combo">
-                <button id="guide-kaleido-btn" class="chip-btn" type="button" title="Symétrie circulaire (K)">
-                  <span>Rosace</span>
-                </button>
-                <input
-                  id="kaleido-count-input"
-                  type="number"
-                  min="3"
-                  max="12"
-                  value="5"
-                  aria-label="Branches du kaléidoscope"
-                  title="Branches du kaléidoscope"
-                />
-              </div>
-              <button id="guide-snap-btn" class="chip-btn active" type="button" title="Suivre la surface (S)">
-                <span>Surface</span>
-              </button>
-              <button id="guide-grid-btn" class="chip-btn" type="button" title="Grille d'origine (G)">
-                <span>Grille</span>
-              </button>
-            </div>
-            <button id="guide-pause-btn" class="chip-btn" type="button" title="Figer ou reprendre les effets (Espace)">
-              <span id="pause-label">Pause</span>
-            </button>
-            <button id="toggle-atmo-btn" class="chip-btn" type="button" title="Ciel et lumière">
-              <span>Ciel</span>
-            </button>
-
-            <span class="toolbar-divider" aria-hidden="true"></span>
-
-            <button id="undo-btn" class="icon-btn" type="button" title="Annuler (Ctrl+Z)" disabled>
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
-                <path d="M7 6L3.5 9.5 7 13" stroke-linecap="round" stroke-linejoin="round" />
-                <path d="M4 9.5h7.5a4.5 4.5 0 1 1 0 9H9" stroke-linecap="round" />
-              </svg>
-            </button>
-            <button id="redo-btn" class="icon-btn" type="button" title="Rétablir (Ctrl+Shift+Z)" disabled>
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
-                <path d="M13 6l3.5 3.5L13 13" stroke-linecap="round" stroke-linejoin="round" />
-                <path d="M16 9.5H8.5a4.5 4.5 0 1 0 0 9H11" stroke-linecap="round" />
-              </svg>
-            </button>
-            <button id="reset-view-btn" class="icon-btn" type="button" title="Recentrer la caméra">
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7">
-                <circle cx="10" cy="10" r="3" />
-                <path d="M10 3v2.5M10 14.5V17M3 10h2.5M14.5 10H17" stroke-linecap="round" />
-              </svg>
-            </button>
+          <label id="object-identity" class="floating" hidden>
+            <i aria-hidden="true"></i>
+            <input id="object-name" type="text" autocomplete="off" aria-label="Nom de l’objet" maxlength="60" placeholder="Nom de l’objet" />
+            <svg aria-hidden="true"><use href="#crayon"/></svg>
+          </label>
+          <div class="floating" id="history" role="group" aria-label="Historique">
+            <button id="undo-btn" aria-label="Annuler" title="Annuler" disabled><svg aria-hidden="true"><use href="#retour"/></svg></button>
+            <button id="redo-btn" aria-label="Rétablir" title="Rétablir" disabled><svg aria-hidden="true" style="transform:scaleX(-1)"><use href="#retour"/></svg></button>
           </div>
+        </div>
+        <div id="touch-mode" class="floating" role="group" aria-label="Un doigt" hidden>
+          <button data-finger="draw">Créer</button>
+          <button data-finger="view">Vue</button>
+        </div>
+        <div class="cluster">
+          <button id="settings-btn" data-sheet="settings" class="floating" aria-controls="studio-sidebar" aria-expanded="false" aria-label="Réglages de l’atelier" title="Réglages de l’atelier">
+            <svg aria-hidden="true"><use href="#curseurs"/></svg>
+          </button>
+          <button id="possess-play-btn" class="floating" title="Jouer dans la scène">
+            <svg aria-hidden="true"><use href="#lecture"/></svg><span id="possess-btn-label">Jouer</span>
+          </button>
+          <button id="unpossess-btn" class="floating" title="Revenir à l’éditeur" hidden><svg aria-hidden="true"><use href="#stop"/></svg>Éditer</button>
+          <button id="cancel-object-btn" class="floating" aria-label="Annuler la modification de l’objet" title="Annuler la modification de l’objet" hidden><svg aria-hidden="true"><use href="#croix"/></svg></button>
+          <button id="finish-object-btn" class="floating" hidden><svg aria-hidden="true"><use href="#valider"/></svg><span>Terminer</span></button>
         </div>
       </header>
 
+      <nav id="editor-mode-nav" class="floating" aria-label="Modes de création">
+        <button id="mode-sculpt-btn" class="mode-tab" data-mode="sculpt" aria-controls="studio-sidebar" aria-pressed="true"><i style="--x:-469px"></i><span>Modeler</span></button>
+        <button id="mode-paint-btn" class="mode-tab" data-mode="paint" aria-controls="studio-sidebar" aria-pressed="false"><i style="--x:-574px"></i><span>Peindre</span></button>
+        <button id="mode-coat-btn" class="mode-tab" data-mode="coat" aria-controls="studio-sidebar" aria-pressed="false"><i style="--x:-677px"></i><span>Teinter</span></button>
+        <button id="mode-effects-btn" class="mode-tab" data-mode="effects" aria-controls="studio-sidebar" aria-pressed="false"><i style="--x:-778px"></i><span>Animer</span></button>
+        <button id="mode-assembly-btn" class="mode-tab" data-mode="assembly" aria-controls="studio-sidebar" aria-pressed="false"><i style="--x:-875px"></i><span>Objets</span></button>
+        <button id="mode-logic-btn" class="mode-tab" data-mode="logic" aria-controls="studio-sidebar" aria-pressed="false"><i style="--x:-978px"></i><span>Logique</span></button>
+      </nav>
+      <p id="mode-tip" class="sr-only">Activez à nouveau le mode ou maintenez son icône pour ouvrir ses réglages.</p>
+
+      <aside id="palette" class="floating" aria-label="Palette · Modeler">
+        <div id="rail-actions">
+          <div data-rail="sculpt">
+            <button id="shape-btn" data-sheet="shape" aria-label="Forme"><canvas width="112" height="88" aria-hidden="true"></canvas><svg class="arrow" aria-hidden="true"><use href="#chevron"/></svg></button>
+            <button id="op-add-btn" data-op="add" aria-label="Ajouter" title="Ajouter" aria-pressed="true"><span class="disc"><svg aria-hidden="true"><use href="#plus"/></svg></span></button>
+            <button id="op-sub-btn" data-op="sub" aria-label="Creuser" title="Creuser" aria-pressed="false"><span class="disc"><svg aria-hidden="true"><use href="#moins"/></svg></span></button>
+          </div>
+          <div data-rail="paint" hidden>
+            <button id="profile-btn" data-sheet="profile" aria-label="Texture"><canvas width="112" height="88" aria-hidden="true"></canvas><svg class="arrow" aria-hidden="true"><use href="#chevron"/></svg></button>
+            <button class="tool" data-snap="surface"><svg aria-hidden="true"><use href="#surface"/></svg>Surface</button>
+            <button class="tool" data-snap="air"><svg aria-hidden="true"><use href="#air"/></svg>Air</button>
+          </div>
+          <div data-rail="coat" hidden>
+            <button class="tool" id="coat-ch-tint" data-channel="applyTint"><svg aria-hidden="true"><use href="#goutte"/></svg>Teinte</button>
+            <button class="tool" id="coat-ch-finish" data-channel="applyFinish"><svg aria-hidden="true"><use href="#matiere"/></svg>Matière</button>
+            <button class="tool" id="coat-ch-style" data-channel="applyStyle"><svg aria-hidden="true"><use href="#texture"/></svg>Texture</button>
+          </div>
+          <div data-rail="effects" hidden>
+            <button id="movement-btn" data-sheet="movement" aria-label="Mouvement"><svg aria-hidden="true"><use href="#air"/></svg><svg class="arrow" aria-hidden="true"><use href="#chevron"/></svg></button>
+            <button id="effects-pause" class="tool" data-pause><svg aria-hidden="true"><use href="#pause"/></svg><span>Pause</span></button>
+            <button id="intensity-btn" class="tool" data-sheet="intensity"><svg aria-hidden="true"><use href="#curseurs"/></svg><span>70 %</span></button>
+          </div>
+          <div data-rail="assembly" hidden>
+            <button id="catalog-btn" data-sheet="catalog" aria-label="Catalogue"><canvas width="112" height="88" aria-hidden="true"></canvas><span hidden></span><svg class="arrow" aria-hidden="true"><use href="#chevron"/></svg></button>
+            <button id="asm-tool-stamp" class="tool" data-assembly="stamp"><svg aria-hidden="true"><use href="#placer"/></svg>Placer</button>
+            <button id="asm-tool-select" class="tool" data-assembly="select" aria-label="Sélectionner"><svg aria-hidden="true"><use href="#selection"/></svg>Sélect.</button>
+            <button class="tool" id="asm-settings" data-sheet="tool" aria-label="Réglages des objets"><svg aria-hidden="true"><use href="#pile"/></svg><span>Série</span></button>
+          </div>
+          <div data-rail="parts" hidden>
+            <button class="tool" data-sheet="parts" aria-label="Liste des formes"><svg aria-hidden="true"><use href="#liste"/></svg>Liste</button>
+            <button class="tool" data-parts="all" aria-label="Tout sélectionner"><svg aria-hidden="true"><use href="#grouper"/></svg>Tout</button>
+            <button class="tool" data-parts="none" aria-label="Désélectionner tout"><svg aria-hidden="true"><use href="#croix"/></svg>Aucun</button>
+          </div>
+          <div data-rail="logic" hidden>
+            <button id="gadget-btn" data-sheet="gadget" aria-label="Gadgets"><svg aria-hidden="true"><use href="#zone"/></svg><svg class="arrow" aria-hidden="true"><use href="#chevron"/></svg></button>
+            <button id="logic-add" class="tool"><svg aria-hidden="true"><use href="#plus"/></svg>Ajouter</button>
+            <button id="logic-select" class="tool" aria-label="Sélectionner"><svg aria-hidden="true"><use href="#selection"/></svg>Sélect.</button>
+            <button id="logic-link" class="tool"><svg aria-hidden="true"><use href="#relier"/></svg>Relier</button>
+            <button id="logic-test-btn" class="tool"><svg aria-hidden="true"><use href="#lecture"/></svg><span>Tester</span></button>
+          </div>
+        </div>
+        <div id="rail-brush">
+          <label class="track">
+            <input id="rail-radius" type="range" min="0" max="100" step="0.1" value="50" aria-label="Rayon du pinceau" aria-orientation="vertical" />
+            <span id="radius-feedback" aria-hidden="true"></span>
+          </label>
+          <button id="radius-btn" data-sheet="radius" aria-label="Régler le rayon">0,46</button>
+          <button id="color-btn" data-sheet="color" aria-label="Couleur"><i></i></button>
+        </div>
+        <button id="compact-tool" data-sheet="tool" aria-label="Réglages de l’outil"><svg aria-hidden="true"><use href="#curseurs"/></svg></button>
+      </aside>
+
+      <button id="capacity-warning" class="floating" data-sheet="settings" hidden></button>
+      <section id="play-hud-banner" class="hidden" aria-label="Partie">
+        <div class="floating play-info">
+          <strong id="play-score"></strong>
+          <span id="play-checkpoint" class="hidden">Relais atteint</span>
+          <button id="play-pause" aria-label="Mettre le jeu en pause"><svg aria-hidden="true"><use href="#pause"/></svg></button>
+          <button id="play-mute-btn">Couper le son</button>
+        </div>
+        <div class="play-keys floating">ZQSD / WASD · Déplacer &nbsp; ⇧ · Courir &nbsp; Espace · Sauter &nbsp; R · Revenir</div>
+        <section id="pause-menu" class="floating" aria-label="Jeu en pause" hidden>
+          <h2>Jeu en pause</h2>
+          <button id="play-resume">Reprendre</button>
+          <button id="play-return">Revenir au relais</button>
+          <button id="play-swap">Inverser les commandes</button>
+        </section>
+        <div id="play-stick" aria-label="Déplacer le personnage" role="group"><div></div></div>
+        <div id="play-buttons">
+          <button id="play-reset" class="floating" aria-label="Revenir au relais"><svg aria-hidden="true"><use href="#relais"/></svg></button>
+          <button id="play-run" class="floating">Courir</button>
+          <button id="play-jump" class="floating">Sauter</button>
+        </div>
+      </section>
+
+      <section id="action-banner" class="floating" aria-label="Action en cours" hidden>
+        <span id="action-title"></span>
+        <select id="action-choices" aria-label="Gadgets superposés" hidden></select>
+        <button id="action-cancel"></button>
+        <button id="action-confirm" class="primary"></button>
+        <button id="action-mute" hidden></button>
+      </section>
+
+      <section id="object-dock" class="floating" aria-label="Actions sur les objets" hidden>
+        <button id="new-object-btn" class="object-primary"><svg aria-hidden="true"><use href="#plus"/></svg>Nouvel objet</button>
+        <button id="group-shapes-btn"><svg aria-hidden="true"><use href="#grouper"/></svg>Grouper</button>
+        <button id="edit-object-btn" hidden><svg aria-hidden="true"><use href="#crayon"/></svg><span>Modifier</span><small id="linked-count" hidden></small></button>
+        <button id="duplicate-object-btn" hidden><svg aria-hidden="true"><use href="#dupliquer"/></svg>Dupliquer</button>
+        <button id="my-objects-btn" data-sheet="library"><svg aria-hidden="true"><use href="#bibliotheque"/></svg>Mes objets</button>
+      </section>
+      <section id="group-dock" class="floating" aria-label="Sélection à regrouper" hidden>
+        <button id="group-list-btn" data-sheet="parts"><svg aria-hidden="true"><use href="#liste"/></svg>Formes</button>
+        <button id="cancel-group-btn">Annuler</button>
+        <button id="confirm-group-btn" class="object-primary" disabled>Grouper</button>
+      </section>
+      <section id="studio-sidebar" class="floating" aria-labelledby="sheet-title" hidden>
+        <header>
+          <div class="sheet-heading">
+            <h2 id="sheet-title"></h2>
+            <span id="transform-name"></span>
+          </div>
+          <button id="close-sheet" aria-label="Fermer la fiche"><svg aria-hidden="true"><use href="#croix"/></svg></button>
+        </header>
+        <div id="sheet-body">
+          <div data-pages="project" class="stack">
+            <button id="files-btn" class="row" aria-haspopup="dialog" aria-controls="files-dialog"><svg aria-hidden="true"><use href="#pile"/></svg>Fichiers et créations</button>
+            <div class="segments">
+              <button id="project-save">Enregistrer</button>
+              <button id="project-remix">Créer un remix</button>
+            </div>
+            <div class="segments">
+              <button id="project-import">Importer</button>
+              <button id="project-export">Exporter</button>
+            </div>
+            <label class="field">Scènes de départ<select id="preset-select"></select></label>
+            <p id="preset-description"></p>
+            <button id="reload-preset" class="row"><svg aria-hidden="true"><use href="#retour"/></svg>Recharger la scène de départ</button>
+          </div>
+          <div data-pages="settings" class="stack">
+            <button id="toggle-sidebar-btn" data-sheet="tool" class="row"><svg aria-hidden="true"><use href="#curseurs"/></svg>Réglages de l’outil</button>
+            <div class="field">Côté de la palette
+              <div class="segments" role="group" aria-label="Côté de la palette">
+                <button data-side="left">Gauche</button>
+                <button data-side="right">Droite</button>
+              </div>
+            </div>
+            <details id="camera-settings">
+              <summary>Caméra et gestes</summary>
+              <div>
+                <button class="row" id="reset-view-btn"><svg aria-hidden="true"><use href="#zone"/></svg>Recentrer la caméra</button>
+                <div class="segments">
+                  <button id="zoom-out" aria-label="Éloigner la caméra"><svg aria-hidden="true"><use href="#moins"/></svg></button>
+                  <button id="zoom-in" aria-label="Rapprocher la caméra"><svg aria-hidden="true"><use href="#plus"/></svg></button>
+                </div>
+                <div class="segments" role="group" aria-label="Orbite">
+                  <button id="orbit-left" title="Tourner à gauche">Gauche</button>
+                  <button id="orbit-up" title="Monter la caméra">Haut</button>
+                  <button id="orbit-down" title="Descendre la caméra">Bas</button>
+                  <button id="orbit-right" title="Tourner à droite">Droite</button>
+                </div>
+                <label class="field">Doigt et Pencil
+                  <select id="touch-profile">
+                    <option value="auto">Automatique</option>
+                    <option value="draw">Créer au doigt</option>
+                    <option value="view">Pencil et caméra</option>
+                  </select>
+                </label>
+                <label class="check"><input type="checkbox" id="constant-radius" /> Rayon constant au Pencil</label>
+                <label class="check"><input type="checkbox" id="pan-finger" /> En Vue, déplacer avec un doigt</label>
+                <label class="check"><input type="checkbox" id="offset-aim" /> Décaler la visée au doigt</label>
+                <label class="check"><input type="checkbox" id="confirm-placement" /> Confirmer chaque pose</label>
+                <button id="toggle-cursor" class="row"><svg aria-hidden="true"><use href="#zone"/></svg><span>Masquer l’empreinte</span></button>
+                <button id="toggle-hints" class="row"><svg aria-hidden="true"><use href="#goutte"/></svg><span>Masquer les conseils</span></button>
+              </div>
+            </details>
+            <details id="guide-menu">
+              <summary>Guides et animation</summary>
+              <div>
+                <div class="segments">
+                  <button id="guide-mirror-btn" title="Symétrie sur X (M)">Miroir</button>
+                  <button id="guide-grid-btn" title="Grille (G)">Grille</button>
+                </div>
+                <div class="segments">
+                  <button id="guide-kaleido-btn" title="Symétrie circulaire (K)">Rosace</button>
+                  <label class="count">Branches <input id="kaleido-count-input" type="number" inputmode="numeric" min="3" max="12" step="1" value="5" /></label>
+                </div>
+                <button class="row" id="guide-snap-btn" title="Suivre la surface (S)"><svg aria-hidden="true"><use href="#surface"/></svg>Suivre la surface</button>
+                <button class="row" id="guide-pause-btn" data-pause><svg aria-hidden="true"><use href="#pause"/></svg><span id="pause-label">Mettre en pause</span></button>
+              </div>
+            </details>
+            <details id="atmosphere-popover">
+              <summary id="toggle-atmo-btn">Ciel et lumière</summary>
+              <div>
+                <button class="row" id="guide-lighting-btn">Éclairage de travail</button>
+                <div class="segments" role="group" aria-label="Ambiances célestes">
+                  <button class="sky-theme-btn" data-theme="dusk">Crépuscule</button>
+                  <button class="sky-theme-btn" data-theme="dawn">Aube</button>
+                  <button class="sky-theme-btn" data-theme="daylight">Jour</button>
+                  <button class="sky-theme-btn" data-theme="biolum">Nuit</button>
+                </div>
+                <label class="slider-field" for="slider-sun-azimuth">
+                  <span>Direction du soleil<output id="val-sun-azimuth" for="slider-sun-azimuth"></output></span>
+                  <input id="slider-sun-azimuth" type="range" min="0" max="360" step="1" value="42" />
+                </label>
+                <label class="slider-field" for="slider-sun-elevation">
+                  <span>Hauteur du soleil<output id="val-sun-elevation" for="slider-sun-elevation"></output></span>
+                  <input id="slider-sun-elevation" type="range" min="6" max="86" step="1" value="34" />
+                </label>
+                <label class="slider-field" for="slider-sun-intensity">
+                  <span>Intensité<output id="val-sun-intensity" for="slider-sun-intensity"></output></span>
+                  <input id="slider-sun-intensity" type="range" min="0.25" max="1.9" step="0.01" value="1.12" />
+                </label>
+                <label class="slider-field" for="slider-fog-density">
+                  <span>Brume<output id="val-fog-density" for="slider-fog-density"></output></span>
+                  <input id="slider-fog-density" type="range" min="0" max="0.95" step="0.01" value="0.25" />
+                </label>
+                <label class="slider-field" for="slider-wind-strength">
+                  <span>Vent<output id="val-wind-strength" for="slider-wind-strength"></output></span>
+                  <input id="slider-wind-strength" type="range" min="0" max="1.8" step="0.01" value="0.9" />
+                </label>
+              </div>
+            </details>
+            <details id="thermometer-hud">
+              <summary title="Capacité de la scène">
+                <svg class="thermo-ring" viewBox="0 0 36 36" aria-hidden="true">
+                  <circle class="ring-bg" cx="18" cy="18" r="14.5" />
+                  <circle id="ring-splats" class="ring-fg" cx="18" cy="18" r="14.5" />
+                </svg>
+                <span>Capacité</span>
+                <canvas id="stat-percent" width="53" height="18" role="img"></canvas>
+                <canvas id="stat-fps" width="57" height="18" role="img"></canvas>
+              </summary>
+              <div class="scene-stats">
+                <strong id="stat-splats"></strong>
+                <span id="stat-splat-split"></span>
+                <span id="stat-edits"></span>
+                <span id="stat-sort"></span>
+              </div>
+            </details>
+            <details id="controls-hint">
+              <summary>Aide et raccourcis</summary>
+              <div>
+                <p>Retouchez le mode actif ou maintenez son icône pour ouvrir ses réglages. Touchez le décor pour fermer une fiche.</p>
+                <p>En mode Vue, un doigt tourne autour du jardin. Pincez à deux doigts pour zoomer ou glissez-les pour recadrer.</p>
+                <p>Souris · Clic droit ou Alt pour tourner, bouton du milieu pour déplacer, molette pour zoomer. Maj et molette ajustent le rayon.</p>
+                <p>1 à 6 · Outils<br />X · Ajouter ou creuser<br />M · Miroir &nbsp; K · Rosace<br />S · Surface &nbsp; G · Grille<br />Espace · Pause<br />Maj et glisser · Hauteur</p>
+                <p>⌘ ou Ctrl et Z · Annuler<br />Avec Maj · Rétablir<br />⌘ ou Ctrl et S · Fichiers<br />Échap · Fermer ou interrompre</p>
+                <label class="check"><input id="tab-play" type="checkbox" /> Tab pour jouer depuis la scène</label>
+              </div>
+            </details>
+          </div>
+
+          <div id="primitive-grid" data-pages="shape" class="cards" role="group" aria-label="Formes">
+            <button class="prim-btn" id="prim-sphere-btn" data-prim="sphere"><canvas width="112" height="88" aria-hidden="true"></canvas>Sphère</button>
+            <button class="prim-btn" id="prim-box-btn" data-prim="box"><canvas width="112" height="88" aria-hidden="true"></canvas>Cube</button>
+            <button class="prim-btn" id="prim-cylinder-btn" data-prim="cylinder"><canvas width="112" height="88" aria-hidden="true"></canvas>Cylindre</button>
+            <button class="prim-btn" id="prim-capsule-btn" data-prim="capsule"><canvas width="112" height="88" aria-hidden="true"></canvas>Capsule</button>
+            <button class="prim-btn" id="prim-torus-btn" data-prim="torus"><canvas width="112" height="88" aria-hidden="true"></canvas>Anneau</button>
+          </div>
+          <div id="profile-list" data-pages="profile" class="cards" role="group" aria-label="Textures"></div>
+          <div id="effect-list" data-pages="movement" class="stack tight" role="group" aria-label="Mouvements"></div>
+          <div data-pages="library" class="stack" id="object-library">
+            <button class="row" data-create-object><svg aria-hidden="true"><use href="#plus"/></svg>Nouvel objet</button>
+            <p id="object-library-info" role="status"></p>
+            <div id="object-library-list" class="stack tight"></div>
+          </div>
+          <div data-pages="parts" class="stack">
+            <p id="part-count" class="advice" role="status"></p>
+            <div class="segments">
+              <button data-parts="all">Tout</button>
+              <button data-parts="none">Aucun</button>
+            </div>
+            <div id="part-list" class="stack tight" role="group" aria-label="Éléments à regrouper"></div>
+          </div>
+          <div data-pages="catalog" class="stack">
+            <button class="row" data-sheet="library"><svg aria-hidden="true"><use href="#bibliotheque"/></svg>Mes objets</button>
+            <div id="blueprint-list" class="cards" role="group" aria-label="Catalogue d’objets"></div>
+            <p id="catalog-cost"></p>
+          </div>
+          <div data-pages="radius" class="precise">
+            <button id="radius-minus" aria-label="Réduire le rayon"><svg aria-hidden="true"><use href="#moins"/></svg></button>
+            <input id="radius-input" type="text" inputmode="decimal" aria-label="Rayon précis" autocomplete="off" />
+            <button id="radius-plus" aria-label="Augmenter le rayon"><svg aria-hidden="true"><use href="#plus"/></svg></button>
+          </div>
+
+          <p id="brush-hint" class="advice" data-pages="sculpt paint coat effects"></p>
+          <div id="panel-sculpt" class="stack" data-pages="sculpt">
+            <div class="field">Volume
+              <div class="segments" role="group" aria-label="Volume">
+                <button data-op="add">Ajouter</button>
+                <button data-op="sub">Creuser</button>
+              </div>
+            </div>
+            <label class="field">Forme<select id="shape-select"></select></label>
+            <div class="field">Application
+              <div class="segments" role="group" aria-label="Application">
+                <button id="app-smear-btn" data-application="smear">En continu</button>
+                <button id="app-stamp-btn" data-application="stamp">Tampon</button>
+              </div>
+            </div>
+          </div>
+          <div id="panel-paint" class="stack" data-pages="paint">
+            <div class="field">Tracé
+              <div class="segments" role="group" aria-label="Tracé">
+                <button data-snap="surface">Surface</button>
+                <button data-snap="air">Air</button>
+              </div>
+            </div>
+            <label class="field">Texture<select id="paint-profile"></select></label>
+          </div>
+          <div id="panel-coat" data-pages="coat" class="field">Ce qui change
+            <div class="segments checks" role="group" aria-label="Ce qui change">
+              <button data-channel="applyTint">Teinte</button>
+              <button data-channel="applyFinish">Matière</button>
+              <button data-channel="applyStyle">Texture</button>
+            </div>
+          </div>
+          <label id="panel-effects" class="field" data-pages="effects">Mouvement<select id="effect-select"></select></label>
+          <div id="section-brush-radius" data-pages="sculpt paint coat effects radius">
+            <label class="slider-field" for="slider-radius">
+              <span>Rayon<output id="val-radius" for="slider-radius"></output></span>
+              <input id="slider-radius" type="range" min="0.08" max="2.2" step="0.01" value="0.46" />
+            </label>
+          </div>
+          <button id="radius-reset" class="row" data-pages="radius"><svg aria-hidden="true"><use href="#retour"/></svg>Revenir à 0,46</button>
+          <div data-pages="sculpt">
+            <label class="slider-field" for="slider-blend">
+              <span>Fusion<output id="val-blend" for="slider-blend"></output></span>
+              <input id="slider-blend" type="range" min="0.02" max="0.85" step="0.01" value="0.24" />
+            </label>
+          </div>
+          <div class="stack" data-pages="paint">
+            <label class="slider-field" for="slider-anisotropy">
+              <span>Étirement<output id="val-anisotropy" for="slider-anisotropy"></output></span>
+              <input id="slider-anisotropy" type="range" min="0.5" max="2.8" step="0.01" value="1.25" />
+            </label>
+            <label class="slider-field" for="slider-opacity">
+              <span>Opacité<output id="val-opacity" for="slider-opacity"></output></span>
+              <input id="slider-opacity" type="range" min="0.15" max="1.0" step="0.01" value="0.96" />
+            </label>
+          </div>
+          <div class="stack" data-pages="effects intensity">
+            <label class="slider-field" for="slider-effect-amt">
+              <span>Intensité<output id="val-effect-amt" for="slider-effect-amt"></output></span>
+              <input id="slider-effect-amt" type="range" min="0.1" max="1.4" step="0.01" value="0.7" />
+            </label>
+            <label class="slider-field" for="slider-hue-cycle">
+              <span>Cycle des couleurs<output id="val-hue-cycle" for="slider-hue-cycle"></output></span>
+              <input id="slider-hue-cycle" type="range" min="0" max="1" step="0.01" value="0" />
+            </label>
+            <button class="row" data-pause><svg aria-hidden="true"><use href="#pause"/></svg><span>Mettre en pause</span></button>
+            <button class="row" id="clear-effects">Effacer les effets au pinceau</button>
+          </div>
+          <div class="stack" id="panel-assembly" data-pages="assembly transform">
+            <div class="object-shortcuts">
+              <button data-create-object><svg aria-hidden="true"><use href="#plus"/></svg>Nouvel objet</button>
+              <button data-start-group><svg aria-hidden="true"><use href="#grouper"/></svg>Grouper</button>
+              <button data-sheet="library"><svg aria-hidden="true"><use href="#bibliotheque"/></svg>Mes objets</button>
+            </div>
+            <p id="asm-helper-text" class="advice"></p>
+            <div class="field">Action
+              <div class="segments" role="group" aria-label="Action">
+                <button data-assembly="stamp">Placer</button>
+                <button data-assembly="select">Sélectionner</button>
+              </div>
+            </div>
+            <div class="stack" id="placement-options">
+              <label class="field">Prochain objet<select id="catalog-select"></select></label>
+              <div class="field">Série
+                <div class="segments" role="group" aria-label="Placement">
+                  <button data-series="drag">Glisser</button>
+                  <button data-series="points">Deux points</button>
+                </div>
+              </div>
+              <label class="slider-field" for="slider-multiclone-count">
+                <span>Copies<output id="val-multiclone-count" for="slider-multiclone-count"></output></span>
+                <input id="slider-multiclone-count" type="range" min="1" max="10" step="1" value="4" />
+              </label>
+              <label class="slider-field" for="slider-clone-arc">
+                <span>Courbure<output id="val-clone-arc" for="slider-clone-arc"></output></span>
+                <input id="slider-clone-arc" type="range" min="-0.6" max="1.8" step="0.01" value="0.45" />
+              </label>
+            </div>
+            <div class="stack" id="selection-options">
+              <label class="field">Objets de la scène<select id="clone-select"></select></label>
+              <div class="segments" role="group" aria-label="Déplacement">
+                <button data-plane="floor">Sol</button>
+                <button data-plane="view">Plan de vue</button>
+              </div>
+              <div id="selected-clone-bar" class="stack">
+                <p class="advice" id="linked-object-info"></p>
+                <div class="segments">
+                  <button id="edit-model-btn">Modifier</button>
+                  <button id="copy-model-btn">Dupliquer</button>
+                </div>
+                <label class="field" id="clone-tag-field">Étiquette
+                  <input id="clone-tag" type="text" maxlength="32" placeholder="Ex. lanterne" />
+                </label>
+                <button class="danger" id="delete-clone-btn">Supprimer cet objet</button>
+              </div>
+            </div>
+            <div id="transform-options" class="stack">
+              <strong id="selected-clone-label"></strong>
+              <div class="scale-fields" role="group" aria-label="Taille sur trois axes">
+                <div class="scale-title"><span>Taille</span><span id="scale-hint"></span></div>
+                <div class="scale-axis">
+                  <button type="button" data-scale-field="scale" aria-label="Poignée sur tous les axes" aria-pressed="true">Tout</button>
+                  <input id="slider-clone-scale" type="range" min="0.2" max="3.5" step="0.01" value="0.9" aria-label="Taille globale" />
+                  <output id="val-clone-scale" class="sr-only" for="slider-clone-scale"></output>
+                  <label class="pose-value">
+                    <input id="clone-scale-value" inputmode="decimal" type="text" aria-label="Taille exacte" autocomplete="off" />
+                    <span aria-hidden="true">×</span>
+                  </label>
+                </div>
+                <div class="scale-axis">
+                  <button type="button" data-scale-field="scaleX" aria-label="Limiter la poignée à l’axe X" aria-pressed="false">X</button>
+                  <input id="slider-clone-scale-x" type="range" min="0.2" max="3.5" step="0.01" value="1" aria-label="Taille X" />
+                  <output id="val-clone-scale-x" class="sr-only" for="slider-clone-scale-x"></output>
+                  <label class="pose-value">
+                    <input id="clone-scale-x-value" inputmode="decimal" type="text" aria-label="Taille X exacte" autocomplete="off" />
+                    <span aria-hidden="true">×</span>
+                  </label>
+                </div>
+                <div class="scale-axis">
+                  <button type="button" data-scale-field="scaleY" aria-label="Limiter la poignée à l’axe Y" aria-pressed="false">Y</button>
+                  <input id="slider-clone-scale-y" type="range" min="0.2" max="3.5" step="0.01" value="1" aria-label="Taille Y" />
+                  <output id="val-clone-scale-y" class="sr-only" for="slider-clone-scale-y"></output>
+                  <label class="pose-value">
+                    <input id="clone-scale-y-value" inputmode="decimal" type="text" aria-label="Taille Y exacte" autocomplete="off" />
+                    <span aria-hidden="true">×</span>
+                  </label>
+                </div>
+                <div class="scale-axis">
+                  <button type="button" data-scale-field="scaleZ" aria-label="Limiter la poignée à l’axe Z" aria-pressed="false">Z</button>
+                  <input id="slider-clone-scale-z" type="range" min="0.2" max="3.5" step="0.01" value="1" aria-label="Taille Z" />
+                  <output id="val-clone-scale-z" class="sr-only" for="slider-clone-scale-z"></output>
+                  <label class="pose-value">
+                    <input id="clone-scale-z-value" inputmode="decimal" type="text" aria-label="Taille Z exacte" autocomplete="off" />
+                    <span aria-hidden="true">×</span>
+                  </label>
+                </div>
+              </div>
+              <div class="rotation-fields" role="group" aria-label="Rotation sur trois axes">
+                <span>Rotation</span>
+                <div class="rotation-axis">
+                  <label for="slider-clone-rot-x">X</label>
+                  <input id="slider-clone-rot-x" type="range" min="-180" max="180" step="0.1" value="0" aria-label="Rotation X" />
+                  <output id="val-clone-rot-x" class="sr-only" for="slider-clone-rot-x"></output>
+                  <label class="pose-value">
+                    <input id="clone-rot-x-value" inputmode="decimal" type="text" aria-label="Angle X en degrés" autocomplete="off" />
+                    <span aria-hidden="true">°</span>
+                  </label>
+                </div>
+                <div class="rotation-axis">
+                  <label for="slider-clone-rot">Y</label>
+                  <input id="slider-clone-rot" type="range" min="0" max="360" step="0.1" value="0" aria-label="Rotation Y" />
+                  <output id="val-clone-rot" class="sr-only" for="slider-clone-rot"></output>
+                  <label class="pose-value">
+                    <input id="clone-rot-value" inputmode="decimal" type="text" aria-label="Angle Y en degrés" autocomplete="off" />
+                    <span aria-hidden="true">°</span>
+                  </label>
+                </div>
+                <div class="rotation-axis">
+                  <label for="slider-clone-rot-z">Z</label>
+                  <input id="slider-clone-rot-z" type="range" min="-180" max="180" step="0.1" value="0" aria-label="Rotation Z" />
+                  <output id="val-clone-rot-z" class="sr-only" for="slider-clone-rot-z"></output>
+                  <label class="pose-value">
+                    <input id="clone-rot-z-value" inputmode="decimal" type="text" aria-label="Angle Z en degrés" autocomplete="off" />
+                    <span aria-hidden="true">°</span>
+                  </label>
+                </div>
+              </div>
+              <div class="logic-vector" id="object-position">
+                <span>Position</span>
+                <label>X<input type="number" step="0.01" data-axis="X" aria-label="Position X" /></label>
+                <label>Y<input type="number" step="0.01" data-axis="Y" aria-label="Position Y" /></label>
+                <label>Z<input type="number" step="0.01" data-axis="Z" aria-label="Position Z" /></label>
+              </div>
+              <button id="reset-transform-btn" class="row"><svg aria-hidden="true"><use href="#retour"/></svg>Taille 1 × et rotation 0°</button>
+              <label id="clone-tint-field" class="slider-field" for="slider-clone-tint">
+                <span>Teinte<output id="val-clone-tint" for="slider-clone-tint"></output></span>
+                <input id="slider-clone-tint" type="range" min="0" max="0.85" step="0.01" value="0" />
+              </label>
+            </div>
+          </div>
+
+          <div data-pages="logic gadget"><div id="panel-logic" class="stack" aria-label="Logique de la scène"></div></div>
+
+          <details id="section-pigment" data-pages="sculpt paint coat assembly color">
+            <summary>Couleur et mélangeur</summary>
+            <div>
+              <div id="swatch-grid" role="group" aria-label="Nuancier">
+                <label class="custom-color" title="Teinte personnalisée">
+                  <i><svg aria-hidden="true"><use href="#plus"/></svg></i>
+                  <input id="input-color-hex" type="color" value="#d47c4b" aria-label="Teinte personnalisée" />
+                </label>
+              </div>
+              <p id="pigment-name"></p>
+              <details id="mixer">
+                <summary>Mélangeur</summary>
+                <div>
+                  <div class="mixer-wheel">
+                    <canvas id="mixer-wheel" width="100" height="100" aria-label="Mélange des pigments"></canvas>
+                    <span id="mixer-status"></span>
+                  </div>
+                  <div class="segments">
+                    <button id="mixer-add-btn">Ajouter une goutte</button>
+                    <button id="mixer-spin-btn">Mélanger</button>
+                  </div>
+                  <button id="mixer-reset-btn"><svg aria-hidden="true"><use href="#retour"/></svg>Réinitialiser</button>
+                </div>
+              </details>
+              <label class="slider-field" for="slider-jitter">
+                <span>Variation des couleurs<output id="val-jitter" for="slider-jitter"></output></span>
+                <input id="slider-jitter" type="range" min="0" max="0.45" step="0.01" value="0.08" />
+              </label>
+            </div>
+          </details>
+          <details id="section-coat-material" data-pages="sculpt paint coat">
+            <summary>Matière</summary>
+            <div>
+              <label class="slider-field" for="slider-wax-metal">
+                <span>Cire · Argile · Métal<output id="val-wax-metal" for="slider-wax-metal"></output></span>
+                <input id="slider-wax-metal" type="range" min="-1" max="1" step="0.01" value="0" />
+              </label>
+              <label class="slider-field" for="slider-roughness">
+                <span>Rugosité<output id="val-roughness" for="slider-roughness"></output></span>
+                <input id="slider-roughness" type="range" min="0.06" max="1" step="0.01" value="0.58" />
+              </label>
+              <label class="slider-field" for="slider-glow">
+                <span>Lueur<output id="val-glow" for="slider-glow"></output></span>
+                <input id="slider-glow" type="range" min="0" max="1" step="0.01" value="0" />
+              </label>
+            </div>
+          </details>
+          <details id="section-style-flecks" data-pages="sculpt paint coat">
+            <summary>Texture</summary>
+            <div>
+              <label class="field">Profil<select id="style-profile"></select></label>
+              <label class="slider-field" for="slider-looseness">
+                <span>Épaisseur<output id="val-looseness" for="slider-looseness"></output></span>
+                <input id="slider-looseness" type="range" min="0.7" max="1.85" step="0.01" value="1.0" />
+              </label>
+              <label class="slider-field" for="slider-ruffle">
+                <span>Relief<output id="val-ruffle" for="slider-ruffle"></output></span>
+                <input id="slider-ruffle" type="range" min="0" max="1" step="0.01" value="0.12" />
+              </label>
+            </div>
+          </details>
+          <details id="detail-settings" data-pages="sculpt">
+            <summary>Précision de la scène</summary>
+            <div>
+              <label class="slider-field" for="slider-detail">
+                <span>Précision<output id="val-detail" for="slider-detail"></output></span>
+                <input id="slider-detail" type="range" min="0.4" max="1.55" step="0.01" value="1" />
+              </label>
+              <p>Toute la sculpture est recalculée au relâchement. Une précision élevée prend davantage de place.</p>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <dialog id="decision-dialog" aria-labelledby="decision-title" aria-describedby="decision-description">
+        <h2 id="decision-title"></h2>
+        <p id="decision-description"></p>
+        <form method="dialog">
+          <button value="cancel" autofocus>Annuler</button>
+          <button value="alternate"></button>
+          <button value="accept"></button>
+        </form>
+      </dialog>
       <dialog id="files-dialog" aria-labelledby="files-title">
         <header class="files-header">
-          <h2 id="files-title">Fichiers</h2>
+          <h2 id="files-title">Fichiers et créations</h2>
           <button type="button" id="close-files" class="icon-btn" aria-label="Fermer">
             <svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8"><path d="M4 4l12 12M16 4 4 16"/></svg>
           </button>
@@ -166,7 +652,7 @@
           <div class="file-tools">
             <section>
               <h3>Scène actuelle</h3>
-              <label>Nom<input id="project-name" maxlength="100" autocomplete="off" /></label>
+              <label>Nom<input id="project-name" required maxlength="100" autocomplete="off" /></label>
               <label>Auteur<input id="project-author" maxlength="80" placeholder="Facultatif" autocomplete="off" /></label>
               <div class="file-buttons">
                 <button type="button" id="save-scene" class="chip-btn primary">Enregistrer</button>
@@ -202,7 +688,7 @@
               <h3>Mes créations</h3>
               <span id="library-count"></span>
             </div>
-            <p>Enregistrées dans ce navigateur sur cet appareil.</p>
+            <p>Les copies restent dans ce navigateur, à cette adresse. Exportez le JSON pour emporter votre projet.</p>
             <div id="creation-list"></div>
           </section>
         </div>
@@ -210,433 +696,41 @@
       </dialog>
       <div id="drop-hint" class="hidden">Déposez une scène JSON ou un scan 3D</div>
       <div id="studio-message" role="status" class="hidden"></div>
-
-      <!-- Bandeau flottant actif en Mode Play / Possess -->
-      <section id="play-hud-banner" class="hidden" aria-label="Contrôles du personnage en mode Possession">
-        <div class="play-badge">
-          <span class="pulse-dot"></span>
-          <strong id="play-score" aria-live="polite">En jeu</strong>
-          <span id="play-checkpoint" class="hidden">Relais activé</span>
-        </div>
-        <div class="play-keys">
-          <span><kbd>ZQSD</kbd> / <kbd>WASD</kbd> Marcher</span>
-          <span><kbd>Espace</kbd> Saut &amp; Double-Saut</span>
-          <span><kbd>Shift</kbd> Sprint</span>
-          <span><kbd>Glisser Souris</kbd> Caméra</span>
-          <span><kbd>R</kbd> Revenir</span>
-        </div>
-        <button id="play-mute-btn" class="mini-pill-btn" type="button">Couper le son</button>
-        <button id="unpossess-btn" class="mini-pill-btn active" type="button">
-          Retour (Tab)
-        </button>
-      </section>
-
-      <!-- Popover flottant Gadget Sun & Sky + Fog -->
-      <section id="atmosphere-popover" class="hidden" aria-label="Ciel et lumière">
-        <div class="section-header">
-          <h2>Lumière</h2>
-          <button id="guide-lighting-btn" class="mini-pill-btn" type="button" title="Éclairage neutre d'édition">
-            Studio
-          </button>
-        </div>
-
-        <div class="sky-theme-grid" role="radiogroup" aria-label="Ambiances célestes">
-          <button class="sky-theme-btn active" type="button" data-theme="dusk">Crépuscule</button>
-          <button class="sky-theme-btn" type="button" data-theme="dawn">Aube</button>
-          <button class="sky-theme-btn" type="button" data-theme="daylight">Jour</button>
-          <button class="sky-theme-btn" type="button" data-theme="biolum">Nuit</button>
-        </div>
-
-        <div class="slider-stack">
-          <label class="slider-field" for="slider-sun-azimuth">
-            <div class="slider-meta">
-              <span>Direction du soleil</span>
-              <output id="val-sun-azimuth" for="slider-sun-azimuth">42°</output>
-            </div>
-            <input id="slider-sun-azimuth" type="range" min="0" max="360" step="2" value="42" />
-          </label>
-
-          <label class="slider-field" for="slider-sun-elevation">
-            <div class="slider-meta">
-              <span>Hauteur du soleil</span>
-              <output id="val-sun-elevation" for="slider-sun-elevation">34°</output>
-            </div>
-            <input id="slider-sun-elevation" type="range" min="6" max="86" step="1" value="34" />
-          </label>
-
-          <label class="slider-field" for="slider-sun-intensity">
-            <div class="slider-meta">
-              <span>Intensité</span>
-              <output id="val-sun-intensity" for="slider-sun-intensity">112%</output>
-            </div>
-            <input id="slider-sun-intensity" type="range" min="0.25" max="1.9" step="0.05" value="1.12" />
-          </label>
-
-          <label class="slider-field" for="slider-fog-density">
-            <div class="slider-meta">
-              <span>Brume</span>
-              <output id="val-fog-density" for="slider-fog-density">25%</output>
-            </div>
-            <input id="slider-fog-density" type="range" min="0" max="0.95" step="0.02" value="0.25" />
-          </label>
-
-          <label class="slider-field" for="slider-wind-strength">
-            <div class="slider-meta">
-              <span>Vent</span>
-              <output id="val-wind-strength" for="slider-wind-strength">90%</output>
-            </div>
-            <input id="slider-wind-strength" type="range" min="0" max="1.8" step="0.05" value="0.9" />
-          </label>
-        </div>
-      </section>
-
-      <!-- Palette latérale gauche -->
-      <aside id="studio-sidebar" aria-label="Paramètres de l'outil">
-        <!-- 1. Panneau Sculpt SDF -->
-        <section id="panel-sculpt" class="tool-section">
-          <div class="section-header">
-            <h2>Forme</h2>
-          </div>
-
-          <div class="segmented-row" role="group" aria-label="Opération booléenne">
-            <button id="op-add-btn" class="seg-btn active" type="button">
-              <span class="dot-indicator add"></span>
-              Ajouter
-            </button>
-            <button id="op-sub-btn" class="seg-btn subtract-variant" type="button">
-              <span class="dot-indicator sub"></span>
-              Creuser
-            </button>
-          </div>
-
-          <div class="segmented-row compact" role="group" aria-label="Geste d'application">
-            <button id="app-smear-btn" class="seg-btn active" type="button">En continu</button>
-            <button id="app-stamp-btn" class="seg-btn" type="button">Tampon</button>
-          </div>
-
-          <div id="primitive-grid" class="primitive-grid" role="radiogroup" aria-label="Formes">
-            <button id="prim-sphere-btn" class="prim-btn active" type="button" data-prim="sphere" title="Sphère">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                <circle cx="12" cy="12" r="7.5" />
-                <ellipse cx="12" cy="12" rx="7.5" ry="3" />
-              </svg>
-              <span>Sphère</span>
-            </button>
-            <button id="prim-box-btn" class="prim-btn" type="button" data-prim="box" title="Cube adouci">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                <rect x="5" y="5" width="14" height="14" rx="2.5" />
-              </svg>
-              <span>Cube</span>
-            </button>
-            <button id="prim-cylinder-btn" class="prim-btn" type="button" data-prim="cylinder" title="Cylindre">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                <ellipse cx="12" cy="6.5" rx="6.5" ry="2.5" />
-                <path d="M5.5 6.5v11c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-11" />
-              </svg>
-              <span>Cylindre</span>
-            </button>
-            <button id="prim-capsule-btn" class="prim-btn" type="button" data-prim="capsule" title="Capsule">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                <rect x="7" y="3.5" width="10" height="17" rx="5" />
-              </svg>
-              <span>Capsule</span>
-            </button>
-            <button id="prim-torus-btn" class="prim-btn" type="button" data-prim="torus" title="Anneau / Tore">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                <ellipse cx="12" cy="12" rx="8" ry="5.2" />
-                <ellipse cx="12" cy="12" rx="3.4" ry="1.8" />
-              </svg>
-              <span>Anneau</span>
-            </button>
-          </div>
-
-          <div class="slider-stack">
-            <label class="slider-field" for="slider-blend">
-              <div class="slider-meta">
-                <span>Fusion</span>
-                <output id="val-blend" for="slider-blend">0.24</output>
-              </div>
-              <input id="slider-blend" type="range" min="0.02" max="0.85" step="0.02" value="0.24" />
-            </label>
-
-            <label class="slider-field" for="slider-detail">
-              <div class="slider-meta">
-                <span>Précision</span>
-                <output id="val-detail" for="slider-detail">1.05×</output>
-              </div>
-              <input id="slider-detail" type="range" min="0.65" max="1.55" step="0.05" value="1.05" />
-            </label>
-          </div>
-        </section>
-
-        <!-- 2. Panneau Paint 3D -->
-        <section id="panel-paint" class="tool-section hidden">
-          <div class="section-header">
-            <h2>Trait</h2>
-            <span class="section-hint" id="paint-snap-badge">Sur la surface</span>
-          </div>
-
-          <div class="slider-stack">
-            <label class="slider-field" for="slider-anisotropy">
-              <div class="slider-meta">
-                <span>Étirement</span>
-                <output id="val-anisotropy" for="slider-anisotropy">1.25×</output>
-              </div>
-              <input id="slider-anisotropy" type="range" min="0.5" max="2.8" step="0.05" value="1.25" />
-            </label>
-
-            <label class="slider-field" for="slider-opacity">
-              <div class="slider-meta">
-                <span>Opacité</span>
-                <output id="val-opacity" for="slider-opacity">96%</output>
-              </div>
-              <input id="slider-opacity" type="range" min="0.15" max="1.0" step="0.02" value="0.96" />
-            </label>
-          </div>
-        </section>
-
-        <!-- 3. Panneau Pinceau Coat & Style -->
-        <section id="panel-coat" class="tool-section hidden">
-          <div class="section-header">
-            <h2>Modifier</h2>
-          </div>
-          <div class="channel-row" role="group" aria-label="Propriétés à modifier">
-            <button id="coat-ch-tint" class="channel-chip active" type="button">Teinte</button>
-            <button id="coat-ch-finish" class="channel-chip active" type="button">Matière</button>
-            <button id="coat-ch-style" class="channel-chip" type="button">Texture</button>
-          </div>
-        </section>
-
-        <!-- 4. Panneau Effects Mode (GPU) -->
-        <section id="panel-effects" class="tool-section hidden">
-          <div class="section-header">
-            <h2>Mouvement</h2>
-          </div>
-          <div id="effect-list" class="profile-list" role="radiogroup" aria-label="Mouvements"></div>
-
-          <div class="slider-stack">
-            <label class="slider-field" for="slider-effect-amt">
-              <div class="slider-meta">
-                <span>Intensité</span>
-                <output id="val-effect-amt" for="slider-effect-amt">70%</output>
-              </div>
-              <input id="slider-effect-amt" type="range" min="0.1" max="1.4" step="0.05" value="0.7" />
-            </label>
-
-            <label class="slider-field" for="slider-hue-cycle">
-              <div class="slider-meta">
-                <span>Cycle des couleurs</span>
-                <output id="val-hue-cycle" for="slider-hue-cycle">0%</output>
-              </div>
-              <input id="slider-hue-cycle" type="range" min="0" max="1" step="0.02" value="0" />
-            </label>
-          </div>
-        </section>
-
-        <!-- 5. Panneau Assembly & Multi-Clone (Phase 3) -->
-        <section id="panel-assembly" class="tool-section hidden">
-          <div class="section-header">
-            <h2>Objets</h2>
-          </div>
-
-          <div class="segmented-row compact" role="group" aria-label="Outil de placement">
-            <button id="asm-tool-stamp" class="seg-btn active" type="button">Placer</button>
-            <button id="asm-tool-select" class="seg-btn" type="button">Sélectionner</button>
-          </div>
-
-          <p id="asm-helper-text" class="mode-helper"></p>
-
-          <div id="blueprint-list" class="profile-list" role="radiogroup" aria-label="Catalogue d'Éléments"></div>
-
-          <div class="slider-stack">
-            <label class="slider-field" for="slider-multiclone-count">
-              <div class="slider-meta">
-                <span>Copies</span>
-                <output id="val-multiclone-count" for="slider-multiclone-count">4×</output>
-              </div>
-              <input id="slider-multiclone-count" type="range" min="1" max="10" step="1" value="4" />
-            </label>
-
-            <label class="slider-field" for="slider-clone-arc">
-              <div class="slider-meta">
-                <span>Courbure</span>
-                <output id="val-clone-arc" for="slider-clone-arc">+0.45m</output>
-              </div>
-              <input id="slider-clone-arc" type="range" min="-0.6" max="1.8" step="0.05" value="0.45" />
-            </label>
-
-            <label class="slider-field" for="slider-clone-scale">
-              <div class="slider-meta">
-                <span>Taille</span>
-                <output id="val-clone-scale" for="slider-clone-scale">0.90×</output>
-              </div>
-              <input id="slider-clone-scale" type="range" min="0.4" max="2.0" step="0.05" value="0.9" />
-            </label>
-
-            <label class="slider-field" for="slider-clone-rot">
-              <div class="slider-meta">
-                <span>Rotation</span>
-                <output id="val-clone-rot" for="slider-clone-rot">0°</output>
-              </div>
-              <input id="slider-clone-rot" type="range" min="0" max="360" step="15" value="0" />
-            </label>
-
-            <label class="slider-field" for="slider-clone-tint">
-              <div class="slider-meta">
-                <span>Teinte</span>
-                <output id="val-clone-tint" for="slider-clone-tint">0%</output>
-              </div>
-              <input id="slider-clone-tint" type="range" min="0" max="0.85" step="0.05" value="0" />
-            </label>
-          </div>
-
-          <label id="clone-tag-field" class="logic-row hidden">
-            Étiquette
-            <input id="clone-tag" type="text" maxlength="32" placeholder="Ex. lanterne" />
-          </label>
-          <div id="selected-clone-bar" class="selected-clone-bar hidden">
-            <span id="selected-clone-label">1 clone sélectionné</span>
-            <button id="delete-clone-btn" class="mini-pill-btn danger" type="button">
-              Supprimer
-            </button>
-          </div>
-        </section>
-
-        <section id="panel-logic" class="tool-section hidden" aria-label="Logique de la scène"></section>
-
-        <!-- Rayon commun du pinceau -->
-        <section id="section-brush-radius" class="tool-section">
-          <label class="slider-field" for="slider-radius">
-            <div class="slider-meta">
-              <span>Taille du pinceau</span>
-              <output id="val-radius" for="slider-radius">0.46</output>
-            </div>
-            <input id="slider-radius" type="range" min="0.08" max="1.8" step="0.02" value="0.46" />
-          </label>
-        </section>
-
-        <!-- Pigments & Mélangeur Rotatif -->
-        <section class="tool-section" id="section-pigment">
-          <div class="section-header">
-            <h2>Couleur</h2>
-          </div>
-          <div class="color-row">
-            <div id="swatch-grid" class="swatch-grid" role="group" aria-label="Nuancier d'atelier"></div>
-            <label class="custom-color-wrap" for="input-color-hex" title="Teinte personnalisée">
-              <input id="input-color-hex" type="color" value="#d47c4b" />
-            </label>
-          </div>
-
-          <details class="settings">
-            <summary>Mélangeur</summary>
-            <div class="mixer-box">
-              <canvas id="mixer-wheel" width="42" height="42" title="Toupie de mélange de pigments"></canvas>
-              <div class="mixer-controls">
-                <div class="mixer-top-row">
-                  <button id="mixer-spin-btn" class="mini-pill-btn" type="button" title="Faire tourner le mélangeur pendant le tracé">
-                    Mélanger
-                  </button>
-                  <button id="mixer-add-btn" class="mini-pill-btn" type="button" title="Ajouter la couleur actuelle dans la toupie">
-                    + Goutte
-                  </button>
-                  <button id="mixer-reset-btn" class="mini-pill-btn" type="button" title="Vider la toupie">
-                    Vider
-                  </button>
-                </div>
-                <span id="mixer-status" class="mixer-sub">3 gouttes</span>
-              </div>
-            </div>
-
-            <label class="slider-field" for="slider-jitter">
-              <div class="slider-meta">
-                <span>Variation</span>
-                <output id="val-jitter" for="slider-jitter">8%</output>
-              </div>
-              <input id="slider-jitter" type="range" min="0" max="0.45" step="0.01" value="0.08" />
-            </label>
-          </details>
-        </section>
-
-        <!-- Finition Matériau : Cire (SSS) <-> Métal, Rugosité, Glow -->
-        <details id="section-coat-material" class="settings tool-section">
-          <summary>Matière</summary>
-          <div class="slider-stack">
-            <label class="slider-field" for="slider-wax-metal">
-              <div class="slider-meta">
-                <span>Cire ou métal</span>
-                <output id="val-wax-metal" for="slider-wax-metal">Argile 0%</output>
-              </div>
-              <input id="slider-wax-metal" type="range" min="-1" max="1" step="0.05" value="0" />
-            </label>
-
-            <label class="slider-field" for="slider-roughness">
-              <div class="slider-meta">
-                <span>Rugosité</span>
-                <output id="val-roughness" for="slider-roughness">58%</output>
-              </div>
-              <input id="slider-roughness" type="range" min="0.06" max="1" step="0.02" value="0.58" />
-            </label>
-
-            <label class="slider-field" for="slider-glow">
-              <div class="slider-meta">
-                <span>Lueur</span>
-                <output id="val-glow" for="slider-glow">0%</output>
-              </div>
-              <input id="slider-glow" type="range" min="0" max="1" step="0.02" value="0" />
-            </label>
-          </div>
-        </details>
-
-        <!-- Noyau Hybride : Gaussian Splat <-> Flecks -->
-        <details id="section-style-flecks" class="settings tool-section">
-          <summary>Texture</summary>
-          <div id="profile-list" class="profile-list" role="radiogroup" aria-label="Texture du pinceau"></div>
-
-          <div class="slider-stack">
-            <label class="slider-field" for="slider-looseness">
-              <div class="slider-meta">
-                <span>Épaisseur</span>
-                <output id="val-looseness" for="slider-looseness">1.00×</output>
-              </div>
-              <input id="slider-looseness" type="range" min="0.7" max="1.85" step="0.05" value="1.0" />
-            </label>
-
-            <label class="slider-field" for="slider-ruffle">
-              <div class="slider-meta">
-                <span>Relief</span>
-                <output id="val-ruffle" for="slider-ruffle">12%</output>
-              </div>
-              <input id="slider-ruffle" type="range" min="0" max="1" step="0.02" value="0.12" />
-            </label>
-          </div>
-        </details>
-      </aside>
-
-      <details id="thermometer-hud">
-        <summary title="Capacité de la scène">
-          <svg class="thermo-ring" viewBox="0 0 36 36" aria-hidden="true">
-            <circle class="ring-bg" cx="18" cy="18" r="14.5" />
-            <circle id="ring-splats" class="ring-fg" cx="18" cy="18" r="14.5" />
-          </svg>
-          <span>Scène</span>
-          <canvas id="stat-percent" width="53" height="18" role="img"></canvas>
-          <canvas id="stat-fps" width="57" height="18" role="img"></canvas>
-        </summary>
-        <div class="scene-stats">
-          <strong id="stat-splats"></strong>
-          <span id="stat-splat-split"></span>
-          <span id="stat-edits"></span>
-          <span id="stat-sort"></span>
-        </div>
-      </details>
-
-      <footer id="controls-hint" aria-label="Raccourcis">
-        <span id="tool-hint"></span>
-        <span><kbd>Clic droit</kbd> Tourner</span>
-        <span><kbd>Molette</kbd> Zoom</span>
-      </footer>
     </div>
-
+  <svg id="icones" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+    <symbol id="retour" viewBox="0 0 24 24"><path d="M8 3 3 8l5 5M4 8h10a6 6 0 1 1 0 12h-3"/></symbol>
+    <symbol id="curseurs" viewBox="0 0 24 24"><path d="M2 6h4m6 0h10M2 18h10m6 0h4"/><circle cx="9" cy="6" r="3"/><circle cx="15" cy="18" r="3"/></symbol>
+    <symbol id="lecture" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4v16l13-8Z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+    <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+    <symbol id="croix" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+    <symbol id="moins" viewBox="0 0 24 24"><path d="M4 12h16"/></symbol>
+    <symbol id="surface" viewBox="0 0 24 24"><path d="m2 14 10 6 10-6M2 10l10-6 10 6-10 6Z"/></symbol>
+    <symbol id="air" viewBox="0 0 24 24"><path d="M4 9h7a3 3 0 1 0-3-3m-6 7h17a3 3 0 1 0-3-3M5 17h8a2 2 0 1 1-2 2"/></symbol>
+    <symbol id="goutte" viewBox="0 0 24 24"><path d="M12 2C10 6 5 10 5 15a7 7 0 1 0 14 0c0-5-5-9-7-13ZM8 15a4 4 0 0 0 3 4"/></symbol>
+    <symbol id="matiere" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M6 12a6 6 0 0 1 6-6m0 11a5 5 0 0 0 5-5"/></symbol>
+    <symbol id="texture" viewBox="0 0 24 24"><path stroke-width="3" stroke-dasharray=".1 6" d="M6 6h13M6 12h13M6 18h13"/></symbol>
+    <symbol id="placer" viewBox="0 0 24 24"><path d="M19 9c0 5-7 12-7 12S5 14 5 9a7 7 0 1 1 14 0Z"/><circle cx="12" cy="9" r="2"/></symbol>
+    <symbol id="selection" viewBox="0 0 24 24"><path d="m4 3 16 9-7 1 5 6-3 2-5-6-3 5Z"/></symbol>
+    <symbol id="relier" viewBox="0 0 24 24"><circle cx="5" cy="17" r="3"/><circle cx="19" cy="7" r="3"/><path d="M8 17c4 0 4-10 8-10"/></symbol>
+    <symbol id="grouper" viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5"/><rect x="7" y="7" width="6" height="6" rx="1"/><path d="M16 11h1v6h-6v-1"/></symbol>
+    <symbol id="crayon" viewBox="0 0 24 24"><path d="m4 16-1 5 5-1L21 7l-4-4Zm10-10 4 4"/></symbol>
+    <symbol id="valider" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="dupliquer" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M4 16H3V6a3 3 0 0 1 3-3h10v1m-4 10h5m-2.5-2.5v5"/></symbol>
+    <symbol id="liste" viewBox="0 0 24 24"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></symbol>
+    <symbol id="bibliotheque" viewBox="0 0 24 24"><path d="M4 4v16m5-16v16m4-13v13m3-15 5 14"/></symbol>
+    <symbol id="corbeille" viewBox="0 0 24 24"><path d="M3 6h18m-12 0V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></symbol>
+    <symbol id="pile" viewBox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5Zm0 4 9 5 9-5M3 16l9 5 9-5"/></symbol>
+    <symbol id="zone" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="2 3"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="horloge" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="moteur" viewBox="0 0 24 24"><path d="M3 12h18m-5-5 5 5-5 5M8 7l-5 5 5 5"/></symbol>
+    <symbol id="pose" viewBox="0 0 24 24"><path d="m12 2 10 10-10 10L2 12Z"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="relais" viewBox="0 0 24 24"><path d="M5 21V4c6-5 9 5 15 0v10c-6 5-9-5-15 0"/></symbol>
+    <symbol id="orbe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m12 6 5 6-5 6-5-6Z" fill="currentColor"/></symbol>
+    <symbol id="son" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+  </svg>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

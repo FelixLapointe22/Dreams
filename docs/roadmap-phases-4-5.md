@@ -23,16 +23,16 @@ Permettre de transformer un décor explorable en véritable **jeu interactif et 
 
 ### Utiliser le mode Logic
 
-1. Appuyez sur **6**, choisissez un gadget puis cliquez sur le décor pour le poser. Le réglage **Snap** prend en compte les sculptures et les clones. Glissez le boîtier pour le déplacer horizontalement, ou utilisez **Maj + glisser** dans le plan de la caméra. Les champs X, Y et Z permettent un réglage précis.
-2. Cliquez sur le point plein à droite d’un boîtier puis sur la destination. Vous pouvez aussi sélectionner la destination et choisir une **Source** dans le panneau. Cliquez sur **Retirer** pour couper un fil. **Suppr** enlève le gadget sélectionné et ses fils. **Échap** annule l’opération en cours.
-3. Cliquez sur **Tester** et survolez la scène. La sonde remplace le personnage et les jauges indiquent le signal de chaque gadget. **Espace** met le test en pause. **Tab** lance une nouvelle partie avec la physique et masque les boîtiers.
+1. Choisissez **Logique** ou appuyez sur **6**. Ouvrez le sélecteur en haut de la palette, choisissez un gadget puis touchez le décor pour le poser. Le réglage **Surface** prend en compte les sculptures et les clones. Glissez le boîtier pour le déplacer horizontalement, ou utilisez **Maj + glisser** dans le plan de la caméra. Les champs X, Y et Z permettent un réglage précis.
+2. Cliquez sur le point plein à droite d’un boîtier puis sur la destination. Vous pouvez aussi sélectionner la destination et choisir une **Source** dans le panneau. Cliquez sur **Retirer** pour couper un fil. **Suppr** enlève le gadget sélectionné et demande confirmation si des fils sont reliés. **Échap** annule l’opération en cours.
+3. Touchez **Tester** puis touchez ou survolez la scène. La sonde remplace le personnage et les jauges indiquent le signal de chaque gadget. **Espace** met le test en pause. **Jouer** ou **Tab** depuis la scène lance une nouvelle partie avec la physique et masque les boîtiers.
 4. Quittez avec **Tab** ou **Échap**. La pose de repos, le ciel et le départ de la scène sont restaurés. En jeu, **R** ou une chute ramènent au dernier relais en conservant le score.
 
 #### Exemples à reproduire
 
 - **Plateforme mobile** — Dans Assembly (`5`), posez une dalle. Dans Logic, reliez une horloge *Ping-pong* à un moteur et choisissez la dalle comme cible. Un déplacement Y de 1 et une rotation de 90° lui font parcourir un mètre et un quart de tour à l’aller, puis le trajet inverse. En vitesse continue ou sans fil, les valeurs indiquent des mètres et des degrés par seconde.
-- **Porte de proximité** — Reliez une zone à une Keyframe. Choisissez le clone, cliquez sur **Enregistrer la pose**, déplacez ou teintez le clone, puis **Valider la pose**. Les réglages du panneau **Ciel** peuvent être enregistrés en même temps ou seuls. Seuls les paramètres modifiés sont enregistrés. L’option *Garder les changements* conserve le signal maximal reçu jusqu’à la fin du test ou de la partie.
-- **Condition de victoire** — Reliez un orbe à une Keyframe et choisissez **Tous les orbes** sur le fil. La sortie s’active dès la dernière collecte, quel que soit l’ordre. Une entrée sur un orbe autorise sa collecte lorsque le signal est positif. Sur un relais, une entrée remplace la détection de proximité.
+- **Porte de proximité** — Reliez une zone à une **Pose clé**. Choisissez le clone, cliquez sur **Enregistrer la pose**, déplacez ou teintez le clone, puis **Valider la pose**. Les réglages du menu **Réglages → Ciel et lumière** peuvent être enregistrés en même temps ou seuls. Seuls les paramètres modifiés sont enregistrés. L’option *Garder les changements* conserve le signal maximal reçu jusqu’à la fin du test ou de la partie.
+- **Condition de victoire** — Reliez un orbe à une **Pose clé** et choisissez **Tous les orbes** sur le fil. La sortie s’active dès la dernière collecte, quel que soit l’ordre. Une entrée sur un orbe autorise sa collecte lorsque le signal est positif. Sur un relais, une entrée remplace la détection de proximité.
 - **Son de passage** — Reliez une zone à un son. Choisissez le timbre, la gamme et le degré, puis utilisez **Écouter**. Le son se déclenche lorsque le signal passe de zéro à une valeur positive. Pour que la zone réagisse à un clone, attribuez-lui un tag dans Assembly puis sélectionnez ce tag dans *Détection*.
 
 ### 1.1. Architecture du Graphe Logique & des Fils 3D
@@ -85,12 +85,12 @@ Ouvrir l'éditeur à l'ensemble de l'écosystème *3D Gaussian Splatting* modern
 
 ### Utiliser les fichiers
 
-Depuis l’édition, cliquez sur **Fichiers** ou utilisez **Ctrl + S** ou **⌘ + S**. Vous pouvez déposer un fichier directement dans la vue.
+Depuis l’édition, touchez le nom du projet puis **Fichiers et créations** ou utilisez **Ctrl + S** ou **⌘ + S**. Vous pouvez déposer un fichier directement dans la vue.
 
 | Action | Résultat |
 | --- | --- |
 | Ouvrir une scène JSON | Charge le projet après validation. Les anciens documents v3 et v4 sans généalogie restent lisibles. Les changements non enregistrés déclenchent une demande de confirmation. |
-| Ajouter un scan PLY ou SPLAT | Inscrit le scan dans **Assembly** et sélectionne sa première instance. Cliquez sur sa carte pour créer des clones. Annuler et rétablir restaurent aussi le catalogue. |
+| Ajouter un scan PLY ou SPLAT | Inscrit le scan dans **Objets** et sélectionne sa première instance. Cliquez sur sa carte pour créer des clones. Annuler et rétablir restaurent aussi le catalogue. |
 | Enregistrer | Crée ou met à jour une entrée dans **Mes créations**. La vignette WebP de 384 × 240 et le document sont écrits dans la même transaction IndexedDB. |
 | Créer un remix | Produit une nouvelle entrée qui hérite des identifiants des ancêtres et du parent. Le champ auteur est modifiable avant l’enregistrement. |
 | Exporter la scène JSON | Conserve la pose de repos, les réglages, le graphe, les scans et les clones. Ce fichier permet de transférer le projet entre navigateurs et appareils. |

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { GaussianSplatPLYLoader } from 'three/addons/loaders/GaussianSplatPLYLoader.js';
 import { SPLAT_STRIDE } from '../src/types.ts';
 import { encodeSplats, SH_C0 } from '../src/io/splatExporter.ts';
@@ -61,6 +61,19 @@ test('both formats round-trip world positions, axes, depth, opacity and color', 
     for (let i = 0; i < input.data.length; i += SPLAT_STRIDE) {
       for (let k = 0; k < 3; k++) close(asset.data[i+k] + position[k], input.data[i+k]);
       for (const k of [3, 4, 5, 6, 8, 9, 10, 12, 13, 14, 17]) close(asset.data[i+k], input.data[i+k]);
+    }
+  }
+});
+
+test('PLY and SPLAT preserve a skewed footprint after stretching a rotated brush', () => {
+  const input = chunk();
+  input.data.set([.24, .12, 0], 4);
+  input.data.set([-.16, .08, 0], 8);
+  const covariance = (data, i, j) => data[4 + i] * data[4 + j] + data[8 + i] * data[8 + j];
+  for (const format of ['ply', 'splat']) {
+    const { asset } = importSplats(encodeSplats(input, format), format, 'skew', options);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      close(covariance(asset.data, i, j), covariance(input.data, i, j), format === 'ply' ? 1e-6 : .001);
     }
   }
 });
@@ -195,6 +208,26 @@ test('scan clones share a source and export world transforms without the selecti
   assert.equal(assembly.getUniqueBlueprintCountUsed(), 1);
 });
 
+test('scan export scales positions and both tangents along local axes before rotation', () => {
+  const { asset } = importSplats(encodeSplats(chunk(3), 'ply'), 'ply', 'test', options);
+  const assembly = new AssemblySystem();
+  const pose = { ...clone(asset.id), rotationX: -.44, rotationZ: .73, scaleX: 2, scaleY: .5, scaleZ: 1.33 };
+  assembly.setScans([asset]);
+  assembly.addClones([pose]);
+  const output = new Float32Array(SPLAT_STRIDE * 3);
+  assert.equal(assembly.writeCloneSplatsToBuffer(output, 0, 3, null, false, false), 3);
+  for (let i = 0; i < 3; i++) for (const offset of [0, 4, 8]) {
+    const start = i * SPLAT_STRIDE + offset;
+    const v = new Vector3().fromArray(asset.data, start).multiplyScalar(pose.scale)
+      .multiply(new Vector3(pose.scaleX, pose.scaleY, pose.scaleZ))
+      .applyAxisAngle(new Vector3(0, 0, 1), pose.rotationZ)
+      .applyAxisAngle(new Vector3(1, 0, 0), pose.rotationX)
+      .applyAxisAngle(new Vector3(0, 1, 0), -pose.rotationY);
+    if (offset === 0) v.add(new Vector3(...pose.position));
+    v.toArray().forEach((value, axis) => close(output[start + axis], value));
+  }
+});
+
 test('v4 stores one copy per scan, rebuilds collisions and preserves the graph and remix ancestry', () => {
   const { asset } = floorScan();
   const parent = newGenealogy(['original'], 'Camille');
@@ -281,6 +314,16 @@ test('retained clone data tracks selection, moved poses, tint, preview and anima
   assembly.selectedCloneId = first.id;
   first.rotationY += 0.5;
   first.scale *= 2;
+  check(6);
+  first.rotationX = .65;
+  check(6);
+  first.rotationZ = -.25;
+  check(6);
+  first.scaleX = 1.4;
+  check(6);
+  first.scaleZ = .75;
+  check(6);
+  first.scaleY = 2.3;
   check(6);
   assembly.setMotionTargets(new Map([[first.id, { ...first, scale: 3 }]]));
   assembly.writeCloneSplatsToBuffer(output, 0, 6, null, true, false);

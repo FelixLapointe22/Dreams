@@ -9,10 +9,30 @@ export function byId(id: string, tag?: string): HTMLElement {
   return node;
 }
 
-export const decimal = (value: number) => value.toFixed(2);
-export const multiplier = (value: number) => decimal(value) + '×';
-export const percent = (value: number) => Math.round(value * 100) + '%';
+export const buttons = (selector: string) => Array.from(document.querySelectorAll<HTMLButtonElement>(selector));
+export const decimal = (value: number) => value.toFixed(2).replace('.', ',');
+export const multiplier = (value: number) => decimal(value) + ' ×';
+export const percent = (value: number) => Math.round(value * 100) + ' %';
 export const degrees = (value: number) => Math.round(value) + '°';
+
+export function pressed(button: HTMLElement, active: boolean): void {
+  button.setAttribute('aria-pressed', String(active));
+}
+
+export function describe(button: HTMLElement, text: string): void {
+  button.title = text;
+  button.setAttribute('aria-label', text);
+}
+
+export function symbol(button: HTMLElement, name: string): void {
+  button.querySelector('use')!.setAttribute('href', '#' + name);
+}
+
+export function fillTrack(slider: HTMLInputElement, label: string): void {
+  const fraction = (slider.valueAsNumber - Number(slider.min)) / (Number(slider.max) - Number(slider.min));
+  slider.style.setProperty('--progress', 100 * fraction + '%');
+  slider.setAttribute('aria-valuetext', label);
+}
 
 /** Pair a range input with its output. Expensive changes may commit only on release. */
 export function bindSlider(
@@ -21,39 +41,53 @@ export function bindSlider(
   write: (value: number) => void,
   format: (value: number) => string,
   commit: 'input' | 'change' = 'input',
+  preview?: (value: number, cancelled?: boolean) => void,
 ): () => void {
   const slider = byId('slider-' + name, 'input');
   const label = byId('val-' + name, 'output');
 
+  function show(value: number): void {
+    label.textContent = format(value);
+    fillTrack(slider, label.textContent);
+  }
   function render(): void {
     const value = read();
     slider.value = String(value);
-    label.textContent = format(value);
-  }
-
-  if (commit === 'change') {
-    slider.oninput = () => { label.textContent = format(slider.valueAsNumber); };
+    show(value);
   }
   const apply = () => {
     write(slider.valueAsNumber);
     render();
   };
-  if (commit === 'change') slider.onchange = apply;
-  else slider.oninput = apply;
+  slider.oninput = commit === 'input' ? apply : () => {
+    show(slider.valueAsNumber);
+    preview?.(slider.valueAsNumber);
+  };
+  if (commit === 'change') {
+    slider.onchange = apply;
+    if (preview) {
+      slider.onpointercancel = () => {
+        render();
+        preview(read(), true);
+      };
+    }
+  }
   return render;
 }
 
 export function createCard(
-  id: string, icon: string, name: string, subtitle: string, onClick: () => void,
+  id: string, icon: HTMLElement | string, name: string, subtitle: string, onClick: () => void,
 ): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
   button.id = id;
-  button.className = 'profile-card';
-  // Only local SVGs are markup. A scan's filename can contain arbitrary text.
-  button.innerHTML = `<span class="profile-swatch" aria-hidden="true">${icon}</span>
-    <span class="profile-text"><span class="profile-title"></span></span>`;
-  button.querySelector('.profile-title')!.textContent = name;
+  // Only static icons are markup. Scan names are user text.
+  if (typeof icon === 'string') button.innerHTML = icon;
+  else button.append(icon);
+  const label = document.createElement('span');
+  label.className = 'profile-title';
+  label.textContent = name;
+  button.append(label);
   button.title = subtitle;
   button.onclick = onClick;
   return button;
