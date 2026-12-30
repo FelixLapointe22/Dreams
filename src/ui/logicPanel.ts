@@ -1,6 +1,6 @@
 import type { DreamsEditorController } from '../editor/editorController';
 import type { LogicEngine } from '../logic/logicEngine';
-import { ROTATION_FIELDS } from '../types';
+import { ROTATION_FIELDS, SCALE_AXES } from '../types';
 import {
   PORTS, canConnect, type LogicGadget, type Point3,
 } from '../logic/logicTypes';
@@ -356,7 +356,9 @@ export class LogicPanel {
         vector('Position enregistrée', c.position, (i, x) => { c.position[i] = x; preview(); }),
         vector('Orientation (°)', ROTATION_FIELDS.map(axis => (c[axis] ?? 0) * 180 / Math.PI) as Point3,
           (i, value) => { c[ROTATION_FIELDS[i]] = value * Math.PI / 180; preview(); }, -360, 360, .1),
-        row('Échelle', numeric(c.scale, x => { c.scale = x; preview(); }, 0.2, 3.5)),
+        row('Taille globale', numeric(c.scale, x => { c.scale = x; preview(); }, 0.2, 3.5, .01)),
+        vector('Proportions', SCALE_AXES.map(axis => c[axis] ?? 1) as Point3,
+          (i, value) => { c[SCALE_AXES[i]] = value; preview(); }, .2, 3.5, .01),
         row('Couleur', tint), row('Teinte (%)', amount)
       );
     }

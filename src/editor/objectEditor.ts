@@ -1,4 +1,5 @@
 import { MathUtils, Vector3, type Ray } from 'three';
+import { localScale } from './instanceScale.ts';
 import type { ObjectSource, PlacedCloneInstance, Point3 } from '../types.ts';
 import { validateObject } from '../io/sceneSchema.ts';
 import type { DreamsEditorController } from './editorController.ts';
@@ -225,10 +226,11 @@ export class ObjectEditor {
       return;
     }
     const extent = assembly.object(original.blueprintId)?.bounds.getSize(new Vector3());
-    const width = extent ? Math.hypot(extent.x, extent.z) : 1.6;
+    const size = localScale(original);
+    const width = extent ? Math.hypot(extent.x * size.x, extent.z * size.z) : 1.6 * Math.max(size.x, size.z);
     const right = new Vector3().setFromMatrixColumn(this.view.camera.matrixWorld, 0);
     right.y = 0;
-    const gap = MathUtils.clamp(width * original.scale * .85, .35, this.view.controls.getDistance() * .28);
+    const gap = MathUtils.clamp(width * .85, .35, this.view.controls.getDistance() * .28);
     const copy = structuredClone(original);
     copy.position = nearbyPosition(original, assembly.getClones(), right.normalize(), this.view.controls.target, gap);
     copy.id = MathUtils.generateUUID();
@@ -256,7 +258,7 @@ export class ObjectEditor {
     if (!assembly.object(source.id)) assembly.setObjects([...assembly.objects, source], compiled);
     Object.assign(brush.assembly, {
       blueprintId: source.id, subTool: 'stamp', multiCloneCount: 1,
-      instanceScale: 1, instanceRotationX: 0, instanceRotationY: 0, instanceRotationZ: 0, tintAmount: 0,
+      instanceScale: 1, instanceStretch: {}, instanceRotationX: 0, instanceRotationY: 0, instanceRotationZ: 0, tintAmount: 0,
     });
     this.project.interaction.series = 'drag';
     this.project.interaction.selectAfterPlacement = true;

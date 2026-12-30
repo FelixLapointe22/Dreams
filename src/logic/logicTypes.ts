@@ -7,7 +7,7 @@ export type TimerMode = 'up' | 'down' | 'loop' | 'pingpong';
 export type SoundPreset = 'chime' | 'pad' | 'bass' | 'jump' | 'collect' | 'water' | 'wind';
 export type Scale = 'pentatonic' | 'major' | 'dorian';
 export type Pose = Partial<Pick<PlacedCloneInstance,
-  'position' | 'rotationX' | 'rotationY' | 'rotationZ' | 'scale' | 'tintHex' | 'tintAmount'>>;
+  'position' | 'rotationX' | 'rotationY' | 'rotationZ' | 'scale' | 'scaleX' | 'scaleY' | 'scaleZ' | 'tintHex' | 'tintAmount'>>;
 
 interface GadgetBase {
   id: string;

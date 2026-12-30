@@ -65,6 +65,19 @@ test('both formats round-trip world positions, axes, depth, opacity and color', 
   }
 });
 
+test('PLY and SPLAT preserve a skewed footprint after stretching a rotated brush', () => {
+  const input = chunk();
+  input.data.set([.24, .12, 0], 4);
+  input.data.set([-.16, .08, 0], 8);
+  const covariance = (data, i, j) => data[4 + i] * data[4 + j] + data[8 + i] * data[8 + j];
+  for (const format of ['ply', 'splat']) {
+    const { asset } = importSplats(encodeSplats(input, format), format, 'skew', options);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+      close(covariance(asset.data, i, j), covariance(input.data, i, j), format === 'ply' ? 1e-6 : .001);
+    }
+  }
+});
+
 test('PLY bounds opacity logits and recovers a finite frame from parallel tangents', () => {
   const input = chunk(2, 0);
   input.data[SPLAT_STRIDE + 3] = 1;
@@ -195,10 +208,10 @@ test('scan clones share a source and export world transforms without the selecti
   assert.equal(assembly.getUniqueBlueprintCountUsed(), 1);
 });
 
-test('scan export rotates positions and both tangents around the same three axes', () => {
+test('scan export scales positions and both tangents along local axes before rotation', () => {
   const { asset } = importSplats(encodeSplats(chunk(3), 'ply'), 'ply', 'test', options);
   const assembly = new AssemblySystem();
-  const pose = { ...clone(asset.id), rotationX: -.44, rotationZ: .73 };
+  const pose = { ...clone(asset.id), rotationX: -.44, rotationZ: .73, scaleX: 2, scaleY: .5, scaleZ: 1.33 };
   assembly.setScans([asset]);
   assembly.addClones([pose]);
   const output = new Float32Array(SPLAT_STRIDE * 3);
@@ -206,6 +219,7 @@ test('scan export rotates positions and both tangents around the same three axes
   for (let i = 0; i < 3; i++) for (const offset of [0, 4, 8]) {
     const start = i * SPLAT_STRIDE + offset;
     const v = new Vector3().fromArray(asset.data, start).multiplyScalar(pose.scale)
+      .multiply(new Vector3(pose.scaleX, pose.scaleY, pose.scaleZ))
       .applyAxisAngle(new Vector3(0, 0, 1), pose.rotationZ)
       .applyAxisAngle(new Vector3(1, 0, 0), pose.rotationX)
       .applyAxisAngle(new Vector3(0, 1, 0), -pose.rotationY);
@@ -304,6 +318,12 @@ test('retained clone data tracks selection, moved poses, tint, preview and anima
   first.rotationX = .65;
   check(6);
   first.rotationZ = -.25;
+  check(6);
+  first.scaleX = 1.4;
+  check(6);
+  first.scaleZ = .75;
+  check(6);
+  first.scaleY = 2.3;
   check(6);
   assembly.setMotionTargets(new Map([[first.id, { ...first, scale: 3 }]]));
   assembly.writeCloneSplatsToBuffer(output, 0, 6, null, true, false);

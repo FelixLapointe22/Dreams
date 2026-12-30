@@ -189,8 +189,17 @@ export interface ElementBlueprint {
 }
 
 export const ROTATION_FIELDS = ['rotationX', 'rotationY', 'rotationZ'] as const;
+export const SCALE_AXES = ['scaleX', 'scaleY', 'scaleZ'] as const;
+export type ScaleField = 'scale' | typeof SCALE_AXES[number];
 
-export interface PlacedCloneInstance {
+/** Local multipliers before rotation. Omitted axes default to 1. */
+export interface LocalScale {
+  scaleX?: number;
+  scaleY?: number;
+  scaleZ?: number;
+}
+
+export interface PlacedCloneInstance extends LocalScale {
   id: string;
   /** Opt-in local ornaments. Existing instances keep their original appearance and cost. */
   decorated?: boolean;
@@ -249,6 +258,7 @@ export interface AssemblyToolSettings {
   cloneScaleStep: number; // progressive scale factor per clone (0.85..1.18)
   cloneSpinStep: number; // progressive Y rotation degrees per clone
   instanceScale: number;
+  instanceStretch: LocalScale;
   instanceRotationX: number;
   instanceRotationY: number;
   instanceRotationZ: number;

@@ -1,6 +1,7 @@
 import { MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from 'three';
-import { ROTATION_FIELDS, type PlacedCloneInstance } from '../../types.ts';
+import { ROTATION_FIELDS, type PlacedCloneInstance, type ScaleField } from '../../types.ts';
 import { rotationQuaternion, sameRotation } from '../instanceRotation.ts';
+import { sameScale } from '../instanceScale.ts';
 import type { DreamsEditorController } from '../editorController.ts';
 import { angleDegrees, CloneTransform, type TransformKind } from '../tools/cloneTransform.ts';
 
@@ -53,6 +54,7 @@ export class TransformHandles {
   private readonly projection = new Matrix4();
   private readonly editor: DreamsEditorController;
   private last?: PlacedCloneInstance;
+  private scaleLock?: { id: string; field: ScaleField };
   private dirty = true;
   private top = 0;
   private bottom = 0;
@@ -77,6 +79,17 @@ export class TransformHandles {
 
   invalidate(): void { this.dirty = true; }
 
+  /** A grip constraint belongs to the selection, never to the saved model. */
+  get scaleField(): ScaleField {
+    return this.scaleLock && this.scaleLock.id === this.editor.assembly.selectedCloneId ? this.scaleLock.field : 'scale';
+  }
+
+  setScaleField(field: ScaleField): void {
+    const id = this.editor.assembly.selectedCloneId;
+    this.scaleLock = id && field !== 'scale' ? { id, field } : undefined;
+    this.invalidate();
+  }
+
   adjust(kind: TransformKind): void {
     if (!this.root.hidden && this.sheet.hidden) this.onAdjust?.(kind, this.buttons[kind]);
   }
@@ -84,7 +97,7 @@ export class TransformHandles {
   start(kind: TransformKind, x: number, y: number): void {
     const clone = this.editor.assembly.getSelectedClone();
     if (!clone || this.root.hidden) return;
-    this.drag = new CloneTransform(kind, clone, this.pivot, this.grips[kind], x, y, this.editor.camera.quaternion);
+    this.drag = new CloneTransform(kind, clone, this.pivot, this.grips[kind], x, y, this.editor.camera.quaternion, this.scaleField);
     this.root.dataset.drag = kind;
     this.invalidate();
   }
@@ -104,7 +117,7 @@ export class TransformHandles {
     if (drag?.moved) editor.scheduleStrokePreview();
     if (cancel || !drag?.changed || editor.assembly.getSelectedClone() !== drag.original) return 'empty';
     editor.pushUndoState();
-    if (drag.kind === 'scale') drag.original.scale = drag.preview.scale;
+    if (drag.kind === 'scale') drag.original[drag.scaleField] = drag.preview[drag.scaleField] ?? 1;
     else for (const axis of ROTATION_FIELDS) drag.original[axis] = drag.preview[axis] ?? 0;
     return 'commit';
   }
@@ -112,6 +125,9 @@ export class TransformHandles {
   sync(): void {
     const { editor, root, drag } = this;
     const { brush, objects, assembly, camera } = editor;
+    if (this.scaleLock && (assembly.selectedCloneId !== this.scaleLock.id || brush.assembly.subTool !== 'select')) {
+      this.scaleLock = undefined;
+    }
     const visible = brush.mode === 'assembly' && brush.assembly.subTool === 'select' &&
       !objects.draft && !objects.selection && !objects.busy && this.sheet.hidden &&
       !editor.puppet.isPossessed && !editor.logic.engine && !editor.pendingPlacement;
@@ -123,7 +139,7 @@ export class TransformHandles {
     }
     this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (!this.dirty && this.matrix.equals(this.projection) && this.last && this.last.id === clone.id &&
-        sameRotation(this.last, clone) && this.last.scale === clone.scale &&
+        sameRotation(this.last, clone) && sameScale(this.last, clone) &&
         this.last.position.every((value, i) => value === clone.position[i])) return;
     this.dirty = false;
     this.matrix.copy(this.projection);
@@ -175,7 +191,14 @@ export class TransformHandles {
       this.editor.camera.quaternion.clone().invert().multiply(rotationQuaternion(drag.preview))) : '');
     const rotate = turning ? drag.cursor : grips.rotate;
     const scale = grips.scale.clone();
-    if (sizing) scale.sub(pivot).multiplyScalar(drag.preview.scale / drag.original.scale).add(pivot);
+    const field = sizing ? drag.scaleField : this.scaleField;
+    const axis = field === 'scale' ? '' : field.slice(-1);
+    if (this.buttons.scale.dataset.axisLock !== axis) {
+      this.buttons.scale.dataset.axisLock = axis;
+      this.buttons.scale.setAttribute('aria-label', axis ? 'Redimensionner sur ' + axis : 'Redimensionner l’objet');
+      this.buttons.scale.title = (axis ? 'Axe ' + axis : 'Taille globale') + ' · Glissez pour ajuster ou touchez pour choisir un axe';
+    }
+    if (sizing) scale.sub(pivot).multiplyScalar((drag.preview[field] ?? 1) / (drag.original[field] ?? 1)).add(pivot);
     const tail = scale.clone().lerp(pivot, Math.min(.55, 54 / scale.distanceTo(pivot)));
     this.line.setAttribute('d', `M${scale.x} ${scale.y} L${tail.x} ${tail.y}`);
     position(this.buttons.rotate, rotate);
@@ -184,7 +207,7 @@ export class TransformHandles {
     if (drag) {
       value.textContent = turning ? ROTATION_FIELDS.map(key =>
         key.at(-1) + ' ' + angleDegrees(drag.preview[key] ?? 0, key !== 'rotationY').toLocaleString('fr-FR') + '°').join(' · ')
-        : drag.preview.scale.toFixed(2).replace('.', ',') + ' ×';
+        : (axis ? axis + ' ' : '') + (drag.preview[field] ?? 1).toFixed(2).replace('.', ',') + ' ×';
       const anchor = turning ? pivot : scale;
       const above = anchor.y - (turning ? radius + 33 : 54);
       const below = anchor.y + (turning ? radius + 40 : 54);

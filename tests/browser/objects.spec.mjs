@@ -62,7 +62,13 @@ test('the workshop isolates its history and applies edits to one or all linked i
   expect(first.objects[0].paintStrokes).toHaveLength(1);
   expect(first.clones.at(-1).blueprintId).toBe(first.objects[0].id);
   await page.locator('#duplicate-object-btn').tap();
+  await page.locator('#scale-handle').tap();
+  await page.locator('#clone-scale-z-value').fill('1,65');
+  await page.locator('#clone-scale-z-value').press('Enter');
+  await page.locator('#close-sheet').tap();
   const pair = await exportProject(page);
+  expect(pair.clones.at(-1).scaleZ).toBe(1.65);
+  expect(pair.clones.at(-2)).toEqual(first.clones.at(-1));
   expect(pair.clones.at(-1).blueprintId).toBe(first.objects[0].id);
   expect(pair.clones.at(-1).position).not.toEqual(first.clones.at(-1).position);
   await capture(page, info, 'objets-lies');

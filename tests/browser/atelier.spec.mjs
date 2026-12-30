@@ -273,6 +273,8 @@ test('place a two-point series, select by name and edit a single clone without t
   await page.locator('#catalog-btn').tap();
   await page.locator('#bp-crystal-lantern-btn').tap();
   await page.locator('#asm-settings').tap();
+  await page.locator('#clone-scale-y-value').fill('1,35');
+  await page.locator('#clone-scale-y-value').press('Enter');
   await page.locator('[data-series=points]').tap();
   await closeSheet(page);
   await page.touchscreen.tap(491, 431);
@@ -283,6 +285,7 @@ test('place a two-point series, select by name and edit a single clone without t
   const placed = await exportProject(page);
   expect(placed.clones).toHaveLength(original.clones.length + 4);
   expect(placed.clones.slice(-4).every(c => c.blueprintId === 'crystal-lantern')).toBe(true);
+  expect(placed.clones.slice(-4).every(c => c.scaleY === 1.35 && c.scaleX === undefined && c.scaleZ === undefined)).toBe(true);
   await page.locator('#undo-btn').tap();
   expect(await exportProject(page)).toEqual(original);
   await page.locator('#redo-btn').tap();

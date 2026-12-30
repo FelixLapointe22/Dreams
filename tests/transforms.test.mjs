@@ -93,3 +93,24 @@ test('size uses distance along the diagonal, clamps, and returns to the initial 
   drag.update(10, 10, false);
   assert.equal(drag.changed, false);
 });
+
+test('a constrained grip changes only its local factor, including the first drag on a legacy copy', () => {
+  const copy = { id: 'test', position: [0, 0, 0], rotationY: Math.PI / 2, scale: .7 };
+  for (const axis of ['scaleX', 'scaleY', 'scaleZ']) {
+    const drag = new CloneTransform('scale', copy, new Vector2(), new Vector2(100, 0), 5, 10, undefined, axis);
+    drag.update(5, 80, false);
+    assert.equal(drag.changed, false);
+    drag.update(68, 10, true);
+    assert.deepEqual(drag.preview, { ...copy, [axis]: 1.6 });
+    drag.update(68, 10, false);
+    assert.deepEqual(drag.preview, { ...copy, [axis]: 1.63 });
+    assert.equal(drag.changed, true);
+    assert.equal(copy[axis], undefined);
+    drag.update(5, 10, false);
+    assert.equal(drag.changed, false);
+  }
+  const tilted = { ...copy, scaleX: .3, scaleY: 2, scaleZ: 1.7 };
+  const all = new CloneTransform('scale', tilted, new Vector2(), new Vector2(100, 0), 0, 0);
+  all.update(50, 0, false);
+  assert.deepEqual(all.preview, { ...tilted, scale: 1.05 });
+});

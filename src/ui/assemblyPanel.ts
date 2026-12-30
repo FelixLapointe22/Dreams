@@ -1,7 +1,7 @@
 import type { DreamsEditorController } from '../editor/editorController';
 import { angleDegrees, parseTransform } from '../editor/tools/cloneTransform';
 import { objectThumbnail } from './objectThumbnail';
-import { ROTATION_FIELDS, type PlacedCloneInstance } from '../types';
+import { ROTATION_FIELDS, SCALE_AXES, type PlacedCloneInstance, type ScaleField } from '../types';
 import { bindSlider, buttons, byId, createCard, decimal, describe, multiplier, percent, pressed, symbol } from './controls';
 import { SCAN_SVG } from './icons';
 import { drawThumbnail, thumbnail } from './thumbnails';
@@ -24,6 +24,24 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
   const series = buttons('[data-series]');
   const planes = buttons('[data-plane]');
   const selected = () => tool.subTool === 'select' ? assembly.getSelectedClone() : null;
+  const locks = buttons('[data-scale-field]');
+  const scaleHint = byId('scale-hint');
+  function syncScaleLock(): void {
+    const clone = selected(), current = editor.handles.scaleField;
+    for (const lock of locks) {
+      lock.disabled = !clone;
+      pressed(lock, !!clone && lock.dataset.scaleField === current);
+    }
+    scaleHint.textContent = !clone ? 'Axes locaux' : current === 'scale' ? 'Poignée · Tout' : 'Poignée · Axe ' + current.slice(-1);
+  }
+  for (const lock of locks) {
+    lock.title = lock.getAttribute('aria-label')!;
+    lock.onclick = () => {
+      const key = lock.dataset.scaleField as ScaleField;
+      editor.handles.setScaleField(editor.handles.scaleField === key ? 'scale' : key);
+      syncScaleLock();
+    };
+  }
 
   function choose(index: number): void {
     const entry = assembly.catalog[index];
@@ -111,6 +129,8 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
     const clone = selected();
     if (!clone) return;
     const patch: Partial<PlacedCloneInstance> = { scale: 1 };
+    editor.handles.setScaleField('scale');
+    for (const axis of SCALE_AXES) if (clone[axis] !== undefined) patch[axis] = 1;
     for (const axis of ROTATION_FIELDS) if (clone[axis] !== undefined) patch[axis] = 0;
     editor.updateSelectedCloneProps(patch);
   };
@@ -127,7 +147,7 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
       }
     }
     const input = name === 'clone-tint' ? null : byId(name + '-value', 'input');
-    const kind = name === 'clone-scale' ? 'scale' : 'rotate';
+    const kind = name.startsWith('clone-scale') ? 'scale' : 'rotate';
     function show(value: number): void {
       if (input) input.value = kind === 'scale' ? decimal(value) : String(value).replace('.', ',');
     }
@@ -175,6 +195,9 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
     }, value => (value > 0 ? '+' : '') + decimal(value) + ' m'),
     transform('clone-scale', () => selected()?.scale ?? tool.instanceScale, multiplier,
       scale => ({ scale }), value => { tool.instanceScale = value; }),
+    ...SCALE_AXES.map(axis => transform('clone-scale-' + axis.slice(-1).toLowerCase(),
+      () => (selected() ?? tool.instanceStretch)[axis] ?? 1, multiplier,
+      value => ({ [axis]: value }), value => { tool.instanceStretch[axis] = value; })),
     ...rotations.map(([name, axis, setting]) => transform(name, () => {
       const clone = selected();
       return clone ? angleDegrees(clone[axis] ?? 0, axis !== 'rotationY') : tool[setting];
@@ -201,10 +224,13 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
     const clone = selected();
     byId('panel-assembly').classList.toggle('editing-instance', !!clone);
     byId('object-position').hidden = reset.hidden = !clone;
-    reset.disabled = !clone || clone.scale === 1 && ROTATION_FIELDS.every(axis => angleDegrees(clone[axis] ?? 0) === 0);
+    syncScaleLock();
+    reset.disabled = !clone || clone.scale === 1 && SCALE_AXES.every(axis => (clone[axis] ?? 1) === 1) &&
+      ROTATION_FIELDS.every(axis => angleDegrees(clone[axis] ?? 0) === 0);
     byId('selected-clone-bar').hidden = !clone;
     byId('transform-options').hidden = !clone && tool.subTool === 'select';
-    byId('selected-clone-label').textContent = clone ? selection.selectedOptions[0]?.text ?? 'Objet' : 'Prochain objet';
+    const name = clone ? selection.selectedOptions[0]?.text ?? 'Objet' : 'Prochain objet';
+    byId('selected-clone-label').textContent = byId('transform-name').textContent = name;
     if (document.activeElement !== tag) tag.value = clone?.tag ?? '';
     axes.forEach((input, i) => {
       if (document.activeElement !== input) input.value = clone ? String(+clone.position[i].toFixed(3)) : '';
@@ -218,7 +244,7 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
     for (const button of actions) pressed(button, button.dataset.assembly === tool.subTool);
     for (const button of planes) pressed(button, button.dataset.plane === interaction.dragPlane);
     for (const button of series) pressed(button, button.dataset.series === interaction.series);
-    helper.textContent = selected() ? 'Glissez la poignée orange dans toutes les directions pour tourner. Touchez-la pour régler X, Y et Z.'
+    helper.textContent = selected() ? 'Tournez avec la poignée orange. Touchez Tout, X, Y ou Z pour choisir ce que redimensionne la poignée verte.'
       : !placing ? 'Touchez un objet ou faites-le glisser pour le déplacer.'
       : interaction.series === 'points' ? 'Touchez le début puis la fin de la série.'
       : 'Touchez pour poser un objet ou glissez pour en répéter plusieurs.';

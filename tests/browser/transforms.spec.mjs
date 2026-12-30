@@ -168,12 +168,81 @@ test('a second finger or system cancellation takes over a handle without committ
   expect(await exportProject(page)).toEqual(before);
 });
 
-test('signed angles carry from a touch placement to play, JSON and the selected copy', async ({ page }) => {
+test('the green grip locks to one axis, keeps the other factors, and cancels a second contact', async ({ page }, info) => {
+  await selectLight(page);
+  const before = await exportProject(page);
+  const handle = page.locator('#scale-handle');
+  const lock = key => page.locator('[data-scale-field=' + key + ']');
+  await handle.tap();
+  await expect(lock('scale')).toHaveAttribute('aria-pressed', 'true');
+  for (const [width, height] of [[1194, 834], [1180, 820], [1024, 768], [834, 1194]]) {
+    await page.setViewportSize({ width, height });
+    const sheet = page.locator('#sheet-body');
+    await expect.poll(() => sheet.evaluate(s => Math.max(s.scrollWidth - s.clientWidth, s.scrollHeight - s.clientHeight))).toBe(0);
+    for (const key of ['scale', 'scaleX', 'scaleY', 'scaleZ']) {
+      const rect = await lock(key).boundingBox();
+      expect(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(44);
+    }
+  }
+  await page.setViewportSize({ width: 1194, height: 834 });
+  await lock('scaleX').tap();
+  await page.locator('#close-sheet').tap();
+  await expect(handle).toHaveAttribute('data-axis-lock', 'X');
+  await expect(page.locator('#undo-btn')).toBeDisabled();
+  const client = await page.context().newCDPSession(page);
+  const touch = (type, ...points) => client.send('Input.dispatchTouchEvent', {
+    type: 'touch' + type, touchPoints: points.map(([x, y], id) => ({ x, y, id: id + 1 })),
+  });
+  const [x, y] = await center(page, 'scale');
+  await touch('Start', [x, y]);
+  await touch('Move', [x + 32, y - 31]);
+  await expect(page.locator('#handle-value')).toHaveText(/^X .*×/);
+  await capture(page, info, 'poignee-x');
+  await touch('End');
+  const stretched = await exportProject(page);
+  expect(light(stretched).scaleX).toBeGreaterThan(1);
+  expect(light(stretched)).toEqual({ ...light(before), scaleX: light(stretched).scaleX });
+  await page.locator('#undo-btn').tap();
+  expect(await exportProject(page)).toEqual(before);
+  await touch('Start', [x, y]);
+  await touch('Move', [x + 32, y - 31]);
+  await touch('Start', [x + 32, y - 31], [513, 413]);
+  await touch('End');
+  await expect(page.locator('#redo-btn')).toBeEnabled();
+  expect(await exportProject(page)).toEqual(before);
+  await page.locator('#redo-btn').tap();
+  await handle.tap();
+  await expect(page.locator('#clone-scale-x-value')).toBeFocused();
+  await lock('scale').tap();
+  await page.locator('#close-sheet').tap();
+  await expect(handle).toHaveAttribute('data-axis-lock', '');
+  const [gx, gy] = await center(page, 'scale');
+  await touch('Start', [gx, gy]);
+  await touch('Move', [gx - 17, gy + 18]);
+  await touch('End');
+  const global = await exportProject(page);
+  expect(light(global).scale).toBeLessThan(light(stretched).scale);
+  expect(light(global)).toEqual({ ...light(stretched), scale: light(global).scale });
+  await handle.tap();
+  await page.locator('#reset-transform-btn').tap();
+  await page.locator('#close-sheet').tap();
+  expect(light(await exportProject(page))).toEqual({ ...light(before), scale: 1, scaleX: 1 });
+  await page.locator('#undo-btn').tap();
+  expect(await exportProject(page)).toEqual(global);
+});
+
+test('axis factors and signed angles carry from touch placement to play, JSON and the selected copy', async ({ page }) => {
   await page.locator('#catalog-btn').tap();
   await page.locator('#bp-crystal-lantern-btn').tap();
   await page.locator('#asm-settings').tap();
   const angles = { X: '-37,5', Y: '128', Z: '-125,3' };
+  const proportions = { X: '1,75', Y: '0,41', Z: '2,50' };
   const field = axis => page.getByRole('textbox', { name: 'Angle ' + axis + ' en degrés' });
+  const factor = axis => page.getByRole('textbox', { name: 'Taille ' + axis + ' exacte' });
+  for (const [axis, text] of Object.entries(proportions)) {
+    await factor(axis).fill(text);
+    await factor(axis).press('Enter');
+  }
   for (const [axis, text] of Object.entries(angles)) {
     await field(axis).fill(text);
     await field(axis).press('Enter');
@@ -184,6 +253,9 @@ test('signed angles carry from a touch placement to play, JSON and the selected 
   const created = await exportProject(page);
   const clone = created.clones.at(-1);
   expect(clone.blueprintId).toBe('crystal-lantern');
+  for (const [axis, text] of Object.entries(proportions)) {
+    expect(clone['scale' + axis]).toBe(Number(text.replace(',', '.')));
+  }
   for (const [axis, text] of Object.entries(angles)) {
     expect(clone['rotation' + axis]).toBeCloseTo(Number(text.replace(',', '.')) * Math.PI / 180, 8);
   }
@@ -203,6 +275,7 @@ test('signed angles carry from a touch placement to play, JSON and the selected 
   await page.locator('#rotate-handle').tap();
   for (const [axis, text] of Object.entries(angles)) {
     await expect(field(axis)).toHaveValue(text);
+    await expect(factor(axis)).toHaveValue(proportions[axis]);
     await expect(page.getByRole('slider', { name: 'Rotation ' + axis })).toHaveValue(text.replace(',', '.'));
   }
   await page.locator('#close-sheet').tap();

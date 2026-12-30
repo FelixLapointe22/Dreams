@@ -1,5 +1,5 @@
 import { MathUtils, Quaternion, Vector2, Vector3 } from 'three';
-import type { PlacedCloneInstance } from '../../types.ts';
+import type { PlacedCloneInstance, ScaleField } from '../../types.ts';
 import { readRotation, rotationQuaternion } from '../instanceRotation.ts';
 
 export type TransformKind = 'rotate' | 'scale';
@@ -28,6 +28,7 @@ export function parseTransform(text: string, kind: TransformKind, signed = false
  * Keep an unrounded quaternion throughout, including when Shift is held. */
 export class CloneTransform {
   readonly kind: TransformKind;
+  readonly scaleField: ScaleField;
   readonly original: PlacedCloneInstance;
   readonly pivot: Vector2;
   readonly start: Vector2;
@@ -44,8 +45,9 @@ export class CloneTransform {
   private readonly last: Vector2;
 
   constructor(kind: TransformKind, original: PlacedCloneInstance, pivot: Vector2, grip: Vector2, x: number, y: number,
-    camera = new Quaternion()) {
+    camera = new Quaternion(), scaleField: ScaleField = 'scale') {
     this.kind = kind;
+    this.scaleField = scaleField;
     this.original = original;
     this.preview = { ...original };
     this.pivot = pivot.clone();
@@ -70,8 +72,9 @@ export class CloneTransform {
       const length = Math.max(1, direction.length());
       const delta = (dx * direction.x + dy * direction.y) / length;
       const factor = snap ? 10 : 100;
-      const size = original.scale * (1 + delta / Math.max(64, length));
-      preview.scale = Math.abs(delta) < 1 ? original.scale :
+      const initial = original[this.scaleField] ?? 1;
+      const size = initial * (1 + delta / Math.max(64, length));
+      preview[this.scaleField] = Math.abs(delta) < 1 ? initial :
         MathUtils.clamp(Math.round(size * factor) / factor, MIN_SCALE, MAX_SCALE);
     } else {
       const sx = x - this.last.x, sy = y - this.last.y;
@@ -88,7 +91,8 @@ export class CloneTransform {
   }
 
   get changed(): boolean {
-    return this.moved && (this.original.scale !== this.preview.scale ||
-      Math.abs(this.initial.dot(rotationQuaternion(this.preview))) < 1 - 1e-12);
+    if (!this.moved) return false;
+    if (this.kind === 'scale') return (this.original[this.scaleField] ?? 1) !== (this.preview[this.scaleField] ?? 1);
+    return Math.abs(this.initial.dot(rotationQuaternion(this.preview))) < 1 - 1e-12;
   }
 }

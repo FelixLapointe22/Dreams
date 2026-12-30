@@ -352,6 +352,7 @@ export class DreamsEditorController {
     this.brush.assembly.subTool = 'select';
     this.brush.assembly.multiCloneCount = 1;
     this.brush.assembly.instanceScale = 1;
+    this.brush.assembly.instanceStretch = {};
     this.brush.assembly.tintAmount = 0;
     this.brush.assembly.instanceRotationX = this.brush.assembly.instanceRotationY = this.brush.assembly.instanceRotationZ = 0;
     this.setMode('assembly');

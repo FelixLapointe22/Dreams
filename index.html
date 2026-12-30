@@ -38,7 +38,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 13.5v6h6m3-15h6v6M5 19 19 5"/></svg>
           </button>
           <span class="sr-only" id="rotate-help">Glissez dans toutes les directions pour tourner librement. Touchez pour saisir les angles X, Y et Z.</span>
-          <span class="sr-only" id="scale-help">Glissez en diagonale pour changer la taille. Touchez pour saisir la valeur exacte.</span>
+          <span class="sr-only" id="scale-help">Glissez en diagonale pour changer la taille. Touchez pour choisir Tout, X, Y ou Z et régler les valeurs.</span>
           <output id="handle-value" aria-live="off" hidden></output>
         </div>
       </main>
@@ -187,7 +187,10 @@
       </section>
       <section id="studio-sidebar" class="floating" aria-labelledby="sheet-title" hidden>
         <header>
-          <h2 id="sheet-title"></h2>
+          <div class="sheet-heading">
+            <h2 id="sheet-title"></h2>
+            <span id="transform-name"></span>
+          </div>
           <button id="close-sheet" aria-label="Fermer la fiche"><svg aria-hidden="true"><use href="#croix"/></svg></button>
         </header>
         <div id="sheet-body">
@@ -470,14 +473,44 @@
             </div>
             <div id="transform-options" class="stack">
               <strong id="selected-clone-label"></strong>
-              <div class="transform-field">
-                <label for="slider-clone-scale">Taille</label>
-                <label class="pose-value">
-                  <input id="clone-scale-value" inputmode="decimal" type="text" aria-label="Taille exacte" autocomplete="off" />
-                  <span aria-hidden="true">×</span>
-                </label>
-                <output id="val-clone-scale" class="sr-only" for="slider-clone-scale"></output>
-                <input id="slider-clone-scale" type="range" min="0.2" max="3.5" step="0.01" value="0.9" />
+              <div class="scale-fields" role="group" aria-label="Taille sur trois axes">
+                <div class="scale-title"><span>Taille</span><span id="scale-hint"></span></div>
+                <div class="scale-axis">
+                  <button type="button" data-scale-field="scale" aria-label="Poignée sur tous les axes" aria-pressed="true">Tout</button>
+                  <input id="slider-clone-scale" type="range" min="0.2" max="3.5" step="0.01" value="0.9" aria-label="Taille globale" />
+                  <output id="val-clone-scale" class="sr-only" for="slider-clone-scale"></output>
+                  <label class="pose-value">
+                    <input id="clone-scale-value" inputmode="decimal" type="text" aria-label="Taille exacte" autocomplete="off" />
+                    <span aria-hidden="true">×</span>
+                  </label>
+                </div>
+                <div class="scale-axis">
+                  <button type="button" data-scale-field="scaleX" aria-label="Limiter la poignée à l’axe X" aria-pressed="false">X</button>
+                  <input id="slider-clone-scale-x" type="range" min="0.2" max="3.5" step="0.01" value="1" aria-label="Taille X" />
+                  <output id="val-clone-scale-x" class="sr-only" for="slider-clone-scale-x"></output>
+                  <label class="pose-value">
+                    <input id="clone-scale-x-value" inputmode="decimal" type="text" aria-label="Taille X exacte" autocomplete="off" />
+                    <span aria-hidden="true">×</span>
+                  </label>
+                </div>
+                <div class="scale-axis">
+                  <button type="button" data-scale-field="scaleY" aria-label="Limiter la poignée à l’axe Y" aria-pressed="false">Y</button>
+                  <input id="slider-clone-scale-y" type="range" min="0.2" max="3.5" step="0.01" value="1" aria-label="Taille Y" />
+                  <output id="val-clone-scale-y" class="sr-only" for="slider-clone-scale-y"></output>
+                  <label class="pose-value">
+                    <input id="clone-scale-y-value" inputmode="decimal" type="text" aria-label="Taille Y exacte" autocomplete="off" />
+                    <span aria-hidden="true">×</span>
+                  </label>
+                </div>
+                <div class="scale-axis">
+                  <button type="button" data-scale-field="scaleZ" aria-label="Limiter la poignée à l’axe Z" aria-pressed="false">Z</button>
+                  <input id="slider-clone-scale-z" type="range" min="0.2" max="3.5" step="0.01" value="1" aria-label="Taille Z" />
+                  <output id="val-clone-scale-z" class="sr-only" for="slider-clone-scale-z"></output>
+                  <label class="pose-value">
+                    <input id="clone-scale-z-value" inputmode="decimal" type="text" aria-label="Taille Z exacte" autocomplete="off" />
+                    <span aria-hidden="true">×</span>
+                  </label>
+                </div>
               </div>
               <div class="rotation-fields" role="group" aria-label="Rotation sur trois axes">
                 <span>Rotation</span>

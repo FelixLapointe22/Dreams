@@ -13,9 +13,12 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
   const library = bindLibrary(editor, sheet);
   editor.handles.onAdjust = (kind, opener) => {
     sheet.open('transform', opener);
-    const field = byId(kind === 'rotate' ? 'clone-rot-value' : 'clone-scale-value', 'input');
+    const size = editor.handles.scaleField;
+    const suffix = size === 'scale' ? '' : '-' + size.slice(-1).toLowerCase();
+    const field = byId(kind === 'rotate' ? 'clone-rot-value' : 'clone-scale' + suffix + '-value', 'input');
     field.focus({ preventScroll: true });
     field.select();
+    field.scrollIntoView({ block: 'nearest' });
   };
   const dock = byId('object-dock');
   const grouping = byId('group-dock');

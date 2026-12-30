@@ -137,8 +137,10 @@ test('picking, collisions and gadget placement follow an inclined model after sa
   stroke(0, 1.5, 0);
   const { compiled } = scene.finishObject(true);
   const clone = assembly.getSelectedClone();
-  Object.assign(clone, { rotationX: Math.PI / 2, rotationY: -.34, rotationZ: .5, scale: 1.5 });
+  Object.assign(clone, { rotationX: Math.PI / 2, rotationY: -.34, rotationZ: .5, scale: 1.5,
+    scaleX: .62, scaleY: 1.75, scaleZ: 1.22 });
   const center = new Vector3(...compiled.source.sculptEdits[0].position)
+    .multiply(new Vector3(clone.scaleX, clone.scaleY, clone.scaleZ))
     .applyAxisAngle(new Vector3(0, 0, 1), clone.rotationZ)
     .applyAxisAngle(new Vector3(1, 0, 0), clone.rotationX)
     .applyAxisAngle(up, -clone.rotationY).multiplyScalar(clone.scale).add(new Vector3(...clone.position));
@@ -158,21 +160,25 @@ test('picking, collisions and gadget placement follow an inclined model after sa
 test('a paint-only model is selectable even when rotated, scaled and offset, without a solid collider', () => {
   const { scene, assembly, stroke, begin, save } = studio();
   begin('new', { position: [2, 1, -1] });
+  scene.brush.radius = .1;
   stroke(0, .5, 0, 'paint');
   stroke(1, .5, 0, 'paint');
   const { compiled } = scene.finishObject(true);
   const clone = assembly.getSelectedClone();
   clone.scale = 2;
   clone.rotationY = Math.PI / 2;
+  clone.scaleX = 1.6;
+  clone.scaleY = .4;
   assert.equal(compiled.baseSplatCount, 2);
   assert.equal(assembly.splatCost(clone.blueprintId), 2);
-  assert.equal(assembly.pickClone(rayAt(2, 0).origin, down)?.id, clone.id);
+  assert.equal(assembly.pickClone(rayAt(2, .6).origin, down)?.id, clone.id);
+  assert.equal(assembly.pickClone(rayAt(2, 0).origin, down), null);
   assert.equal(assembly.pickClone(rayAt(2, -1).origin, down), null);
   assert.ok(assembly.evaluateClonesDistance(2, 1, 0) > .9);
   const doc = save();
   scene.load(parseScene(doc));
   assert.equal(save(), doc);
-  assert.equal(assembly.pickClone(rayAt(2, 0).origin, down)?.id, clone.id);
+  assert.equal(assembly.pickClone(rayAt(2, .6).origin, down)?.id, clone.id);
 });
 
 test('linked edits preserve tags, local transforms and gadget links, a single variant breaks only its own link', () => {
@@ -188,7 +194,8 @@ test('linked edits preserve tags, local transforms and gadget links, a single va
   assert.notEqual(base.source.id, catalog);
   assert.ok(assembly.splatCost(catalog) > 0);
   const second = { ...assembly.getSelectedClone(), id: 'second', position: [4, 3, 2],
-    tag: 'Rive', scale: 1.5, rotationX: .85, rotationY: .6, rotationZ: -.2, tintAmount: .7, tintHex: '#ffeedd' };
+    tag: 'Rive', scale: 1.5, scaleX: .75, scaleY: 1.4, scaleZ: 1.7,
+    rotationX: .85, rotationY: .6, rotationZ: -.2, tintAmount: .7, tintHex: '#ffeedd' };
   assembly.addClones([second]);
   const before = save();
   begin('all');
@@ -256,6 +263,9 @@ test('embedded sources are self-contained and invalid ids, broken links and dupl
   invalid(doc => { delete doc.objects; });
   invalid(doc => { doc.clones[0].rotationX = null; });
   invalid(doc => { doc.clones[0].rotationZ = '45'; });
+  invalid(doc => { doc.clones[0].scaleX = 0; });
+  invalid(doc => { doc.clones[0].scaleY = -1; });
+  invalid(doc => { doc.clones[0].scaleZ = '1.5'; });
   invalid(doc => { doc.objects.push(doc.objects[0]); });
   invalid(doc => { doc.objects[0].id = 'scan-wrong'; });
   invalid(doc => { doc.objects[0].sculptureDetail = 0; });

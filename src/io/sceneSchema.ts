@@ -3,7 +3,7 @@ import { PORTS, type GadgetKind, type LogicGraph } from '../logic/logicTypes.ts'
 import { BRICK_SIZE, primitiveExtent } from '../sdf/bounds.ts';
 import { SCAN_ENCODING } from '../splats/layout.ts';
 import {
-  SCENE_SPLATS, SPLAT_STRIDE, type AtmosphereSettings, type Genealogy, type PlacedCloneInstance,
+  SCALE_AXES, SCENE_SPLATS, SPLAT_STRIDE, type AtmosphereSettings, type Genealogy, type PlacedCloneInstance,
   type ObjectSource, type ScanSource, type ScenePreset,
 } from '../types.ts';
 import type { ScanAsset } from './scanCollision.ts';
@@ -49,6 +49,7 @@ const text = (s: unknown): s is string => typeof s === 'string' && s.length <= 1
 const id = (s: unknown): s is string => text(s) && s.length > 0;
 const number = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 1e12;
 const positive = (n: unknown) => number(n) && n > 0;
+const validStretch = (value: Fields) => SCALE_AXES.every(axis => value[axis] === undefined || positive(value[axis]));
 const vector = (v: unknown, n = 3): v is number[] => Array.isArray(v) && v.length === n && v.every(number);
 const hex = (v: unknown) => text(v) && /^#[0-9a-f]{6}$/i.test(v);
 const oneOf = (v: unknown, choices: string[]) => text(v) && choices.includes(v);
@@ -86,8 +87,8 @@ function validateGraph(graph: unknown, clones: Set<string>): void {
         validateSky(g.sky, true);
         const p = g.pose;
         check(isObject(p) && Object.keys(p).every(k =>
-          ['position', 'scale', 'rotationX', 'rotationY', 'rotationZ', 'tintAmount', 'tintHex'].includes(k)) &&
-          (p.position === undefined || vector(p.position)) && (p.scale === undefined || positive(p.scale)) &&
+          ['position', 'scale', ...SCALE_AXES, 'rotationX', 'rotationY', 'rotationZ', 'tintAmount', 'tintHex'].includes(k)) &&
+          (p.position === undefined || vector(p.position)) && (p.scale === undefined || positive(p.scale)) && validStretch(p) &&
           [p.rotationX, p.rotationY, p.rotationZ, p.tintAmount].every(n => n === undefined || number(n)) &&
           (p.tintHex === undefined || hex(p.tintHex)) && typeof g.ease === 'boolean' && typeof g.keepChanges === 'boolean', 'pose');
         break;
@@ -187,7 +188,7 @@ function validateClones(scans: Fields[], clones: Fields[], models: unknown): Set
   const placed = new Set<string>();
   for (const c of clones) {
     check(id(c.id) && !placed.has(c.id) && id(c.blueprintId) && catalog.has(c.blueprintId) && vector(c.position) &&
-      positive(c.scale) && number(c.rotationY) && number(c.tintAmount) &&
+      positive(c.scale) && validStretch(c) && number(c.rotationY) && number(c.tintAmount) &&
       (c.rotationX === undefined || number(c.rotationX)) && (c.rotationZ === undefined || number(c.rotationZ)) &&
       (c.decorated === undefined || typeof c.decorated === 'boolean') &&
       hex(c.tintHex) && (c.tag === undefined || text(c.tag)), 'clone');

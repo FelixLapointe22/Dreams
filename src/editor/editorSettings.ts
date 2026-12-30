@@ -38,6 +38,7 @@ export function createBrushSettings(): BrushSettings {
       cloneScaleStep: 1.0,
       cloneSpinStep: 20,
       instanceScale: 0.9,
+      instanceStretch: {},
       instanceRotationX: 0, instanceRotationY: 0, instanceRotationZ: 0,
       tintAmount: 0.0,
     },

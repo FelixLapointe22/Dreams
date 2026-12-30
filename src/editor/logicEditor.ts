@@ -7,7 +7,7 @@ import {
 } from '../logic/logicTypes';
 import { WorldMarkers } from '../logic/worldMarkers';
 import type { WireRenderer } from '../logic/wireRenderer';
-import { ROTATION_FIELDS, type AtmosphereSettings, type PlacedCloneInstance } from '../types';
+import { ROTATION_FIELDS, SCALE_AXES, type AtmosphereSettings, type PlacedCloneInstance } from '../types';
 import type { DreamsEditorController } from './editorController';
 
 interface Recording {
@@ -327,6 +327,9 @@ export class LogicEditor {
       if (rest && clone) {
         if (clone.position.some((n, i) => n !== rest.position[i])) pose.position = [...clone.position];
         if (clone.scale !== rest.scale) pose.scale = clone.scale;
+        for (const axis of SCALE_AXES) {
+          if ((clone[axis] ?? 1) !== (rest[axis] ?? 1)) pose[axis] = clone[axis] ?? 1;
+        }
         for (const axis of ROTATION_FIELDS) {
           if ((clone[axis] ?? 0) !== (rest[axis] ?? 0)) pose[axis] = clone[axis] ?? 0;
         }

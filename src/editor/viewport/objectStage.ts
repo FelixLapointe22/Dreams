@@ -3,6 +3,7 @@ import { Field, SPLAT_STRIDE } from '../../splats/layout.ts';
 import type { SdfEngine } from '../../sdf/sdfEngine.ts';
 import type { PaintStroke, PlacedCloneInstance, Point3 } from '../../types.ts';
 import { rotationQuaternion } from '../instanceRotation.ts';
+import { localScale } from '../instanceScale.ts';
 import type { ObjectPart } from '../objectParts.ts';
 
 function softSpot(): THREE.CanvasTexture {
@@ -68,7 +69,7 @@ export class ObjectStage extends THREE.Group {
   /** Sample a bounded, dim reference from the actual scenery. Use a single
    * draw call, independent of the number of shapes in the original scene. */
   enter(sdf: SdfEngine | undefined, strokes: PaintStroke[], origin: Point3, instance?: PlacedCloneInstance): void {
-    const scale = instance?.scale ?? 1;
+    const scale = instance ? localScale(instance) : new THREE.Vector3(1, 1, 1);
     const vertices: number[] = [], colors: number[] = [];
     const chunks = sdf ? [...sdf.getBrickChunks()] : [];
     const count = chunks.reduce((n, c) => n + c.count, 0) + strokes.reduce((n, s) => n + s.samples.length, 0);
@@ -92,11 +93,12 @@ export class ObjectStage extends THREE.Group {
     mesh.geometry = new THREE.BufferGeometry();
     mesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     mesh.geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-    if (instance) mesh.quaternion.copy(rotationQuaternion(instance)).invert();
-    else mesh.quaternion.identity();
-    mesh.scale.setScalar(1 / scale);
-    mesh.position.fromArray(origin).applyQuaternion(mesh.quaternion).divideScalar(-scale);
-    mesh.material.size = Math.min(.48, .16 * Math.sqrt(stride) / scale);
+    // The inverse of rotation times a non-uniform scale cannot be decomposed
+    // into the usual Object3D rotation and scale in the same order.
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.compose(new THREE.Vector3(...origin), instance ? rotationQuaternion(instance) : new THREE.Quaternion(), scale).invert();
+    mesh.matrixWorldNeedsUpdate = true;
+    mesh.material.size = Math.min(.48, .16 * Math.sqrt(stride) / Math.cbrt(scale.x * scale.y * scale.z));
     mesh.visible = vertices.length > 0;
     this.pedestal.visible = true;
   }

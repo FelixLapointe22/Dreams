@@ -140,6 +140,7 @@ export class StrokeTool {
       tool.blueprintId, start, end, count, MathUtils.degToRad(tool.instanceRotationY),
       tool.instanceScale, tool.cloneArcHeight, tool.cloneScaleStep, tool.cloneSpinStep,
       brush.colorHex, tool.tintAmount, MathUtils.degToRad(tool.instanceRotationX), MathUtils.degToRad(tool.instanceRotationZ),
+      tool.instanceStretch,
     );
   }
 

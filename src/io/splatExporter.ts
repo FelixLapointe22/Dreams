@@ -49,10 +49,20 @@ export function encodeSplats(
     const src = i * SPLAT_STRIDE, dst = i * stride;
     u.fromArray(data, src + Field.ux);
     v.fromArray(data, src + Field.vx);
+    // Stretch can skew a pair of tangents. PLY and SPLAT store an orthogonal
+    // frame, so diagonalize its 2D Gram matrix without changing U Uᵀ + V Vᵀ.
+    const uu = u.lengthSq(), vv = v.lengthSq(), uv = u.dot(v);
+    if (uv * uv > 1e-12 * uu * vv && uv * uv < (1 - 1e-12) * uu * vv) {
+      const angle = .5 * Math.atan2(2 * uv, uu - vv);
+      const c = Math.cos(angle), s = Math.sin(angle);
+      n.copy(u);
+      u.multiplyScalar(c).addScaledVector(v, s);
+      v.multiplyScalar(c).addScaledVector(n, -s);
+    }
     const sx = Math.max(1e-8, u.length());
     const sy = Math.max(1e-8, v.length());
     const sz = Math.max(1e-8, data[src + Field.thickness] * Math.min(sx, sy));
-    // Ruffled brush axes need not be perpendicular. Preserve both lengths.
+    // Keep a finite basis even for malformed or parallel tangents.
     if (u.lengthSq() < 1e-20) u.set(1, 0, 0);
     u.normalize();
     v.addScaledVector(u, -v.dot(u));
