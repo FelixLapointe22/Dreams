@@ -26,8 +26,8 @@ test('iPad shell matches the planche and reflows without clipping or collisions'
   const targets = [
     ['#project-btn', 32, 29, 200, 36], ['#history', 244, 29, 88, 36],
     ['#settings-btn', 998, 27, 44, 40], ['#possess-play-btn', 1058, 29, 104, 36],
-    ['#editor-mode-nav', 341, 729, 512, 68], ['#palette', 34, 242, 54, 300],
-    ['#rail-radius', 39, 374, 44, 80],
+    ['#editor-mode-nav', 341, 729, 512, 68], ['#palette', 34, 220, 54, 344],
+    ['#rail-radius', 39, 396, 44, 80],
   ];
   for (const [id, x, y, width, height] of targets) {
     const box = await page.locator(id).boundingBox();
@@ -92,7 +92,7 @@ test('six modes, quick pickers, long press, precise size, escape and a single sh
   await page.locator('#radius-reset').tap();
   await closeSheet(page);
   await page.locator('#shape-btn').tap();
-  await expect(page.locator('#primitive-grid button:visible')).toHaveCount(5);
+  await expect(page.locator('#primitive-grid .prim-btn:visible')).toHaveCount(7);
   await page.locator('#prim-box-btn').tap();
   await expect(sheet).toBeHidden();
   await expect(page.locator('#shape-btn')).toHaveAccessibleName('Forme · Cube');
@@ -205,7 +205,7 @@ async function touches(page) {
   });
 }
 
-test('early and late pinches, lost gestures and orbit never replace the redo branch', async ({ page }) => {
+test('early and late pinches, lost gestures and orbit never replace the redo branch', { tag: '@cdp' }, async ({ page }) => {
   const touch = await touches(page);
   const one = [570, 419], two = [714, 437];
   await page.touchscreen.tap(...one);
@@ -238,7 +238,7 @@ test('early and late pinches, lost gestures and orbit never replace the redo bra
   expect(await exportProject(page)).toEqual(second);
 });
 
-test('a touch stamp can be resized, cancelled, re-aimed and committed once', async ({ page }) => {
+test('a touch stamp can be resized, cancelled, re-aimed and committed once', { tag: '@cdp' }, async ({ page }) => {
   const original = await exportProject(page);
   await mode(page, 'sculpt').tap();
   await page.locator('#app-stamp-btn').tap();
@@ -350,7 +350,7 @@ function translation(before, after, first = 0) {
   return delta;
 }
 
-test('move a bridge of six by touch, then five, preserving the curve and one undo per gesture', async ({ page }, info) => {
+test('move a bridge of six by touch, then five, preserving the curve and one undo per gesture', { tag: '@cdp' }, async ({ page }, info) => {
   const original = await bridge(page);
   expect(original.clones).toHaveLength(6);
   const count = page.locator('#multi-list-btn');
@@ -435,7 +435,7 @@ test('recover repeated placement, refine from the list and return to single-obje
   expect((await exportProject(page)).clones).toHaveLength(0);
 });
 
-test('Shift-click toggles without dragging, fast release moves the selection and Shift-drag keeps the view plane', async ({ page }) => {
+test('Shift-click toggles without dragging, fast release moves the selection and Shift-drag keeps the view plane', { tag: '@cdp' }, async ({ page }) => {
   const placed = await bridge(page);
   await page.locator('#asm-tool-select').click();
   await page.mouse.click(300, 405);
@@ -549,8 +549,9 @@ test('the gadget palette adds a timer, wires a destination, tests and records a 
   expect(await exportProject(page)).toEqual(linked);
 });
 
-test('play supports simultaneous joystick, camera and jump, pause, respawn and return', async ({ page }, info) => {
+test('play supports simultaneous joystick, camera and jump, pause, respawn and return', { tag: '@cdp' }, async ({ page }, info) => {
   const before = await exportProject(page);
+  await page.locator('#quick-pencil').tap();
   await page.locator('#possess-play-btn').tap();
   await expect(page.locator('#editor-mode-nav')).toBeHidden();
   await expect(page.locator('#palette')).toBeHidden();
@@ -610,7 +611,7 @@ test('changing demos offers cancel, save and discard, with a recoverable local c
   await expect(page.locator('#files-dialog')).toBeHidden();
   expect(await exportProject(page)).toEqual(edited);
 });
-test('the Pencil owns its stroke while a palm and the size slider are active', async ({ page }) => {
+test('the Pencil owns its stroke while a palm and the size slider are active', { tag: '@cdp' }, async ({ page }) => {
   const touch = await touches(page);
   const device = await page.context().newCDPSession(page);
   const pen = (type, x, force = .5) => device.send('Input.dispatchMouseEvent', {
@@ -648,7 +649,7 @@ test('the Pencil owns its stroke while a palm and the size slider are active', a
   expect(await exportProject(page)).toEqual(original);
   await page.locator('#settings-btn').tap();
   await page.locator('#camera-settings summary').tap();
-  await page.locator('#constant-radius').check();
+  await page.locator('[data-pen=fixed]').tap();
   await page.locator('#reset-view-btn').tap();
   await page.locator('#radius-btn').tap();
   await page.locator('#radius-reset').tap();
@@ -658,7 +659,7 @@ test('the Pencil owns its stroke while a palm and the size slider are active', a
   expect((await exportProject(page)).sculptEdits.at(-1).scale).toEqual([.46,.46,.46]);
 });
 
-test('an orientation change drops a provisional stroke and keyboard navigation works inside a sheet', async ({ page }) => {
+test('an orientation change drops a provisional stroke and keyboard navigation works inside a sheet', { tag: '@cdp' }, async ({ page }) => {
   const original = await exportProject(page);
   const touch = await touches(page);
   await touch('Start', garden);
@@ -869,7 +870,7 @@ test('a scan over the limit needs explicit approval and can be undone as one ope
   await expect(page.locator('#capacity-warning')).toBeHidden();
   expect(await exportProject(page)).toEqual(original);
 });
-test('pinching while placing a gadget rolls back the edit and keeps the same tool armed', async ({ page }) => {
+test('pinching while placing a gadget rolls back the edit and keeps the same tool armed', { tag: '@cdp' }, async ({ page }) => {
   const before = await exportProject(page);
   const touch = await touches(page);
   await mode(page, 'logic').tap();

@@ -1,5 +1,13 @@
-import type { AtmosphereSettings, BrushSettings, GuideSettings } from '../types.ts';
+import type { AtmosphereSettings, BrushSettings, GuideSettings, SculptForm } from '../types.ts';
 import { DEFAULT_RADIUS } from './tools/brushGeometry.ts';
+
+export function createSculptForm(): SculptForm {
+  return {
+    scaleX: 1, scaleY: 1, scaleZ: 1,
+    rotationX: 0, rotationY: 0, rotationZ: 0,
+    followStroke: false, twist: 0,
+  };
+}
 
 // Fresh nested settings for every studio, including the palette and assembly tool.
 export function createBrushSettings(): BrushSettings {
@@ -8,6 +16,7 @@ export function createBrushSettings(): BrushSettings {
     primitive: 'sphere',
     op: 'add',
     application: 'smear',
+    form: createSculptForm(),
     radius: DEFAULT_RADIUS,
     blend: 0.24,
     profile: 0,

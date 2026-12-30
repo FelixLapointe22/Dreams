@@ -1,4 +1,5 @@
 import type { DreamsEditorController } from '../editor/editorController';
+import { SETTINGS_KEY, type WorkspaceProfile } from '../editor/interactionSettings';
 import { gridLabel } from '../editor/tools/placementGrid';
 import { GRID_STEPS, type SkyThemeId } from '../types';
 import { bindSlider, buttons, byId, degrees, describe, percent, pressed, symbol } from './controls';
@@ -16,19 +17,53 @@ const skySliders = [
 
 function bindCamera(editor: DreamsEditorController): () => void {
   const { interaction, controls } = editor;
+  // Some WebKit hosts expose a coarse pointer while reporting zero touch
+  // points. Offer the switch without inferring a profile from the viewport.
+  interaction.hasTouch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
+  try { interaction.restore(localStorage.getItem(SETTINGS_KEY)); } catch { /* private browsing */ }
+  let previous = interaction.preferences();
+  function remember(): void {
+    const next = interaction.preferences();
+    if (next === previous) return;
+    previous = next;
+    try { localStorage.setItem(SETTINGS_KEY, next); } catch { /* Session-only settings. */ }
+  }
+  const profiles = buttons('[data-workspace]');
+  const pen = buttons('[data-pen]');
+  const quick = byId('quick-pencil');
+  const sensitivity = bindSlider('sensitivity', () => interaction.sensitivity, value => {
+    interaction.sensitivity = value;
+    remember();
+  }, percent);
+  const chooseProfile = (value: WorkspaceProfile) => {
+    if (editor.drawing) return;
+    interaction.chooseProfile(value);
+    editor.refreshUi();
+  };
+  for (const button of profiles) {
+    button.onclick = () => chooseProfile(button.dataset.workspace === 'tablet' ? 'tablet' : 'classic');
+  }
+  quick.onclick = () => {
+    chooseProfile('tablet');
+    editor.hint('Tablette · Le Pencil crée, un doigt tourne la vue.');
+  };
+  for (const button of pen) button.onclick = () => {
+    interaction.constantRadius = button.dataset.pen === 'fixed';
+    editor.refreshUi();
+  };
   const sides = buttons('[data-side]');
   const fingers = buttons('[data-finger]');
   const profile = byId('touch-profile', 'select');
   const cursor = byId('toggle-cursor');
   const hints = byId('toggle-hints');
   const options = [
-    ['tab-play', 'tabToPlay'], ['pan-finger', 'panWithFinger'], ['constant-radius', 'constantRadius'],
+    ['tab-play', 'tabToPlay'], ['pan-finger', 'panWithFinger'],
     ['confirm-placement', 'confirmPlacement'], ['offset-aim', 'offsetAim'],
   ] as const;
   for (const [id, key] of options) {
     const field = byId(id, 'input');
     field.checked = interaction[key];
-    field.onchange = () => { interaction[key] = field.checked; };
+    field.onchange = () => { interaction[key] = field.checked; remember(); };
   }
   const step = Math.PI / 12;
   byId('zoom-in').onclick = () => controls.dollyIn(.8);
@@ -72,10 +107,24 @@ function bindCamera(editor: DreamsEditorController): () => void {
   }, { capture: true, signal: editor.signal });
 
   function drawCamera(): void {
-    byId('touch-mode').hidden = !interaction.hasTouch || editor.puppet.isPossessed ||
-      (interaction.touchProfile === 'auto' && interaction.hasPen);
+    const { tablet, constantRadius } = interaction;
+    byId('app').classList.toggle('tablet', tablet);
+    byId('touch-mode').hidden = editor.puppet.isPossessed || !tablet && (!interaction.hasTouch ||
+      (interaction.touchProfile === 'auto' && interaction.hasPen));
+    quick.hidden = tablet;
+    for (const button of profiles) pressed(button, button.dataset.workspace === interaction.profile);
+    for (const button of pen) pressed(button, (button.dataset.pen === 'fixed') === constantRadius);
+    byId('profile-hint').textContent = tablet
+      ? 'Le Pencil crée. Choisissez Vue pour naviguer au doigt ou Créer pour dessiner sans stylet.'
+      : 'Souris, clavier et stylet. Les gestes tactiles restent disponibles.';
+    byId('pen-sensitivity').hidden = constantRadius;
+    byId('pen-tip').textContent = constantRadius ? 'Le rayon reste celui de la palette, même avec un Pencil sans pression.' :
+      'Un appui léger élargit davantage le trait quand la sensibilité augmente.';
+    sensitivity();
+    for (const [id, key] of options) byId(id, 'input').checked = interaction[key];
+    remember();
     profile.value = interaction.touchProfile;
-    byId('app').classList.toggle('view-mode', interaction.hasTouch && interaction.fingerMode === 'view');
+    byId('app').classList.toggle('view-mode', (interaction.hasTouch || tablet) && interaction.fingerMode === 'view');
     for (const button of sides) pressed(button, interaction.paletteRight === (button.dataset.side === 'right'));
     for (const button of fingers) pressed(button, interaction.fingerMode === button.dataset.finger);
     cursor.querySelector('span')!.textContent = (interaction.showCursor ? 'Masquer' : 'Afficher') + ' l’empreinte';

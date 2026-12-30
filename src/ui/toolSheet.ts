@@ -4,7 +4,7 @@ import { buttons, byId } from './controls';
 
 const titles = {
   sculpt: 'Modeler', paint: 'Peindre', coat: 'Teinter', effects: 'Animer',
-  assembly: 'Objets', logic: 'Logique', shape: 'Forme', profile: 'Texture',
+  assembly: 'Objets', logic: 'Logique', shape: 'Forme', form: 'Régler la forme', profile: 'Texture',
   color: 'Couleur', movement: 'Mouvement', intensity: 'Effets', catalog: 'Catalogue',
   gadget: 'Gadgets', radius: 'Rayon du pinceau', settings: 'Réglages de l’atelier', project: 'Projet',
   library: 'Mes objets', parts: 'Formes et peinture',

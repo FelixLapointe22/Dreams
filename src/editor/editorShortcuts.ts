@@ -30,7 +30,13 @@ export function editorShortcut(editor: DreamsEditorController, event: KeyboardEv
   }
   const plain = !event.altKey && !event.metaKey && !event.ctrlKey;
   if (editor.objects.busy) return;
-  if (editor.drawing && !editor.movingSelection) return;
+  if (editor.drawing && !editor.movingSelection) {
+    if (plain && code === 'KeyR' && brush.mode === 'sculpt' && brush.form.followStroke) {
+      event.preventDefault();
+      editor.turnRibbon(event.shiftKey ? -15 : 15);
+    }
+    return;
+  }
   if (!navigation.active && plain && !logic.recording && !editor.objects.selection && event.key.toLowerCase() === 'a') {
     event.preventDefault();
     if (event.repeat) return;
@@ -106,6 +112,9 @@ export function editorShortcut(editor: DreamsEditorController, event: KeyboardEv
     if (next !== brush.mode) editor.setMode(next);
   } else if (key === '[' || key === ']') {
     editor.stepRadius(key === '[' ? -.12 : .14);
+  } else if (key === 't' && brush.mode === 'sculpt') {
+    event.preventDefault();
+    if (!event.repeat) editor.toggleApplication();
   } else if (key === 'x') {
     brush.op = brush.op === 'add' ? 'sub' : 'add';
     editor.rebuildGhostMeshes();

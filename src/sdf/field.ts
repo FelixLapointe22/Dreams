@@ -1,5 +1,5 @@
 import type { PrimitiveType, SculptPrimitive, SplatEffectId, SplatProfileId } from '../types.ts';
-import { type Bounds, MIN_SCULPT_RADIUS, primitiveExtent } from './bounds.ts';
+import { type Bounds, MIN_SCULPT_AXIS, MIN_SCULPT_RADIUS, primitiveExtent } from './bounds.ts';
 
 const TYPE_TO_CODE = {
   sphere: 0,
@@ -7,6 +7,8 @@ const TYPE_TO_CODE = {
   cylinder: 2,
   capsule: 3,
   torus: 4,
+  cone: 5,
+  pyramid: 6,
 } as const satisfies Record<PrimitiveType, number>;
 
 const EMPTY_DISTANCE = 1e5;
@@ -65,10 +67,12 @@ export function compilePrimitive(p: SculptPrimitive): CompiledPrimitive {
   const x = -qx * inv, y = -qy * inv, z = -qz * inv, w = length ? qw * inv : 1;
 
   // Thin axes on authored non-uniform scenery retain their old tolerance.
-  const floor = p.scale[0] === p.scale[1] && p.scale[1] === p.scale[2] ? MIN_SCULPT_RADIUS : .04;
+  const uniform = p.scale[0] === p.scale[1] && p.scale[1] === p.scale[2];
+  const floor = p.fineAxes ? MIN_SCULPT_AXIS : uniform ? MIN_SCULPT_RADIUS : .04;
   const sx = Math.max(floor, p.scale[0]);
   const sy = Math.max(floor, p.scale[1]);
   const sz = Math.max(floor, p.scale[2]);
+  const minScale = Math.min(sx, sy, sz);
   const maxAxis = primitiveExtent(p);
 
   return {
@@ -89,11 +93,11 @@ export function compilePrimitive(p: SculptPrimitive): CompiledPrimitive {
     sx,
     sy,
     sz,
-    minScale: Math.min(sx, sy, sz),
+    minScale,
     // Below the old minimum brush size, resolve the whole tip. On a torus
     // the tube is much thinner than the outer radius.
-    fineStep: sx < .07 && sx === sy && sy === sz ? sx * (p.type === 'torus' ? .36 : .72) : 0,
-    blend: Math.max(0.005, p.blend),
+    fineStep: minScale < .07 && (uniform || p.fineAxes) ? minScale * (p.type === 'torus' ? .36 : .72) : 0,
+    blend: Math.max(p.fineAxes ? Math.min(.005, minScale * .1) : .005, p.blend),
     r: p.color[0],
     g: p.color[1],
     b: p.color[2],
@@ -155,6 +159,20 @@ export function primitiveDistance(c: CompiledPrimitive, wx: number, wy: number, 
       const outDist = Math.sqrt(or * or + oh * oh);
       const inDist = Math.min(Math.max(dr, dh), 0);
       dLocal = outDist + inDist - round;
+      break;
+    }
+    case TYPE_TO_CODE.cone:
+    case TYPE_TO_CODE.pyramid: {
+      // Distance to the base and the nearest point of the sloping edge in
+      // a half-section. The square radius gives four planar, axis-aligned
+      // faces and a conservative step outside the corners of the pyramid.
+      const r = c.typeCode === TYPE_TO_CODE.cone ? Math.sqrt(lx * lx + lz * lz) : Math.max(Math.abs(lx), Math.abs(lz));
+      const h = .85 - ly;
+      const t = Math.max(0, Math.min(1, (r * .82 + h * 1.7) / (.82 ** 2 + 1.7 ** 2)));
+      const side = (r - t * .82) ** 2 + (h - t * 1.7) ** 2;
+      const base = Math.max(0, r - .82) ** 2 + (ly + .85) ** 2;
+      const sign = ly >= -.85 && r * 1.7 <= h * .82 ? -1 : 1;
+      dLocal = sign * Math.sqrt(Math.min(side, base));
       break;
     }
     case TYPE_TO_CODE.capsule: {
@@ -233,22 +251,23 @@ function blendCut(out: Material, src: Material, depth: number): void {
 
 /** A change of paint keeps the CSG operation order and its geometric weights.
  * Each point starts with one solid, followed by zero or more (index, weight) pairs.
- * Indices stay valid until a geometry edit replaces the brick. */
+ * The map restores scene indices even when every sample uses a different
+ * subset of the tile. Indices stay valid until the next geometry edit. */
 export class MaterialWeights {
   private readonly offsets = [0];
   private readonly values: number[] = [];
   readonly sources = new Set<number>();
-  private readonly indices: readonly number[];
+  private readonly indices: ReadonlyMap<CompiledPrimitive, number>;
 
-  constructor(indices: readonly number[]) { this.indices = indices; }
+  constructor(indices: ReadonlyMap<CompiledPrimitive, number>) { this.indices = indices; }
 
-  replace(index: number): void {
+  replace(p: CompiledPrimitive): void {
     this.values.length = this.offsets[this.offsets.length - 1];
-    this.values.push(this.indices[index]);
+    this.values.push(this.indices.get(p)!);
   }
 
-  blend(index: number, factor: number): void {
-    this.values.push(this.indices[index], factor);
+  blend(p: CompiledPrimitive, factor: number): void {
+    this.values.push(this.indices.get(p)!, factor);
   }
 
   finishPoint(): void {
@@ -301,8 +320,10 @@ function replacesSphere(a: CompiledPrimitive, b: CompiledPrimitive, previous: nu
 export function evaluateField(
   list: readonly CompiledPrimitive[], x: number, y: number, z: number,
   material?: Material, weights?: MaterialWeights, nearby?: CompiledPrimitive[], radius = 0,
+  prunePrefix = false,
 ): number {
   let distance = EMPTY_DISTANCE;
+  let prefix = 0, drop = 0, floor = 0;
   if (nearby) nearby.length = 0;
   if (material && list[0]?.isSub) copyMaterial(material, DEFAULT_MATERIAL);
   for (let i = 0; i < list.length; i++) {
@@ -317,30 +338,51 @@ export function evaluateField(
       const margin = k + 2 * radius;
       if (delta >= margin) continue;
       if (!primitive.isSub && (delta < -margin || (nearby.length === 1 && delta < -k &&
-        replacesSphere(nearby[0], primitive, distance, d, radius)))) nearby.length = 0;
+        replacesSphere(nearby[0], primitive, distance, d, radius)))) {
+        nearby.length = 0;
+        prefix = drop = 0;
+      }
+      if (prunePrefix && nearby.length >= 8 && !primitive.isSub) {
+        // While a prefix still contributes, a cut cannot lower its value
+        // and each smooth union can lower it by at most its blend width.
+        // A deeper solid must have replaced that prefix across this ball.
+        if (!prefix || floor < distance) {
+          prefix = nearby.length;
+          floor = distance;
+        }
+        floor -= k;
+        if (d < floor - 2 * radius - 1e-9) {
+          drop = prefix;
+          prefix = 0;
+        }
+      }
       nearby.push(primitive);
     }
     if (distance > 9e4) {
       if (primitive.isSub) continue;
       distance = d;
       if (material) copyMaterial(material, primitive);
-      weights?.replace(i);
+      weights?.replace(primitive);
     } else if (primitive.isSub) {
       if (distance + d >= k) continue;
       const h = Math.max(0, Math.min(1, 0.5 - (0.5 * (distance + d)) / k));
       distance = distance * (1 - h) + -d * h + k * h * (1 - h);
       if (material) blendCut(material, primitive, h);
-      if (weights && h > MIN_CUT_DEPTH) weights.blend(i, h);
+      if (weights && h > MIN_CUT_DEPTH) weights.blend(primitive, h);
     } else {
       if (d - distance >= k) continue;
       const h = Math.max(0, Math.min(1, 0.5 + (0.5 * (d - distance)) / k));
       distance = d * (1 - h) + distance * h - k * h * (1 - h);
       if (material) blendUnion(material, primitive, h);
       if (weights) {
-        if (h === 0) weights.replace(i);
-        else if (1 - h > MIN_UNION_WEIGHT) weights.blend(i, h);
+        if (h === 0) weights.replace(primitive);
+        else if (1 - h > MIN_UNION_WEIGHT) weights.blend(primitive, h);
       }
     }
+  }
+  if (nearby && drop) {
+    nearby.copyWithin(0, drop);
+    nearby.length -= drop;
   }
   return distance;
 }

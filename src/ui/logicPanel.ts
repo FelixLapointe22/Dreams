@@ -5,6 +5,7 @@ import {
   PORTS, canConnect, type LogicGadget, type Point3,
 } from '../logic/logicTypes';
 
+import { pressed } from './controls';
 import { GADGETS, icon } from './icons';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') {
@@ -137,8 +138,13 @@ export class LogicPanel {
     testBtn.id = 'logic-panel-test';
     testBtn.disabled = !graph.gadgets.length;
     header.append(el('h2', '', 'Gadgets et fils'), testBtn);
+    const { tablet, fingerMode } = this.editor.interaction;
+    const pen = tablet && fingerMode === 'view';
     if (testing) {
-      this.root.append(hint('Touchez ou survolez le décor pour déplacer la sonde. Espace met le test en pause.'));
+      this.root.append(hint(tablet ? (fingerMode === 'view'
+        ? 'Posez la sonde au Pencil. Levez la pointe pour la laisser en place et tournez la vue au doigt.'
+        : 'Posez la sonde au Pencil ou au doigt. Passez en Vue pour tourner autour sans la déplacer.')
+        : 'Touchez ou survolez le décor pour déplacer la sonde. Espace met le test en pause.'));
       for (const g of graph.gadgets) {
         const meter = el('meter');
         meter.max = 1;
@@ -171,13 +177,15 @@ export class LogicPanel {
     palette.append(mute);
     this.root.append(palette);
     if (logic.placing) {
-      this.root.append(hint('Touchez la scène pour placer le gadget. Échap annule le placement.'),
+      this.root.append(hint(pen ? 'Posez le gadget au Pencil ou passez en Créer pour le placer au doigt.' :
+        tablet ? 'Touchez la scène pour placer le gadget.' : 'Touchez la scène pour placer le gadget. Échap annule le placement.'),
         button('Annuler le placement', () => logic.select(logic.selectedId)));
       return;
     }
     if (logic.choosingSource) {
       const sources = graph.gadgets.filter(from => graph.gadgets.some(to => canConnect(graph, from, to)));
-      this.root.append(hint('Touchez le boîtier de départ ou choisissez la source.'),
+      this.root.append(hint(pen ? 'Pointez le boîtier de départ au Pencil ou choisissez la source.' :
+        'Touchez le boîtier de départ ou choisissez la source.'),
         row('Source', menu('', this.options(sources, 'Choisir une sortie…'), id => {
           const from = sources.find(g => g.id === id);
           if (from) logic.beginWiring(from);
@@ -186,7 +194,8 @@ export class LogicPanel {
     }
     if (logic.wiring && selected) {
       const targets = graph.gadgets.filter(g => canConnect(graph, selected, g));
-      this.root.append(hint('Touchez le boîtier à relier ou choisissez sa destination.'),
+      this.root.append(hint(pen ? 'Pointez le boîtier à relier au Pencil ou choisissez sa destination.' :
+        'Touchez le boîtier à relier ou choisissez sa destination.'),
         row('Relier à', menu('', this.options(targets, 'Destination…'), id => {
           const to = targets.find(g => g.id === id);
           if (to) logic.connect(selected, to);
@@ -194,18 +203,37 @@ export class LogicPanel {
       return;
     }
 
-    this.root.append(hint(graph.gadgets.length
-      ? 'Glissez un boîtier pour le déplacer. Touchez sa sortie pleine, puis la destination.'
+    this.root.append(hint(pen ? 'Placez et reliez les boîtiers au Pencil. Pour utiliser le doigt, choisissez Créer.' :
+      graph.gadgets.length ? 'Glissez un boîtier pour le déplacer. Touchez sa sortie pleine, puis la destination.'
       : 'Choisissez un gadget puis touchez la scène. Commencez par une horloge et un moteur.'));
     if (!graph.gadgets.length) return;
     const selector = menu(selected?.id ?? '', this.options(graph.gadgets, 'Sélectionner…'), id => logic.select(id || null));
     selector.id = 'logic-selection';
-    this.root.append(row('Gadget', selector));
+    this.root.append(row('Gadget', selector), this.movementPlane());
     if (!selected) return;
     this.root.append(vector('Position', selected.position, (i, x) => this.changeNumber(() => selected.position[i] = x)));
     this.settings(selected);
     this.connections(selected);
     this.root.append(button('Supprimer le gadget', () => logic.removeSelected(), 'mini-pill-btn danger'));
+  }
+
+  private movementPlane(): HTMLElement {
+    const { interaction } = this.editor;
+    const field = el('div', 'stack tight');
+    const options = el('div', 'segments');
+    options.setAttribute('role', 'group');
+    options.setAttribute('aria-label', 'Plan de déplacement');
+    for (const plane of ['floor', 'view'] as const) {
+      const choice = button(plane === 'floor' ? 'Horizontal' : 'Vue', () => {
+        interaction.logicPlane = plane;
+        options.querySelectorAll('button').forEach(child => pressed(child, child === choice));
+      }, '');
+      choice.dataset.logicPlane = plane;
+      pressed(choice, interaction.logicPlane === plane);
+      options.append(choice);
+    }
+    field.append(el('span', 'field', 'Plan de déplacement'), options);
+    return field;
   }
 
   private settings(g: LogicGadget): void {
@@ -339,6 +367,7 @@ export class LogicPanel {
       ? 'Déplacez l’objet, ajustez sa pose ou ouvrez Réglages → Ciel et lumière pour modifier la lumière.'
       : 'Ouvrez Réglages → Ciel et lumière et modifiez la lumière, le brouillard ou le vent.'));
     if (c) {
+      this.root.append(this.movementPlane());
       const preview = () => logic.previewRecording();
       const tint = el('input');
       tint.type = 'color';

@@ -3,6 +3,7 @@ import { bindActionBanner } from './ui/actionBanner';
 import { bindAssemblyPanel } from './ui/assemblyPanel';
 import { bindBrushPanel } from './ui/brushPanel';
 import { byId } from './ui/controls';
+import { bindGestureDiagnostics } from './ui/gestureDiagnostics';
 import { bindGuides } from './ui/guides';
 import { bindLogic } from './ui/logic';
 import { bindNavigation } from './ui/navigation';
@@ -40,6 +41,7 @@ function bootstrap(): void {
   editor.onUiSync(syncUi);
   import.meta.hot?.dispose(() => editor.dispose());
   syncUi();
+  bindGestureDiagnostics(editor);
   bindThermometer(editor);
   bindVisualViewport(editor.signal);
   byId('studio-start').hidden = true;

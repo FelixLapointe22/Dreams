@@ -2,6 +2,7 @@ import type { DreamsEditorController } from '../editor/editorController';
 import { DEFAULT_RADIUS, MAX_RADIUS, MIN_RADIUS } from '../editor/tools/brushGeometry';
 import { SPLAT_EFFECTS, SPLAT_PROFILES, type CoatChannels, type PrimitiveType } from '../types';
 import { bindSlider, buttons, byId, createCard, decimal, describe, fillTrack, multiplier, percent, pressed, symbol } from './controls';
+import { bindSculptForm } from './sculptForm';
 import { icon, MOVEMENTS } from './icons';
 import { drawThumbnail, thumbnail } from './thumbnails';
 
@@ -84,13 +85,14 @@ function bindRadius(editor: DreamsEditorController): () => void {
   };
 }
 
-function brushAdvice({ brush, guides }: DreamsEditorController): string {
+function brushAdvice({ brush, guides, interaction }: DreamsEditorController): string {
+  const pen = interaction.tablet && interaction.fingerMode === 'view';
   switch (brush.mode) {
     case 'sculpt': {
       const action = brush.op === 'add' ? 'ajouter du volume' : 'creuser';
       return brush.application === 'stamp'
-        ? 'Touchez pour ' + action + ' en une empreinte.'
-        : 'Glissez sur la scène pour ' + action + '.';
+        ? (pen ? 'Posez le Pencil' : 'Touchez') + ' pour ' + action + ' en une empreinte.'
+        : (pen ? 'Glissez le Pencil' : 'Glissez sur la scène') + ' pour ' + action + '.';
     }
     case 'paint': return guides.surfaceSnap
       ? 'Suivez la surface pour déposer un ruban texturé.'
@@ -117,7 +119,7 @@ export function bindBrushPanel(editor: DreamsEditorController): () => void {
       if (key === 'effectAmount' || key === 'hueCycle') drawEffect();
     }, format,
   ));
-  sliders.push(bindRadius(editor));
+  sliders.push(bindRadius(editor), bindSculptForm(editor));
   sliders.push(bindSlider('detail', () => brush.sculptureDetail,
     value => editor.setSculptureDetail(value), multiplier, 'change'));
 
@@ -132,8 +134,7 @@ export function bindBrushPanel(editor: DreamsEditorController): () => void {
   const applications = buttons('[data-application]');
   for (const button of applications) {
     button.onclick = () => {
-      brush.application = button.dataset.application === 'stamp' ? 'stamp' : 'smear';
-      editor.refreshUi();
+      if (button.dataset.application !== brush.application) editor.toggleApplication();
     };
   }
 

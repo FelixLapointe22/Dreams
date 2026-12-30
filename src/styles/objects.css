@@ -274,7 +274,7 @@
   #studio-topbar #object-identity { width: 172px; }
   #object-identity i { display: none; }
 }
-@media (max-width: 740px) {
+@media (max-width: 829px) {
   .object-workshop #studio-topbar #touch-mode {
     position: absolute;
     top: 52px;
@@ -302,6 +302,7 @@
 @media (max-width: 450px) {
   .object-workshop #studio-topbar #history { position: absolute; top: 52px; left: 0; }
   .object-workshop #studio-topbar #touch-mode { left: auto; right: 0; transform: none; }
+  .object-workshop #touch-mode [data-finger] { padding-inline: 7px; min-width: 44px; }
   #studio-topbar #object-identity { width: min(100vw - var(--left) - var(--right) - 190px, 168px); }
   .object-entry > label { gap: 6px; font-size: 13px; }
   .object-entry :is(img,canvas) { width: 40px; height: 40px; }

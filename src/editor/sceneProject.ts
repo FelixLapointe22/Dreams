@@ -23,6 +23,7 @@ interface AuthoredLogic {
 }
 
 interface Snapshot {
+  revision: number;
   atmosphere: AtmosphereSettings;
   spawnPoint: Point3;
   detail: number;
@@ -60,6 +61,12 @@ export class SceneProject {
   presetId: string | null = null;
   private description = '';
   private savedState = '';
+  // An O(1) signal for the toolbar. Compare the complete document only
+  // when replacing it, never while drawing or operating the camera.
+  private sequence = 0;
+  private revision = 0;
+  private savedRevision = 0;
+  get dirty(): boolean { return this.revision !== this.savedRevision; }
   private past: Snapshot[] = [];
   private future: Snapshot[] = [];
   private transaction?: { before?: Snapshot };
@@ -129,6 +136,7 @@ export class SceneProject {
     this.past = past;
     this.future = future;
     this.studio = undefined;
+    this.revision = before.revision;
     if (change) {
       this.remember(before);
       this.assembly.setObjects(change.objects, result.compiled);
@@ -168,6 +176,7 @@ export class SceneProject {
       this.assembly.setScans([]);
     }
     this.transaction = undefined;
+    this.revision = ++this.sequence;
     this.past.length = this.future.length = 0;
     this.brush.assembly.blueprintId = 'floating-pad';
     this.brush.sculptureDetail = scene.sculptureDetail;
@@ -209,10 +218,12 @@ export class SceneProject {
       this.presetId = null;
     }
     this.savedState = this.editableState(logic);
+    this.savedRevision = this.revision;
   }
 
   forgetSavedCopy(): void {
     this.savedState = '';
+    this.savedRevision = -1;
   }
 
   hasUnsavedChanges(logic: AuthoredLogic): boolean {
@@ -231,6 +242,7 @@ export class SceneProject {
 
   private snapshot(logic: AuthoredLogic): Snapshot {
     return {
+      revision: this.revision,
       atmosphere: { ...this.atmosphere },
       spawnPoint: [...this.spawnPoint],
       detail: this.brush.sculptureDetail,
@@ -270,6 +282,7 @@ export class SceneProject {
   }
 
   private remember(snapshot: Snapshot): void {
+    this.revision = ++this.sequence;
     this.past.push(snapshot);
     if (this.past.length > HISTORY_LIMIT) this.past.shift();
     this.future.length = 0;
@@ -286,6 +299,7 @@ export class SceneProject {
   }
 
   private restore(entry: Snapshot, logic: LogicHistory): void {
+    this.revision = entry.revision;
     Object.assign(this.atmosphere, entry.atmosphere);
     this.spawnPoint = entry.spawnPoint;
     this.brush.sculptureDetail = entry.detail;

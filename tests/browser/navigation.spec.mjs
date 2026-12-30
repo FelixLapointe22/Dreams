@@ -12,7 +12,7 @@ const point = page => page.locator('#spawn-position input').evaluateAll(inputs =
   inputs.map(input => Number(input.value.replace(',', '.'))));
 const capture = (page, info, name) => page.screenshot({ path: info.outputPath(name + '.png') });
 
-test('place on the surface, move freely, cancel or commit in one edit, and restore after a checkpoint', async ({ page }, info) => {
+test('place on the surface, move freely, cancel or commit in one edit, and restore after a checkpoint', async ({ page, browserName }, info) => {
   const original = await exportProject(page);
   await page.keyboard.press('s'); // Surface placement is independent of brush snap.
   await capture(page, info, 'studio');
@@ -37,7 +37,10 @@ test('place on the surface, move freely, cancel or commit in one edit, and resto
 
   await page.keyboard.press('p');
   await page.keyboard.press('Tab');
-  await expect(page.locator('#spawn-center')).toBeFocused();
+  // WebKit's default tab order skips buttons. The placement panel owns
+  // focus in either engine and Tab must not transfer control to the game.
+  await expect(page.locator(browserName === 'webkit' ? '#spawn-x' : '#spawn-center')).toBeFocused();
+  await expect(page.locator('#play-hud-banner')).toBeHidden();
   await page.locator('#spawn-x').fill('1e999');
   await expect(page.locator('#spawn-apply')).toBeDisabled();
   await page.locator('#spawn-x').fill('-0,22');
@@ -62,7 +65,7 @@ test('place on the surface, move freely, cancel or commit in one edit, and resto
   expect(await exportProject(page)).toEqual(changed);
 });
 
-test('a pinch rolls back a touch aim and the committed position reloads from JSON', async ({ page }) => {
+test('a pinch rolls back a touch aim and the committed position reloads from JSON', { tag: '@cdp' }, async ({ page }) => {
   const original = await exportProject(page);
   await page.locator('#spawn-btn').tap();
   await page.touchscreen.tap(578, 433);
@@ -138,7 +141,7 @@ test('flight changes the viewpoint without drawing, keeps the view and returns t
   expect(await exportProject(page)).toEqual(original);
 });
 
-test('small screens expose both tools and allow flying, turning and ascending together', async ({ page }, info) => {
+test('small screens expose both tools and allow flying, turning and ascending together', { tag: '@cdp' }, async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#settings-btn').tap();
   await page.locator('#nav-settings [data-nav=spawn]').tap();

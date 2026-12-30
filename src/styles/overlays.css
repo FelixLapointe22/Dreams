@@ -101,13 +101,22 @@
 }
 #play-buttons #play-reset { position: absolute; right: 0; bottom: 84px; width: 48px; height: 48px; }
 #play-buttons :is(#play-jump, [aria-pressed=true]) { background: var(--peach); color: var(--ink); }
-.touch #play-stick, .touch #play-buttons { display: flex; }
-.touch .play-keys { display: none; }
-.playing #studio-message { bottom: 33%; }
-@media (any-pointer: coarse) {
-  #play-stick, #play-buttons { display: flex; }
-  .play-keys { display: none; }
+.tablet #play-stick, .tablet #play-buttons { display: flex; }
+.touch .play-keys, .tablet .play-keys { display: none; }
+#play-touch {
+  bottom: var(--bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  padding: 0 16px;
+  font-size: 14px;
+  pointer-events: auto;
 }
+#play-distance { display: flex; right: 56px; bottom: 84px; }
+#play-distance button { height: 48px; width: 44px; }
+.swapped #play-distance { right: auto; left: 56px; }
+.playing #studio-message { bottom: 33%; }
 #pause-menu {
   top: 50%;
   left: 50%;
@@ -121,7 +130,7 @@
 #pause-menu h2 { font-size: 18px; margin-bottom: 4px; }
 #pause-menu button { background: var(--card); border-radius: 12px; font-size: 14px; }
 #pause-menu #play-resume { background: var(--peach); color: var(--ink); }
-#play-hud-banner.paused :is(.play-keys, #play-buttons, #play-stick) { display: none; }
+#play-hud-banner.paused :is(.play-keys, #play-buttons, #play-stick, #play-touch) { display: none; }
 .swapped #play-buttons { left: var(--left); right: auto; flex-direction: row-reverse; }
 .swapped #play-buttons #play-reset { left: 0; right: auto; }
 .swapped #play-stick { right: var(--right); left: auto; }

@@ -9,6 +9,22 @@ export interface RaycastHit {
   distance: number;
 }
 
+/** A stretched shape reports a conservative distance in units of its
+ * shortest axis. Along the ray its field can change much more slowly.
+ * A smooth union/cut blends derivatives, so their maximum is a safe bound. */
+function raySlope(shapes: CompiledPrimitive[], dir: THREE.Vector3): number {
+  const { x, y, z } = dir;
+  let maximum = 0;
+  for (const p of shapes) {
+    if (p.sx === p.sy && p.sy === p.sz) return 1;
+    const dx = (p.m00 * x + p.m01 * y + p.m02 * z) / p.sx;
+    const dy = (p.m10 * x + p.m11 * y + p.m12 * z) / p.sy;
+    const dz = (p.m20 * x + p.m21 * y + p.m22 * z) / p.sz;
+    maximum = Math.max(maximum, (dx * dx + dy * dy + dz * dz) * p.minScale ** 2);
+  }
+  return maximum > 0 ? Math.sqrt(maximum) : 1;
+}
+
 /** Surface queries only. A stroke can retain the initial shape without duplicating
  * any splat buffers or resampling the scene. Compiled primitives are replaced on edit. */
 export class SdfSurface {
@@ -46,19 +62,31 @@ export class SdfSurface {
     if (this.compiled.length === 0) return result;
 
     let t = 0.05;
-    for (let step = 0; step < 84; step++) {
+    let previous = 0;
+    let nearby: CompiledPrimitive[] | undefined;
+    for (let step = 0; step < 144; step++) {
       const px = origin.x + direction.x * t;
       const py = origin.y + direction.y * t;
       const pz = origin.z + direction.z * t;
-      const d = this.evaluateDistance(px, py, pz);
+      // Most rays finish in the first few steps. For slower rays use the
+      // same bounded neighborhood as projection. Never step beyond it
+      // using a slope computed from only the nearby shapes.
+      const span = Math.max(previous * 8, tolerance * 2);
+      if (step === 12) nearby = [];
+      const d = nearby ? evaluateField(this.compiled, px, py, pz, undefined, undefined, nearby, span)
+        : this.evaluateDistance(px, py, pz);
       if (d < tolerance) {
-        result.hit = true;
-        result.distance = t;
-        result.point.set(px, py, pz);
-        fieldNormal(this.compiled, px, py, pz, result.normal, Math.min(NORMAL_STEP, tolerance * 2));
-        return result;
+        const slope = fieldNormal(this.compiled, px, py, pz, result.normal, Math.min(NORMAL_STEP, tolerance * 2));
+        if (d <= 0 || d < tolerance * Math.max(.01, slope)) {
+          result.hit = true;
+          result.distance = t;
+          result.point.set(px, py, pz);
+          return result;
+        }
       }
-      t += Math.max(tolerance * 1.875, d * 0.88);
+      const safe = nearby ? Math.min(span, d / raySlope(nearby, direction)) : d;
+      t += Math.max(d * .88, safe * .88);
+      previous = d;
       if (t > maxDist) break;
     }
     return result;

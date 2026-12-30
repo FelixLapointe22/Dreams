@@ -120,6 +120,8 @@
   color: var(--ink);
 }
 
+#files-dialog #choose-unfiltered { padding: 4px; color: var(--accent); font-size: 13px; }
+#files-dialog #file-state.advice { color: var(--accent); }
 #choose-file {
   display: flex;
   align-items: center;

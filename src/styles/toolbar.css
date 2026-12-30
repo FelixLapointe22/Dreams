@@ -23,11 +23,39 @@
 }
 #studio-topbar button.floating::after { content: ""; position: absolute; inset: -4px 0; }
 #project-btn { padding: 0 11px; width: 200px; font-size: 15px; }
+@media (min-width: 1100px) {
+  #project-btn { width: max-content; min-width: 200px; max-width: 265px; }
+}
 #project-btn .comet { width: 27px; height: 27px; stroke: none; }
 #project-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #project-btn svg:last-child { width: 16px; }
 #project-btn[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
 #history button { border-radius: 50%; }
+#project-btn.dirty::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: 4px;
+  width: 9px;
+  height: 9px;
+  background: var(--peach);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+#touch-mode :is(#tablet-reset, #tablet-files) { width: 44px; padding: 0; }
+#tablet-reset::before { content: ""; position: absolute; left: 0; height: 18px; border-left: 1px solid var(--border-strong); }
+#touch-mode :is(#tablet-reset, #tablet-files) svg { width: 19px; }
+@media (min-width: 768px) and (max-width: 910px) {
+  .tablet #project-btn { width: 148px; }
+}
+@media (max-width: 767px) {
+  #app.tablet #touch-mode { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); }
+  #app.tablet #studio-sidebar:not(.top) { --sheet-top: calc(var(--top) + 100px); }
+}
+@media (max-width: 369px) and (min-height: 520px) and (max-height: 690px) {
+  #app.tablet:not(.object-workshop) #touch-mode { left: calc(50% + 22px); }
+  #app.tablet.right-handed:not(.object-workshop) #touch-mode { left: calc(50% - 22px); }
+}
 #studio-topbar #settings-btn { height: 40px; }
 #settings-btn[aria-expanded=true] { color: var(--accent); }
 
@@ -41,10 +69,17 @@
 .playing #studio-topbar { justify-content: flex-end; }
 
 #touch-mode { padding: 0 3px; }
-@media (min-width: 800px) {
+@media (min-width: 830px) {
   #studio-topbar #touch-mode { position: absolute; left: 50%; transform: translateX(-50%); }
 }
 #touch-mode button { font-size: 14px; position: relative; padding: 0 12px; }
+#touch-mode #quick-pencil { padding: 0; width: 44px; color: var(--accent); }
+#touch-mode #quick-pencil svg { width: 18px; }
+#quick-pencil span { display: none; }
+@media (min-width: 1100px), (min-width: 910px) and (max-width: 1049px) {
+  #app:not(.object-workshop) #quick-pencil { width: auto; padding: 0 12px; }
+  #app:not(.object-workshop) #quick-pencil span { display: inline; }
+}
 #touch-mode [aria-pressed=true] { color: var(--ink); }
 #touch-mode [aria-pressed=true]::before {
   position: absolute;

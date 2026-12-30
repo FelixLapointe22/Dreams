@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SculptPreview } from './sculptPreview.ts';
 import type { BrushSettings, GuideSettings, PrimitiveType } from '../../types.ts';
-import { createFootprint } from './footprint.ts';
-import { brushOrientation, effectiveRadius, symmetryTransforms, type BrushPoint } from '../tools/brushGeometry.ts';
+import { createFootprint, createVolumeMaterial } from './footprint.ts';
+import { brushOrientation, effectiveRadius, sculptPose, symmetryTransforms, type BrushPoint } from '../tools/brushGeometry.ts';
 
 /** All editor-only meshes live under one root so play and thumbnail capture can hide them together. */
 export class EditorGuides {
@@ -20,6 +21,8 @@ export class EditorGuides {
   private readonly ghost = new THREE.Group();
   private readonly ghostGeometries: Record<PrimitiveType, THREE.BufferGeometry>;
   readonly footprint = createFootprint();
+  private readonly solid = createVolumeMaterial();
+  private readonly pyramidEdges: THREE.LineSegments;
   private readonly wire = new THREE.MeshBasicMaterial({
     color: 0xffc58d, wireframe: true, transparent: true, opacity: .13, depthWrite: false,
   });
@@ -33,11 +36,17 @@ export class EditorGuides {
     this.root.add(this.grid, this.mirror, this.radial, this.ghost);
     this.ghostGeometries = {
       sphere: new THREE.SphereGeometry(1, 20, 14),
-      box: new THREE.BoxGeometry(1.64, 1.64, 1.64),
-      cylinder: new THREE.CylinderGeometry(0.82, 0.82, 1.7, 20),
+      box: new RoundedBoxGeometry(1.64, 1.64, 1.64, 2, .14),
+      cylinder: this.createCylinderGeometry(),
+      cone: new THREE.ConeGeometry(.82, 1.7, 32),
+      pyramid: new THREE.ConeGeometry(.82 * Math.SQRT2, 1.7, 4).rotateY(Math.PI / 4).toNonIndexed(),
       capsule: new THREE.CapsuleGeometry(0.58, 1.1, 8, 16),
       torus: this.createTorusGhostGeometry(),
     };
+    this.ghostGeometries.pyramid.computeVertexNormals();
+    this.pyramidEdges = new THREE.LineSegments(new THREE.EdgesGeometry(this.ghostGeometries.pyramid, 25),
+      new THREE.LineBasicMaterial({ color: 0xfff1d5, transparent: true, opacity: .65, depthTest: false, depthWrite: false }));
+    this.pyramidEdges.renderOrder = 5;
     this.sculpt = new SculptPreview(this.ghostGeometries);
     this.root.add(this.sculpt);
   }
@@ -102,6 +111,18 @@ export class EditorGuides {
     this.radial.geometry = new THREE.BufferGeometry().setFromPoints(pts);
   }
 
+  private createCylinderGeometry(): THREE.BufferGeometry {
+    const profile = [new THREE.Vector2(0, -.85)];
+    for (const side of [-1, 1]) {
+      for (let i = 0; i <= 4; i++) {
+        const angle = (i + (side < 0 ? -4 : 0)) * Math.PI / 8;
+        profile.push(new THREE.Vector2(.74 + .08 * Math.cos(angle), side * .77 + .08 * Math.sin(angle)));
+      }
+    }
+    profile.push(new THREE.Vector2(0, .85));
+    return new THREE.LatheGeometry(profile, 24);
+  }
+
   private createTorusGhostGeometry(): THREE.BufferGeometry {
     const geo = new THREE.TorusGeometry(0.72, 0.28, 12, 28);
     geo.rotateX(Math.PI / 2);
@@ -116,18 +137,23 @@ export class EditorGuides {
     const sculpt = mode === 'sculpt';
     const marker = new THREE.Group();
     const contact = this.footprint.clone();
-    contact.material.uniforms.square.value = sculpt && primitive === 'box';
+    contact.material.uniforms.square.value = sculpt && (primitive === 'box' || primitive === 'pyramid');
+    contact.material.uniforms.corner.value = sculpt && primitive === 'box' ? .14 / .82 : 0;
     contact.material.uniforms.cut.value = sculpt && op === 'sub';
     if (sculpt || mode === 'assembly') contact.rotateX(-Math.PI / 2);
     if (sculpt) {
       if (primitive === 'box' || primitive === 'cylinder') contact.scale.setScalar(.82);
       if (primitive === 'capsule') contact.scale.setScalar(.58);
-      // Volume is useful for tall and hollow primitives. A sphere only
-      // needs its tangent footprint, as in the iPad reference.
-      if (primitive !== 'sphere') {
-        const hull = new THREE.Mesh(this.ghostGeometries[primitive], this.wire);
+      if (primitive === 'cone' || primitive === 'pyramid') contact.scale.setScalar(.41);
+      // Reveal the tilted volume, including the part below the surface.
+      // A continuous round brush keeps just the small tangent footprint.
+      const { scaleX, scaleY, scaleZ } = this.brush.form;
+      const shaped = this.brush.application === 'stamp' || scaleX !== scaleY || scaleY !== scaleZ;
+      if (primitive !== 'sphere' || shaped) {
+        const hull = new THREE.Mesh(this.ghostGeometries[primitive], shaped ? this.solid : this.wire);
         hull.renderOrder = 4;
         marker.add(hull);
+        if (shaped && primitive === 'pyramid') marker.add(this.pyramidEdges.clone());
       }
     }
     marker.add(contact);
@@ -135,7 +161,8 @@ export class EditorGuides {
     for (let i = 0; i < copies; i++) this.ghost.add(i === 0 ? marker : marker.clone());
   }
 
-  positionAt({ position, normal }: BrushPoint, visible: boolean, pressure: number): void {
+  positionAt(point: BrushPoint, visible: boolean, pressure: number, frame?: THREE.Quaternion): void {
+    const { position, normal } = point;
     this.ghost.visible = visible;
     if (!visible || !this.ghost.children.length) return;
     if (this.brush.mode === 'assembly') {
@@ -145,13 +172,15 @@ export class EditorGuides {
       return;
     }
     const mode = this.brush.mode;
-    const rotation = brushOrientation(mode === 'sculpt' ? mode : 'paint', this.guides.surfaceSnap, normal);
-    const radius = effectiveRadius(mode, this.brush.radius, pressure);
-    const transforms = symmetryTransforms(this.guides, position, rotation);
+    if (mode === 'sculpt') this.solid.uniforms.pigment.value.set(this.brush.op === 'sub' ? '#ff4d38' : this.brush.colorHex);
+    const { copies, scale } = mode === 'sculpt' ? sculptPose(this.brush, this.guides, point, pressure, frame) : {
+      copies: symmetryTransforms(this.guides, position, brushOrientation('paint', this.guides.surfaceSnap, normal)),
+      scale: new THREE.Vector3().setScalar(effectiveRadius(mode, this.brush.radius, pressure)),
+    };
     this.ghost.children.forEach((child, index) => {
-      child.position.copy(transforms[index].position);
-      child.quaternion.copy(transforms[index].quaternion);
-      child.scale.setScalar(radius);
+      child.position.copy(copies[index].position);
+      child.quaternion.copy(copies[index].quaternion);
+      child.scale.copy(scale);
     });
   }
 }

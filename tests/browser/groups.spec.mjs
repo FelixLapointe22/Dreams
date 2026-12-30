@@ -43,7 +43,7 @@ async function checkGroup(page, name = 'Groupe 1') {
 
 const pos = c => new Vector3(...c.position);
 
-test('a shared trackball and uniform scale work by touch, including a takeover, undo and redo', async ({ page }, info) => {
+test('a shared trackball and uniform scale work by touch, including a takeover, undo and redo', { tag: '@cdp' }, async ({ page }, info) => {
   const original = await exportProject(page);
   await pair(page);
   const touch = await touches(page);

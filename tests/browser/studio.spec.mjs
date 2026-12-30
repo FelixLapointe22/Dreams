@@ -35,7 +35,7 @@ test('sculpt and paint gestures each undo in a single step', async ({ page }) =>
   expect(await exportProject(page)).toEqual(edited);
 });
 
-test('a mouse stroke between two frames reaches the release point and survives projection', async ({ page }) => {
+test('a mouse stroke between two frames reaches the release point and survives projection', { tag: '@cdp' }, async ({ page }) => {
   const before = await exportProject(page);
   // No intermediate pointermove. Use the browser input pipeline so that
   // pointer capture, button state and the actual final coordinates apply.
@@ -73,7 +73,7 @@ test('a mouse stroke between two frames reaches the release point and survives p
   expect(await exportProject(page)).toEqual(after);
 });
 
-test('a burst of mouse positions preserves the bend in a painted ribbon', async ({ page }) => {
+test('a burst of mouse positions preserves the bend in a painted ribbon', { tag: '@cdp' }, async ({ page }) => {
   const before = await exportProject(page);
   await page.locator('#mode-paint-btn').click();
   await page.locator('#palette [data-snap=air]').click();

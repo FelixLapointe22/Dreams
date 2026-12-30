@@ -4,14 +4,21 @@ Comparaison du [tutoriel Dreams sur PS4 et PS5](https://www.youtube.com/watch?v=
 
 ## Avancement dans l’éditeur
 
-Les tableaux qui suivent conservent les observations de la révision `824a214`. Les phases 1 et 2 ont depuis modifié les gestes suivants.
+Les tableaux qui suivent conservent les observations de la révision `824a214`. Les phases 1 à 3 ont depuis modifié les gestes suivants.
 
 | Passage | Accès actuel |
 | --- | --- |
 | 0 min 53 et 1 min 27 | Sélectionner un objet, un groupe ou des formes à regrouper puis **Cadrer** (**C**). L’orbite prend le centre de la sélection comme pivot. **Vue précédente** (**Maj + C**) restaure le cadrage. Le pilotage du curseur à la manette reste à traiter. |
 | 1 min 54 | Sur le plateau de création ou de modification avec décor, **Réglages → Décor de l’atelier → Visible, Atténué ou Masqué**. |
+| 2 min 21 et 2 min 57 | **Modeler** offre la bascule **Continu / Tampon** dans la palette et la touche **T**. Pour une bande, ouvrir la forme puis **Régler la forme → Ruban**. La torsion suit la distance. La molette, **R** et **Maj + R** ou un glissement sur **Tordre** infléchissent le geste. |
 | 3 min 30 et 9 min 14 | **Objets → Plusieurs** permet de sélectionner, déplacer, tourner, redimensionner, dupliquer et grouper les pièces. **Entrer** et **Sortir** changent le niveau de sélection. |
 | 3 min 48 et 4 min 14 | **Afficher la grille** et **Aimanter** sont indépendants. Le pas de 0,10 à 1 m s’applique au pivot commun, aux poses et aux extrémités des séries. Le tracé continu reste libre. |
+| 4 min 52 et 6 min 53 | **Régler la forme** donne les trois proportions et les trois angles. Les poignées et les valeurs restent ajustables tant que l’empreinte attend **Poser**. |
+| 5 min 24 | Le cône et la pyramide se sculptent, se creusent et se réutilisent dans un modèle. **Dune** aplatit une sphère. Pour obtenir une dune pointue avec les mêmes proportions, choisir ensuite le cône. |
+
+**Essai de la phase 3** — Ouvrir **Scènes de départ → Sanctuaire des vents** pour voir les dunes, cônes, pyramides et le ruban turquoise. Dans **Objets → Grouper**, sélectionner le ruban et le transformer en modèle. Les deux traits de décoration doivent suivre la bande.
+
+Dans l’Atelier vide, choisir **Dune**, faire varier Y, passer au cône et placer une dune en miroir. Allonger une planche avec X, puis tracer deux rubans à 90°/m sur la même distance avec des vitesses différentes. Contrôler les extrémités et la torsion, annuler, rétablir et rouvrir le JSON. Voir le [mode d’emploi](../README.md#régler-la-forme-et-tordre-un-ruban), les [mesures de géométrie](../tests/sculptForm.test.mjs) et les [essais dans le studio](../tests/browser/sculptForm.spec.mjs).
 
 **Essai de la phase 2** — Raccorder deux tronçons de six planches sur une pente avec **Surface** et un pas de **0,50 m**. Couper l’aimantation, tourner autour de la sélection puis revenir à la vue précédente. Vérifier que le raccord tient, qu’une annulation remet le tronçon à sa place et que les liens sont intacts à la réouverture. Voir le [mode d’emploi](../README.md#aligner-les-pièces-et-cadrer-la-vue), les [calculs de placement](../tests/placement.test.mjs) et le [parcours tactile](../tests/browser/placement.spec.mjs).
 

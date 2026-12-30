@@ -14,11 +14,16 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
   const library = bindLibrary(editor, sheet);
   const openCollective = bindCollectivePanel(editor, sheet);
   editor.handles.onAdjust = (kind, opener) => {
-    const collective = assembly.selection.ids.size > 1;
-    sheet.open(collective ? 'collective' : 'transform', opener);
+    const stamp = editor.pendingPlacement?.kind === 'imprint';
+    const collective = !stamp && assembly.selection.ids.size > 1;
+    sheet.open(stamp ? 'form' : collective ? 'collective' : 'transform', opener);
     const size = editor.handles.scaleField;
     const suffix = size === 'scale' ? '' : '-' + size.slice(-1).toLowerCase();
-    const field = byId(collective ? (kind === 'rotate' ? 'selection-rot-y' : 'selection-scale') :
+    if (stamp && kind === 'scale' && !suffix) {
+      byId('form-all').focus({ preventScroll: true });
+      return;
+    }
+    const field = byId(stamp ? (kind === 'rotate' ? 'form-rot-y-value' : 'form-scale' + suffix + '-value') : collective ? (kind === 'rotate' ? 'selection-rot-y' : 'selection-scale') :
       kind === 'rotate' ? 'clone-rot-value' : 'clone-scale' + suffix + '-value', 'input');
     field.focus({ preventScroll: true });
     field.select();

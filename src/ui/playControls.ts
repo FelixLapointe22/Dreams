@@ -44,6 +44,13 @@ export function bindStick(stick: HTMLElement, target: () => Vector2 | undefined)
 export function bindPlayControls(editor: DreamsEditorController): () => void {
   const { puppet, signal } = editor;
   const center = bindStick(byId('play-stick'), () => puppet.paused ? undefined : puppet.stick);
+  const enable = byId('play-touch');
+  enable.onclick = () => {
+    editor.interaction.chooseProfile('tablet');
+    editor.refreshUi();
+  };
+  byId('play-away').onclick = () => puppet.handleWheel(1);
+  byId('play-closer').onclick = () => puppet.handleWheel(-1);
   const jump = byId('play-jump');
   const run = byId('play-run');
   const menu = byId('pause-menu');
@@ -52,6 +59,7 @@ export function bindPlayControls(editor: DreamsEditorController): () => void {
   function pause(paused: boolean): void {
     if (!puppet.isPossessed || puppet.paused === paused) return;
     center();
+    editor.releasePointers?.();
     puppet.releaseInput();
     puppet.paused = paused;
     if (paused) editor.logic.audio.stop();
@@ -81,8 +89,11 @@ export function bindPlayControls(editor: DreamsEditorController): () => void {
   };
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(true); }, { signal });
   window.addEventListener('blur', () => pause(true), { signal });
+  window.addEventListener('pagehide', () => pause(true), { signal });
   return () => {
     if (!puppet.isPossessed) center();
+    enable.hidden = !editor.interaction.hasTouch || editor.interaction.tablet;
+    byId('play-swap').hidden = !editor.interaction.tablet;
     banner.classList.toggle('paused', puppet.paused);
     byId('play-pause').hidden = puppet.paused;
     menu.hidden = !puppet.paused;

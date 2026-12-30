@@ -1,6 +1,16 @@
+export type WorkspaceProfile = 'classic' | 'tablet';
+export const SETTINGS_KEY = 'splatshaper.controls.v1';
+const switches = [
+  'paletteRight', 'paletteFolded', 'showHints', 'showCursor', 'tabToPlay', 'constantRadius',
+  'confirmPlacement', 'offsetAim', 'panWithFinger',
+] as const;
+
 /** Device choices belong to this workspace and never enter an exported scene. */
 export class InteractionSettings {
+  profile: WorkspaceProfile = 'classic';
   paletteRight = false;
+  paletteFolded = false;
+  sensitivity = 1;
   showHints = true;
   showCursor = true;
   tabToPlay = true;
@@ -9,13 +19,46 @@ export class InteractionSettings {
   constantRadius = false;
   touchProfile: 'auto' | 'draw' | 'view' = 'auto';
   dragPlane: 'floor' | 'height' | 'surface' | 'view' = 'floor';
+  logicPlane: 'floor' | 'view' = 'floor';
   series: 'drag' | 'points' = 'drag';
   selectAfterPlacement = false;
   confirmPlacement = false;
   offsetAim = true;
   panWithFinger = false;
 
+  get tablet(): boolean { return this.profile === 'tablet'; }
+
   get fingerMode(): 'draw' | 'view' {
-    return this.touchProfile === 'auto' ? this.hasPen ? 'view' : 'draw' : this.touchProfile;
+    if (this.touchProfile !== 'auto') return this.touchProfile;
+    return this.tablet || this.hasPen ? 'view' : 'draw';
+  }
+
+  chooseProfile(profile: WorkspaceProfile): void {
+    if (profile === this.profile) return;
+    this.profile = profile;
+    this.touchProfile = 'auto';
+  }
+
+  /** Whitelist local choices. Contacts, detected hardware and placement
+   * tools are transient. A corrupt or unavailable store is non-fatal. */
+  restore(raw: string | null): void {
+    if (!raw) return;
+    try {
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== 'object') return;
+      if (data.profile === 'tablet' || data.profile === 'classic') this.profile = data.profile;
+      if (['draw', 'view', 'auto'].includes(data.touchProfile)) this.touchProfile = data.touchProfile;
+      if (Number.isFinite(data.sensitivity) && data.sensitivity >= .5 && data.sensitivity <= 2) {
+        this.sensitivity = data.sensitivity;
+      }
+      for (const key of switches) if (typeof data[key] === 'boolean') this[key] = data[key];
+    } catch { /* Leave defaults available when local storage is malformed. */ }
+  }
+
+  preferences(): string {
+    const { profile, touchProfile, sensitivity } = this;
+    return JSON.stringify({ profile, touchProfile, sensitivity,
+      ...Object.fromEntries(switches.map(key => [key, this[key]])),
+    });
   }
 }

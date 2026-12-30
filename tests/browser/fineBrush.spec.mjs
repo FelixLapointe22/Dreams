@@ -46,7 +46,7 @@ test('the fine end of the rail, sheet and shortcuts reach the same radius and st
   await expect(page.locator('#undo-btn')).toBeDisabled();
 });
 
-test('a fast 0.01 line survives projection and undo. Air painting also keeps its fine samples', async ({ page }) => {
+test('a fast 0.01 line survives projection and undo. Air painting also keeps its fine samples', { tag: '@cdp' }, async ({ page }) => {
   const before = await exportProject(page);
   await page.locator('#rail-radius').press('Home');
   const device = await page.context().newCDPSession(page);

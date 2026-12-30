@@ -52,7 +52,7 @@ export function sampleBrick(
   const samples: number[] = [];
   // The tile's conservative neighbourhood includes all contributors.
   // Record their original indices so later tint edits can replay the blend.
-  const weights = new MaterialWeights(nearby.map(p => indices.get(p)!));
+  const weights = new MaterialWeights(indices);
   const nVec = { x: 0, y: 0, z: 0 };
   const local: CompiledPrimitive[] = [];
 
@@ -66,11 +66,36 @@ export function sampleBrick(
   const levels: number[] | undefined = cellStep > smallest ? [] : undefined;
   const subsets: CompiledPrimitive[][] = [];
 
+  // A tile can overlap a lot of unrelated shapes. Bound groups of 4³ cells
+  // plus both projection steps and normal probes. Keep the original sample
+  // order and material indices. Fine subdivision still needs every fine tip.
+  const block = 4;
+  const groupRadius = Math.sqrt(3) * block * cellStep / 2;
+  const columns = Math.ceil((z1 - z0) / block);
+  const groups: CompiledPrimitive[][] = [];
   for (let x = x0; x < x1; x++) {
     for (let y = y0; y < y1; y++) {
-      for (let z = z0; z < z1; z++) {
-        if (levels) visit(x, y, z, 0, nearby);
-        else sample(x, y, z, 0, nearby);
+      if (levels || nearby.length < 3) {
+        for (let z = z0; z < z1; z++) {
+          if (levels) visit(x, y, z, 0, nearby);
+          else sample(x, y, z, 0, nearby);
+        }
+        continue;
+      }
+      // Reuse one YZ layer. The signed field varies by at most the distance
+      // to the centre, so groups outside the capture band need no samples.
+      const first = (x - x0) % block === 0 && (y - y0) % block === 0;
+      let index = Math.floor((y - y0) / block) * columns;
+      for (let z = z0; z < z1; z += block) {
+        const group = groups[index++] ??= [];
+        if (first) {
+          const d = evaluateField(nearby,
+            (x + block / 2) * cellStep, (y + block / 2) * cellStep, (z + block / 2) * cellStep,
+            undefined, undefined, group, groupRadius + grid.probeRadius);
+          if (Math.abs(d) > groupRadius + grid.captureBand) group.length = 0;
+        }
+        if (!group.length) continue;
+        for (let j = z; j < Math.min(z + block, z1); j++) sample(x, y, j, 0, group);
       }
     }
   }
@@ -83,14 +108,16 @@ export function sampleBrick(
     const cx = (x + .5) * step, cy = (y + .5) * step, cz = (z + .5) * step;
     for (const p of sources) {
       if (!p.fineStep || step <= p.fineStep * spacing) continue;
-      const reach = p.sx * 1.45 + Math.min(p.blend, p.sx) + 1.65 * step;
+      const reach = Math.max(p.sx, p.sy, p.sz) * 1.45 + Math.min(p.blend, p.minScale) + 1.65 * step;
       if ((cx - p.px) ** 2 + (cy - p.py) ** 2 + (cz - p.pz) ** 2 > reach * reach) continue;
       // Skip empty interiors. The local list covers all eight children,
       // including their projection steps and normal probes.
+      // Until the last subdivision, even hidden tips can set the sampling density.
+      const leaf = step / 2 <= smallest;
       const children = subsets[level] ??= [];
-      const d = evaluateField(sources, cx, cy, cz, undefined, undefined, children, step * 2);
+      const d = evaluateField(sources, cx, cy, cz, undefined, undefined, children, step * 2, leaf);
       if (Math.abs(d) > step * 1.4) return;
-      const next = step / 2 > smallest ? visit : sample;
+      const next = leaf ? sample : visit;
       for (let i = 0; i < 8; i++) {
         next(x * 2 + (i & 1), y * 2 + ((i >> 1) & 1), z * 2 + (i >> 2), level + 1, children);
       }
@@ -116,9 +143,9 @@ export function sampleBrick(
     // A dense stroke can overlap a tile without affecting this seed's
     // projection. Narrow the list once for all fourteen distance probes.
     let field = sources;
-    if (sources.length > 12) {
+    if (sources.length > 2) {
       const reach = PROJECTION_STEPS * band + Math.sqrt(3) * epsilon;
-      evaluateField(sources, px, py, pz, undefined, undefined, local, reach);
+      evaluateField(sources, px, py, pz, undefined, undefined, local, reach, true);
       field = local;
     }
     for (let iter = 0; iter < PROJECTION_STEPS; iter++) {
@@ -138,7 +165,7 @@ export function sampleBrick(
     if (Math.abs(d) > step * .35 * slope) return;
     samples.push(px, py, pz, nVec.x, nVec.y, nVec.z, h1, h2, h3);
     levels?.push(level);
-    evaluateField(nearby, px, py, pz, undefined, weights);
+    evaluateField(field, px, py, pz, undefined, weights);
     weights.finishPoint();
   }
 }

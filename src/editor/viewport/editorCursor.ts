@@ -60,7 +60,9 @@ export class EditorCursor implements BrushPoint {
     }
 
     // Keep the contact error below the radius of a fine incision.
-    const tolerance = mode === 'assembly' || mode === 'logic' ? .008 : Math.min(.008, this.project.brush.radius * .08);
+    const { form, radius } = brush;
+    const thin = mode === 'sculpt' ? Math.min(1, form.scaleX, form.scaleY, form.scaleZ) : 1;
+    const tolerance = mode === 'assembly' || mode === 'logic' ? .008 : Math.min(.008, radius * thin * .08);
     const alignedPlacement = align && stamp;
     const surface = alignedPlacement ? null :
       (drag?.dragSurface ?? sdf).raycast(ray.origin, ray.direction, MAX_PICK_DISTANCE, tolerance);

@@ -5,9 +5,10 @@ import { pickStroke } from '../splats/paintBounds.ts';
 
 export type ObjectParts = Pick<ObjectSource, 'sculptEdits' | 'paintStrokes'>;
 
-const labels = { sphere: 'Sphère', box: 'Cube', cylinder: 'Cylindre', torus: 'Anneau', capsule: 'Capsule' };
-const size = {
+const labels = { sphere: 'Sphère', box: 'Cube', cylinder: 'Cylindre', torus: 'Anneau', capsule: 'Capsule', cone: 'Cône', pyramid: 'Pyramide' };
+export const primitiveHalfSize = {
   sphere: [1, 1, 1], box: [.82, .82, .82], cylinder: [.82, .85, .82],
+  cone: [.82, .85, .82], pyramid: [.82, .85, .82],
   torus: [1, .28, 1], capsule: [.58, 1.13, .58],
 };
 
@@ -16,7 +17,7 @@ export function partBounds(parts: ObjectParts, includeCuts = false): Box3 {
   const q = new Quaternion(), matrix = new Matrix4();
   for (const p of parts.sculptEdits) {
     if (!includeCuts && p.op === 'sub') continue;
-    delta.fromArray(p.scale).multiply(new Vector3().fromArray(size[p.type]));
+    delta.fromArray(p.scale).multiply(new Vector3().fromArray(primitiveHalfSize[p.type]));
     part.max.copy(delta);
     part.min.copy(delta).negate();
     if (p.type !== 'sphere' || delta.x !== delta.y || delta.y !== delta.z) {
@@ -73,23 +74,24 @@ export class PartSelection {
     this.sdf = sdf;
     this.strokes = strokes;
     const gestures = new Map<string, ObjectPart>();
-    for (const p of sdf.getPrimitives()) {
-      let part = p.strokeId ? gestures.get(p.strokeId) : undefined;
+    const entry = (source: SculptPrimitive | PaintStroke, label: string, color: Point3) => {
+      const { strokeId } = source;
+      let part = strokeId ? gestures.get(strokeId) : undefined;
       if (!part) {
-        part = { label: (p.op === 'sub' ? 'Creux · ' : '') + labels[p.type], color: p.color,
-          sculptEdits: [], paintStrokes: [], bounds: new Box3() };
+        part = { label, color, sculptEdits: [], paintStrokes: [], bounds: new Box3() };
         this.parts.push(part);
-        if (p.strokeId) gestures.set(p.strokeId, part);
+        if (strokeId) gestures.set(strokeId, part);
       }
-      part.sculptEdits.push(p);
-      this.index.set(p, part);
+      this.index.set(source, part);
+      return part;
+    };
+    for (const p of sdf.getPrimitives()) {
+      const label = (p.op === 'sub' ? 'Creux · ' : '') + labels[p.type];
+      entry(p, label, p.color).sculptEdits.push(p);
     }
     for (const [i, stroke] of strokes.entries()) {
       if (!stroke.samples.length) continue;
-      const part = { label: 'Peinture ' + (i + 1), color: stroke.samples[0].color,
-        sculptEdits: [], paintStrokes: [stroke], bounds: new Box3() };
-      this.parts.push(part);
-      this.index.set(stroke, part);
+      entry(stroke, 'Peinture ' + (i + 1), stroke.samples[0].color).paintStrokes.push(stroke);
     }
     let shapeNumber = 0;
     for (const part of this.parts) {

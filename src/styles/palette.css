@@ -1,7 +1,8 @@
 #palette {
   width: var(--rail);
   left: calc(var(--left) + 2px);
-  top: calc(47% - 150px);
+  top: 47%;
+  transform: translateY(-50%);
   font-size: 13px;
   border-radius: 23px;
   background: linear-gradient(115deg, #263044, #192133 65%);
@@ -53,10 +54,25 @@
 }
 #palette .arrow { width: 12px; height: 12px; }
 #palette canvas { width: 32px; height: 28px; pointer-events: none; }
-#palette.actions-only { padding: 5px 0; top: 47%; transform: translateY(-50%); }
+#palette.actions-only { padding: 5px 0; }
+#palette #application-btn { font-size: 10px; }
+#palette #twist-grip { color: var(--accent); touch-action: none; cursor: ns-resize; }
+@media (max-height: 610px) {
+  #palette:has(#twist-grip:not([hidden])) #application-btn { display: none; }
+}
 #palette.actions-only button { height: 53px; }
 #palette.actions-only .tool[aria-pressed=true]::before { top: 17px; }
 #palette #compact-tool { display: none; }
+#palette #fold-palette { color: var(--text-secondary); }
+#palette #fold-palette svg { width: 17px; }
+#palette.folded :is(#rail-actions, #rail-brush, #compact-tool) { display: none; }
+#palette.folded { padding: 0; }
+#palette.folded #fold-palette, #palette.actions-only #fold-palette { height: 44px; }
+#palette.folded #fold-palette svg, .right-handed #palette:not(.folded) #fold-palette svg { transform: scaleX(-1); }
+@media (min-height: 520px) and (max-height: 610px) {
+  .tablet #palette:not(.folded) #fold-palette { position: absolute; left: 100%; top: 48%; background: var(--panel); }
+  .tablet.right-handed #palette:not(.folded) #fold-palette { left: auto; right: 100%; }
+}
 #rail-brush { padding-top: 1px; position: relative; }
 #rail-brush::before { content: ""; height: 1px; position: absolute; top: 0; left: 12px; right: 12px; background: #ffffff30; }
 .track { height: 79px; display: grid; place-items: center; }

@@ -48,7 +48,7 @@ export function bindToolbar(editor: DreamsEditorController): () => void {
   const redo = byId('redo-btn', 'button');
   const tabs = buttons('.mode-tab');
   const editOnly = ['project-actions', 'editor-mode-nav', 'settings-btn', 'palette'].map(id => byId(id));
-  const selectionActions = buttons('[data-assembly], [data-application], [data-series]');
+  const selectionActions = buttons('[data-assembly], [data-application], #application-btn, [data-series], [data-form-preset=ribbon]');
 
   // Do not invalidate the whole dock while a frame is being drawn. Capture
   // competing contacts here. The thumb can still move the brush-size slider.
@@ -56,7 +56,7 @@ export function bindToolbar(editor: DreamsEditorController): () => void {
   app.addEventListener('pointerdown', event => {
     blocked.delete(event.pointerId);
     if (!editor.drawing || event.target === editor.renderer.domElement ||
-        event.target instanceof Element && event.target.closest('.track, #object-handles')) return;
+        event.target instanceof Element && event.target.closest('.track, #object-handles, #twist-grip')) return;
     blocked.add(event.pointerId);
     event.stopImmediatePropagation();
     event.preventDefault();
@@ -78,6 +78,20 @@ export function bindToolbar(editor: DreamsEditorController): () => void {
   leave.onclick = () => editor.togglePlayPossess(false);
   undo.onclick = () => editor.undo();
   redo.onclick = () => editor.redo();
+  const fold = byId('fold-palette');
+  const tabletFiles = byId('tablet-files', 'button');
+  const tabletReset = byId('tablet-reset');
+  fold.onclick = () => {
+    sheet.close();
+    editor.interaction.paletteFolded = !editor.interaction.paletteFolded;
+    editor.refreshUi();
+  };
+  tabletFiles.onclick = () => files.open();
+  tabletReset.onclick = () => {
+    sheet.close();
+    editor.resetCameraView();
+    editor.refreshUi();
+  };
   byId('reset-view-btn').onclick = () => {
     editor.resetCameraView();
     editor.refreshUi();
@@ -86,7 +100,14 @@ export function bindToolbar(editor: DreamsEditorController): () => void {
   function syncActions(): void {
     if (editor.drawing) return;
     const locked = !editor.canManageFiles;
-    project.disabled = files.button.disabled = play.disabled = locked;
+    project.disabled = tabletFiles.disabled = files.button.disabled = play.disabled = locked;
+    const dirty = editor.dirty;
+    const state = dirty ? 'Modifications non enregistrées' : 'Aucune modification en attente';
+    project.classList.toggle('dirty', dirty);
+    byId('project-state').textContent = state;
+    byId('file-state').textContent = state + ' · Enregistrement dans ce navigateur';
+    byId('project-state').classList.toggle('advice', dirty);
+    byId('file-state').classList.toggle('advice', dirty);
     const historyLocked = locked && !editor.objects.draft || !!editor.pendingPlacement || editor.objects.busy;
     undo.disabled = historyLocked || !editor.canUndo();
     redo.disabled = historyLocked || !editor.canRedo();
@@ -113,8 +134,14 @@ export function bindToolbar(editor: DreamsEditorController): () => void {
     describe(project, 'Projet · ' + editor.projectName);
     preset.value = editor.presetId ?? '';
     byId('preset-description').textContent = SCENE_PRESETS.find(scene => scene.id === editor.presetId)?.description ?? '';
+    if (playing && !app.classList.contains('playing')) byId('studio-message').classList.add('hidden');
     app.classList.toggle('playing', playing);
+    const { tablet, paletteFolded } = editor.interaction;
     app.classList.toggle('touch', editor.interaction.hasTouch);
+    tabletReset.hidden = tabletFiles.hidden = fold.hidden = !tablet;
+    byId('palette').classList.toggle('folded', tablet && paletteFolded);
+    fold.setAttribute('aria-expanded', String(!paletteFolded));
+    describe(fold, paletteFolded ? 'Déplier la palette' : 'Replier la palette');
     app.classList.toggle('right-handed', editor.interaction.paletteRight);
     play.hidden = playing || !!editor.objects.draft;
     project.hidden = !!editor.objects.draft;
