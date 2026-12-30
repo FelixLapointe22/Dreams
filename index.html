@@ -744,10 +744,10 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 16V3M7 8l5-5 5 5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/>
                 </svg>
-                <span>Choisir ou déposer un fichier<small>Ouvrir un JSON · Ajouter un PLY ou SPLAT</small></span>
+                <span>Choisir ou déposer un fichier<small>JSON · Aperçu et résolution pour PLY et SPLAT</small></span>
               </button>
               <label><input type="checkbox" id="scan-fit" checked /> Adapter le scan à la scène (2,4 m)</label>
-              <label><input type="checkbox" id="scan-reduce" checked /> Adapter à la place disponible</label>
+              <label><input type="checkbox" id="scan-reduce" checked /> Autoriser la réduction des nuages trop denses</label>
               <small id="file-budget"></small>
             </section>
             <section>
@@ -771,6 +771,47 @@
           </section>
         </div>
         <footer id="file-status" role="status" aria-live="polite"></footer>
+      </dialog>
+      <dialog id="scan-dialog" aria-labelledby="scan-title" aria-describedby="scan-source">
+        <header class="files-header">
+          <div>
+            <h2 id="scan-title">Importer un objet 3D</h2>
+            <p id="scan-source"></p>
+          </div>
+          <button id="scan-close" aria-label="Fermer l’aperçu"><svg aria-hidden="true"><use href="#croix"/></svg></button>
+        </header>
+        <div class="scan-body">
+          <section class="scan-view" aria-label="Aperçu 3D" aria-busy="true">
+            <canvas id="scan-preview" aria-label="Aperçu du scan. Glissez pour tourner, pincez pour zoomer."></canvas>
+            <span id="scan-progress" role="status">Calcul de l’aperçu…</span>
+            <div class="scan-camera">
+              <button id="scan-out" aria-label="Dézoomer l’aperçu"><svg aria-hidden="true"><use href="#moins"/></svg></button>
+              <button id="scan-reset">Recentrer</button>
+              <button id="scan-in" aria-label="Zoomer l’aperçu"><svg aria-hidden="true"><use href="#plus"/></svg></button>
+            </div>
+          </section>
+          <section class="scan-settings" aria-labelledby="scan-heading">
+            <h3 id="scan-heading">Résolution</h3>
+            <p id="scan-method"></p>
+            <div class="scan-presets" role="group" aria-label="Résolutions proposées">
+              <button id="scan-light">Léger<small></small></button>
+              <button id="scan-balanced">Équilibré<small></small></button>
+              <button id="scan-max">Maximum<small></small></button>
+            </div>
+            <div class="scan-count">
+              <label for="scan-samples">Points à importer</label>
+              <input type="number" min="1" step="1" id="scan-samples" required inputmode="numeric" autocomplete="off" aria-describedby="scan-budget" />
+            </div>
+            <input type="range" min="1" step="1" id="scan-slider" aria-label="Résolution en points" />
+            <div class="scan-capacity" aria-hidden="true"><i></i><b></b></div>
+            <p id="scan-budget" role="status"></p>
+          </section>
+        </div>
+        <footer>
+          <span id="scan-hint">Glissez pour tourner l’aperçu.</span>
+          <button id="scan-cancel">Annuler</button>
+          <button id="scan-import" disabled>Importer</button>
+        </footer>
       </dialog>
       <div id="drop-hint" class="hidden">Déposez une scène JSON ou un scan 3D</div>
       <div id="studio-message" role="status" class="hidden"></div>

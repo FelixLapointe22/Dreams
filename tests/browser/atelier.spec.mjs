@@ -842,7 +842,7 @@ test('a scan over the limit needs explicit approval and can be undone as one ope
   };
   const input = page.locator('#scene-file');
   const choose = () => input.setInputFiles(fixture);
-  const dialog = page.locator('#decision-dialog');
+  const dialog = page.locator('#scan-dialog');
   await page.locator('#scan-reduce').uncheck();
   await choose();
   await expect(page.locator('#file-status')).toContainText('Activez la réduction');
@@ -851,6 +851,9 @@ test('a scan over the limit needs explicit approval and can be undone as one ope
   await expect(dialog).toContainText('Jardin dense.splat');
   const budget = (await page.locator('#file-budget').innerText()).replace(/\D/g, '');
   expect((await dialog.innerText()).replace(/\D/g, '')).toContain(budget);
+  await expect(page.locator('#scan-samples')).toHaveValue(budget);
+  await expect(page.locator('#scan-max')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#scan-budget')).toContainText('pleine');
   await dialog.getByText('Annuler').tap();
   await expect(page.locator('#files-dialog')).toBeVisible();
   await expect(page.locator('#file-status')).toContainText('Import annulé');

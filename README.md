@@ -136,7 +136,17 @@ Le [guide de la phase 4](./docs/roadmap-phases-4-5.md#utiliser-le-mode-logic) d�
 
 ### Phase 5 — Scans 3DGS, fichiers et galerie locale
 
-L’import accepte les PLY non compressés et le SPLAT de 32 octets par gaussienne. Par défaut, l’éditeur adapte le scan à une étendue de 2,4 m et propose de le réduire si le budget est insuffisant. Vérifiez le nombre de points conservés avant de confirmer. Décochez les options dans **Fichiers et créations** pour conserver les coordonnées d’origine ou refuser une réduction. Les collisions reposent sur une grille de 32³ cellules. Les détails fins et les surfaces transparentes peuvent être traversés.
+Touchez le **nom du projet → Importer → Choisir ou déposer un fichier** ou déposez un PLY non compressé ou un SPLAT dans la vue. Avant de valider, faites tourner l’aperçu avec un doigt et pincez pour examiner un détail. **Recentrer** rétablit le cadrage. Le zoom de l’aperçu ne change pas la taille de l’objet.
+
+- **Maillage PLY**. L’éditeur répartit les points sur les faces selon leur aire. Il interpole les couleurs des sommets et suit le relief. Même un polygone à quatre sommets peut fournir une surface détaillée.
+- **Nuage PLY**. L’espacement local détermine la taille des points. Sans normales dans le fichier, l’éditeur estime l’orientation des surfaces suffisamment régulières.
+- **PLY gaussien ou SPLAT**. La taille relative et l’orientation des gaussiennes sont conservées. Vous pouvez réduire le nombre de points, dans la limite des données du fichier.
+
+Choisissez **Léger** (jusqu’à 50 000 points), **Équilibré** (jusqu’à 150 000) ou **Maximum**. Le curseur et le champ **Points à importer** permettent un réglage précis. L’aperçu et le nombre de places restantes se mettent à jour. **Équilibré** est proposé pour les maillages. Les autres fichiers s’ouvrent à la résolution maximale disponible. La scène entière peut contenir 500 000 points.
+
+**Importer** ajoute le scan dans **Objets** et sélectionne sa première copie. Une annulation retire l’import. Le JSON conserve les points convertis. Pour changer la résolution d’un ancien scan, réimportez son fichier source.
+
+Dans **Fichiers et créations**, décochez **Adapter le scan à la scène** pour conserver les coordonnées d’origine au lieu d’ajuster le modèle à 2,4 m. L’autre option permet de refuser les nuages qui dépassent la capacité restante. Les collisions reposent sur une grille de 32³ cellules. Les détails fins et les surfaces transparentes peuvent être traversés.
 
 La galerie utilise IndexedDB et reste propre au navigateur et à l’adresse du site. Le [guide de la phase 5](./docs/roadmap-phases-4-5.md#utiliser-les-fichiers) décrit les formats, les limites du rendu et les métadonnées de remix.
 

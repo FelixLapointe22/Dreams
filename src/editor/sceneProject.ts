@@ -180,7 +180,7 @@ export class SceneProject {
   document(logic: AuthoredLogic): SceneDocument {
     if (this.studio) throw new Error('Terminez votre objet avant d’enregistrer la scène.');
     const clones = this.assembly.getClones();
-    const scans = this.assembly.scans.map(({ id, name, sourceCount, data }) => ({ id, name, sourceCount, data }));
+    const scans = this.assembly.scans.map(({ grid, radius, ...source }) => source);
     const elements = [...new Set([...clones.map(c => c.blueprintId), ...scans.map(s => s.id)])];
     const objects = this.assembly.objects.filter(source => elements.includes(source.id));
     return {

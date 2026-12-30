@@ -181,7 +181,9 @@ function validateClones(scans: Fields[], clones: Fields[], models: unknown): Set
   for (const scan of scans) {
     check(id(scan.id) && /^scan-[\w-]+$/.test(scan.id) && text(scan.name) && scan.encoding === SCAN_ENCODING, 'scan');
     check(typeof scan.data === 'string' && scan.data.length <= maxEncodedLength, 'taille du scan');
-    check(Number.isSafeInteger(scan.sourceCount), 'nombre de splats');
+    check(Number.isSafeInteger(scan.sourceCount) && positive(scan.sourceCount), 'nombre de splats');
+    check(scan.sourceFaces === undefined || Number.isSafeInteger(scan.sourceFaces) && positive(scan.sourceFaces) &&
+      Number(scan.sourceCount) >= 3, 'nombre de faces');
     check(!catalog.has(scan.id), 'scan en double');
     catalog.add(scan.id);
   }

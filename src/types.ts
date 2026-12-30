@@ -176,6 +176,8 @@ export interface ScanSource {
   id: ScanId;
   name: string;
   sourceCount: number;
+  /** Meshes can generate more surface samples than the source vertex count. */
+  sourceFaces?: number;
   data: Float32Array;
 }
 

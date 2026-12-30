@@ -6,6 +6,7 @@ import { SPLAT_STRIDE, type ScenePreset } from '../types';
 import type { DreamsEditorController } from '../editor/editorController';
 import { byId } from './controls';
 import { decide } from './decision';
+import { prepareScan } from './scanDialog';
 
 const input = (id: string) => byId(id, 'input');
 const fmt = (count: number) => count.toLocaleString('fr-FR');
@@ -205,24 +206,17 @@ export class FilePanel {
       const options = {
         budget: this.editor.remainingSplats, decimate: input('scan-reduce').checked, fit: input('scan-fit').checked,
       };
-      const scan = await runFileTask('scan', { file, format, options });
-      const { data, sourceCount, grid } = scan.asset;
-      const kept = data.length / SPLAT_STRIDE;
-      if (kept < sourceCount) {
-        const action = await decide({
-          title: 'Réduire le scan ?',
-          description: `La scène peut accueillir ${fmt(kept)} des ${fmt(sourceCount)} splats de « ${file.name} ». Le fichier d’origine reste intact.`,
-          accept: 'Importer la version réduite',
-        });
-        if (action !== 'accept') {
-          this.message('Import annulé. Vous pouvez libérer de la place ou choisir un autre fichier.');
-          return;
-        }
+      const scan = await prepareScan(file, format, options, this.editor.signal);
+      if (!scan) {
+        this.message('Import annulé. Vous pouvez choisir un autre fichier.');
+        return;
       }
       this.editor.placeScan(scan, options.fit, drop);
-      const total = kept === sourceCount ? fmt(kept) : fmt(kept) + ' sur ' + fmt(sourceCount);
+      const { data, sourceCount, sourceFaces, grid } = scan.asset;
+      const kept = data.length / SPLAT_STRIDE;
+      const total = sourceFaces || kept === sourceCount ? fmt(kept) : fmt(kept) + ' sur ' + fmt(sourceCount);
       this.dialog.close();
-      this.toast('Scan ajouté · ' + total + ' splats' + (grid ? '' : ' · Aucune surface opaque'));
+      this.toast((sourceFaces ? 'Maillage ajouté · ' : 'Scan ajouté · ') + total + ' splats' + (grid ? '' : ' · Aucune surface opaque'));
     });
   }
 

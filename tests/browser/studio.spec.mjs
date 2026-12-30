@@ -258,6 +258,9 @@ test('3D export, scan import, thumbnail, remix and local reload', async ({ page 
   await picker.setInputFiles({ ...file, buffer: ply.subarray(0, 32) });
   await expect(page.locator('#file-status')).toHaveClass(/file-error/);
   await picker.setInputFiles(file);
+  await expect(page.locator('#scan-source')).toContainText('gaussiennes');
+  await expect(page.locator('#scan-samples')).toHaveValue(String(count));
+  await page.locator('#scan-import').click();
   await expect(page.locator('#selected-clone-label')).toContainText('island.ply');
   await openFiles(page);
   const row = page.locator('.creation-row');

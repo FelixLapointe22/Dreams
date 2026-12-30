@@ -1,0 +1,113 @@
+/* Import a 3D object. Its preview stays separate from the live scene. */
+#scan-dialog {
+  width: min(848px, 100vw - 24px);
+  font-variant-numeric: tabular-nums;
+}
+#scan-dialog::backdrop { background: #080e22a6; backdrop-filter: blur(6px); }
+#scan-dialog .files-header { padding-right: 12px; gap: 12px; }
+#scan-dialog .files-header div { min-width: 0; }
+#scan-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#scan-source, #scan-method, #scan-hint, #scan-budget {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+#scan-source { margin-top: 3px; }
+.scan-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(346px, 45%);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.scan-view {
+  position: relative;
+  min-height: 334px;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 47% 40%, #505e7b, #303952 63%, #242e46);
+}
+#scan-preview { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#scan-preview:active { cursor: grabbing; }
+.scan-camera {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  border-radius: 22px;
+  background: #10192dde;
+  box-shadow: 0 1px 4px #11182f66;
+  font-size: 13px;
+}
+#scan-dialog button { border-radius: 12px; }
+#scan-reset { padding-inline: 9px; }
+.scan-camera svg { width: 17px; height: 17px; }
+#scan-progress {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  width: max-content;
+  max-width: 92%;
+  text-align: center;
+  background: #121a30de;
+  padding: 10px 18px;
+  border-radius: 14px;
+}
+.scan-view[aria-busy=true] #scan-preview { opacity: .24; }
+.scan-view[aria-busy=true] .scan-camera { visibility: hidden; }
+.scan-settings { padding: 21px; align-self: center; }
+.scan-settings h3 { margin: 0 0 6px; font-size: 16px; }
+#scan-method { min-height: 2.72em; }
+.scan-presets { display: flex; gap: 7px; margin: 15px 0 18px; }
+.scan-presets button {
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 64px;
+  border: 1px solid transparent;
+  background: var(--card);
+  font-size: 13px;
+}
+.scan-presets button small { font-size: 13px; color: var(--text-secondary); }
+.scan-presets [aria-pressed=true] { background: var(--tint); color: var(--accent); border-color: var(--peach); }
+.scan-presets [aria-pressed=true] small { color: inherit; }
+.scan-count { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 550; }
+#scan-samples { width: 112px; text-align: right; border: 1px solid var(--border-subtle); appearance: textfield; }
+#scan-samples::-webkit-inner-spin-button { appearance: none; }
+#scan-samples[aria-invalid=true] { border-color: #ffa18c; }
+.scan-capacity { margin: 10px 0 7px; display: flex; height: 6px; border-radius: 6px; overflow: hidden; background: #ffffff26; }
+.scan-capacity i { background: #abb9d1; }
+.scan-capacity b { background: var(--peach); }
+#scan-budget { min-height: 2.72em; }
+#scan-budget.caution, #scan-progress.caution { color: #ffbb9f; }
+#scan-dialog footer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border-subtle);
+}
+#scan-hint { margin-right: auto; }
+#scan-dialog footer button { padding-inline: 17px; background: var(--card); }
+#scan-dialog #scan-import { background: var(--peach); color: var(--ink); font-weight: 650; }
+@media (hover: hover) {
+  #scan-dialog button:hover:not(:disabled) { filter: brightness(1.17); }
+}
+@media (max-width: 680px) {
+  .scan-body { grid-template-columns: minmax(0, 1fr); }
+  .scan-view { min-height: clamp(190px, 33dvh, 310px); }
+  .scan-settings { padding: 15px; }
+  .scan-presets { margin: 10px 0 12px; }
+  #scan-hint { display: none; }
+  #scan-dialog footer { padding: 9px 12px; }
+  #scan-dialog footer button { padding-inline: 10px; }
+  #scan-dialog .files-header { padding: 10px 12px; }
+}
+@media (max-width: 360px) {
+  .scan-settings { padding: 12px; }
+  .scan-presets { gap: 4px; }
+  .scan-presets button, .scan-presets button small { font-size: 12px; }
+  #scan-import { flex: auto; }
+}

@@ -19,11 +19,15 @@ export type FileReply<A extends Action = Action> =
 
 /** A dedicated worker per file releases the input buffer and scratch space on completion. */
 export async function runFileTask<K extends Action>(
-  action: K, request: Tasks[K]['request']
+  action: K, request: Tasks[K]['request'], signal?: AbortSignal
 ): Promise<Tasks[K]['result']> {
+  signal?.throwIfAborted();
+  let cancel: () => void;
   const worker = new Worker(new URL('./fileWorker.ts', import.meta.url), { type: 'module' });
   try {
     return await new Promise<Tasks[K]['result']>((resolve, reject) => {
+      cancel = () => reject(signal?.reason);
+      signal?.addEventListener('abort', cancel, { once: true });
       worker.onmessage = ({ data }: MessageEvent<FileReply<K>>) => {
         if ('error' in data) reject(new Error(data.error));
         else if (data.action !== action) reject(new Error('Réponse inattendue du traitement de fichier.'));
@@ -37,6 +41,7 @@ export async function runFileTask<K extends Action>(
       worker.postMessage({ ...request, action }, transfer);
     });
   } finally {
+    signal?.removeEventListener('abort', cancel!);
     worker.terminate();
   }
 }

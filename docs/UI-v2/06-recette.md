@@ -79,6 +79,8 @@ Comparer la capture et [l’image fournie](assets/atelier-ipad.png) au même rat
 | F06 | Ouvrir une autre scène avec modifications non enregistrées. Essayer Annuler, erreur de stockage et sauvegarde réussie. | La scène courante reste modifiable après chaque échec. Le succès autorise le changement. |
 | F07 | Exporter ou enregistrer juste après une longue sculpture puis annuler pendant un calcul distinct. | Vignette et géométrie complètes. Aucun retour de matière obsolète. |
 | F08 | Refuser le stockage local, vider une galerie de test et ouvrir une autre origine de test. | L’aide indique la portée locale. L’export de secours du document en mémoire reste accessible. |
+| F09 | Importer un PLY carré à quatre sommets, tourner la vue d’un demi-tour et choisir 3 781 points. Exporter puis rouvrir le JSON. | Le carré est couvert des deux côtés. Le nombre de points, les couleurs et la pose sont conservés. |
+| F10 | Passer rapidement de Léger à Maximum puis saisir une résolution. Annuler pendant le calcul. Recommencer sur un nuage sans faces. | Seul le dernier choix peut être validé. Aucun ajout après annulation. Le nuage reste limité au nombre de points du fichier. |
 
 ## Jeu et bureau
 

@@ -20,9 +20,9 @@ export class SplatAtlas {
   private fullUpload = true;
   private pending = 0;
 
-  constructor(capacity: number) {
+  constructor(capacity: number, storage?: ArrayBufferLike) {
     const rows = Math.ceil(capacity / SPLATS_PER_ROW);
-    this.data = new Float32Array(rows * ROW_FLOATS);
+    this.data = storage ? new Float32Array(storage, 0, rows * ROW_FLOATS) : new Float32Array(rows * ROW_FLOATS);
     this.texture = new THREE.DataTexture(this.data, ROW_FLOATS / 4, rows, THREE.RGBAFormat, THREE.FloatType);
     this.texture.onUpdate = () => {
       this.fullUpload = false;

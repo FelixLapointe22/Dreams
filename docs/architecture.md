@@ -95,6 +95,10 @@ Une modification de la disposition binaire nécessite un nouvel identifiant d’
 
 Le worker reçoit un message typé par opération. L’export 3D peut transférer son tampon de capture jetable. Pour sauvegarder une scène, les données des scans restent utilisables par l’éditeur et son historique. La lecture valide le document avant de remplacer le projet ouvert.
 
+Pour un [import de scan](../src/ui/scanDialog.ts), le navigateur inspecte l’en-tête et [borne la résolution](../src/io/scanResolution.ts) avant d’envoyer le fichier au worker. Une modification annule le calcul en cours. La prévisualisation utilise le même shader que la scène et partage le tampon transféré. Seul son stockage est arrondi à la ligne de texture. La vue logique de 22 flottants par point détermine le coût, la capture et le JSON.
+
+Le [lecteur PLY](../src/io/plyReader.ts) parcourt les indices de faces à la demande. Le [convertisseur de maillages](../src/io/meshSampler.ts) calcule d’abord les aires et les normales, puis distribue exactement le nombre demandé d’échantillons de surface. Pour les [nuages sans faces](../src/io/scanSurface.ts), une grille de voisinage sert à estimer la densité et, en l’absence de normales, une orientation locale. Les gaussiennes natives gardent leurs axes. Les anciennes données JSON restent lisibles. La présence de `sourceFaces` distingue les maillages dont le nombre de points peut dépasser `sourceCount`, le nombre de sommets.
+
 ## Avant de livrer
 
 Lancez `npm run check`, puis `npm run test:browser` avec [Chromium ou Chrome](../README.md#vérifier-une-modification). Les tests navigateur démarrent leur propre serveur de production. Chaque scénario utilise un contexte isolé pour garder les créations IndexedDB de l’utilisateur intactes. La [recette de l’atelier](../tests/browser/atelier.spec.mjs) couvre les six modes, les formats iPad, la concurrence des contacts, le retour au jeu et la récupération des fichiers. Les contacts simultanés y sont simulés dans Chromium.

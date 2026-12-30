@@ -89,7 +89,7 @@
   --sheet-top: calc(var(--keyboard-top) + 6px);
   --sheet-bottom: calc(var(--keyboard-bottom) + 6px);
 }
-[data-keyboard] :is(#files-dialog, #decision-dialog) {
+[data-keyboard] :is(#files-dialog, #decision-dialog, #scan-dialog) {
   top: var(--keyboard-top);
   bottom: var(--keyboard-bottom);
   max-height: calc(100vh - var(--keyboard-bottom) - var(--keyboard-top) - 12px);

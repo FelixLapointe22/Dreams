@@ -90,7 +90,7 @@ Depuis l’édition, touchez le nom du projet puis **Fichiers et créations** ou
 | Action | Résultat |
 | --- | --- |
 | Ouvrir une scène JSON | Charge le projet après validation. Les anciens documents v3 et v4 sans généalogie restent lisibles. Les changements non enregistrés déclenchent une demande de confirmation. |
-| Ajouter un scan PLY ou SPLAT | Inscrit le scan dans **Objets** et sélectionne sa première instance. Cliquez sur sa carte pour créer des clones. Annuler et rétablir restaurent aussi le catalogue. |
+| Ajouter un scan PLY ou SPLAT | Ouvre un aperçu avec choix de résolution. La validation inscrit le scan dans **Objets** et sélectionne sa première instance. Cliquez sur sa carte pour créer des clones. Annuler et rétablir restaurent aussi le catalogue. |
 | Enregistrer | Crée ou met à jour une entrée dans **Mes créations**. La vignette WebP de 384 × 240 et le document sont écrits dans la même transaction IndexedDB. |
 | Créer un remix | Produit une nouvelle entrée qui hérite des identifiants des ancêtres et du parent. Le champ auteur est modifiable avant l’enregistrement. |
 | Exporter la scène JSON | Conserve la pose de repos, les réglages, le graphe, les scans et les clones. Ce fichier permet de transférer le projet entre navigateurs et appareils. |
@@ -113,14 +113,17 @@ Cuisson à la demande de tous les splats actifs de la scène (sculptures SDF + r
 Le PLY contient 17 flottants par sommet en binaire petit-boutiste. Le SPLAT encode les composantes du quaternion dans l’ordre `w, x, y, z` avec un biais de 128. Les deux formats conservent les couleurs de base par défaut. L’option d’éclairage ajoute les contributions diffuses du soleil et du ciel ainsi que l’émission. Les déformations temporelles du GPU, les touches de pinceau et les reflets dépendant de la caméra restent propres à l’éditeur.
 
 ### 2.2. Import de Fichiers `.ply` / `.splat` Externes avec Proxy de Collision (`src/io/splatImporter.ts`)
-* Glisser-déposer d'un fichier `.ply` ou `.splat` externe dans la fenêtre :
-  1. Parsing en `WebWorker` pour ne pas bloquer le thread principal et décimation automatique optionnelle si le fichier dépasse le budget restant du Thermomètre.
-  2. Enregistrement comme nouvel *Element* réutilisable et clonable dans `AssemblySystem`.
-  3. **Voxelisation SDF Approximative de Collision** : construction automatique d'un champ de distance grossier (`32³` par *Jump Flood / chamfer distance* autour des gaussiennes d'opacité $\alpha > 0.35$) afin que le `Puppet` puisse **marcher, grimper et sauter physiquement sur un scan 3DGS réel importé** !
+Choisissez un fichier ou déposez-le dans la vue. La boîte d’import montre le nom et le contenu détecté. Le lecteur accepte les PLY non compressés en ASCII, en binaire petit-boutiste ou grand-boutiste, ainsi que le format SPLAT de 32 octets par point.
 
-Le lecteur accepte les PLY 3DGS non compressés (ASCII, binaire petit ou grand-boutiste) et les nuages de points XYZ avec couleurs RVB sur 8 bits. Seule la composante de couleur SH0 est conservée. Les PLY compressés doivent être décompressés avant import.
+| Source | Conversion | Résolution initiale |
+| --- | --- | --- |
+| Maillage PLY | Répartition sur les faces selon leur aire, interpolation des couleurs et des normales. Les polygones concaves sont triangulés. | Équilibré |
+| Nuage de points PLY | Taille selon la densité locale et estimation des normales manquantes quand le voisinage le permet. | Maximum |
+| PLY 3DGS ou SPLAT | Conservation des axes et des opacités des échantillons choisis. Pour le PLY 3DGS, seule la couleur SH0 est conservée. | Maximum |
 
-**Adapter le scan** applique une échelle uniforme et place le scan à l’endroit du dépôt ou au centre de la vue. Désactivez cette option pour conserver ses coordonnées et son échelle. **Adapter à la place disponible** sélectionne des enregistrements à intervalles réguliers. La scène peut utiliser 500 000 splats. Le personnage et ses particules disposent de 120 emplacements supplémentaires. Si la réduction est désactivée, un dépassement annule l’import.
+**Maximum** dépend des places restantes sur les 500 000 de la scène. Pour les nuages et les gaussiennes, il tient aussi compte du nombre d’enregistrements dans le fichier. **Léger** vise un cinquième du maximum avec un plafond de 50 000 et **Équilibré** la moitié avec un plafond de 150 000. Le champ **Points à importer** permet de choisir un nombre exact. Le travail de conversion s’effectue dans un worker. L’aperçu utilise les points qui seront ajoutés à la scène.
+
+**Adapter le scan à la scène** applique une échelle uniforme et place le scan à l’endroit du dépôt ou au centre de la vue. Désactivez cette option pour conserver ses coordonnées et son échelle. Décochez **Autoriser la réduction des nuages trop denses** pour refuser les fichiers de points dépassant le budget. Une réduction demande une confirmation. Le personnage et ses particules disposent de 120 emplacements supplémentaires.
 
 Le module `scanCollision.ts` calcule deux transformées de distance par chanfrein sur 26 voisins, puis interpole le champ en coordonnées locales. Les instances partagent la grille. Les surfaces fines, très espacées ou translucides peuvent laisser passer le personnage.
 
