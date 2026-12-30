@@ -8,7 +8,9 @@ import { brushOrientation, effectiveRadius, symmetryTransforms, type BrushPoint 
 export class EditorGuides {
   readonly root = new THREE.Group();
   readonly sculpt: SculptPreview;
-  private readonly grid = this.createFloorGrid();
+  private readonly grid = new THREE.Group();
+  private lattice?: THREE.GridHelper;
+  private step?: GuideSettings['gridStep'];
   private readonly mirror = this.createMirrorGuide();
   private readonly radial = new THREE.LineSegments(
     new THREE.BufferGeometry(),
@@ -27,6 +29,7 @@ export class EditorGuides {
   constructor(brush: BrushSettings, guides: GuideSettings) {
     this.brush = brush;
     this.guides = guides;
+    this.createFloorGrid();
     this.root.add(this.grid, this.mirror, this.radial, this.ghost);
     this.ghostGeometries = {
       sphere: new THREE.SphereGeometry(1, 20, 14),
@@ -39,13 +42,7 @@ export class EditorGuides {
     this.root.add(this.sculpt);
   }
 
-  private createFloorGrid(): THREE.Group {
-    const group = new THREE.Group();
-    const grid = new THREE.GridHelper(16, 32, 0x5c5346, 0x2c2925);
-    (grid.material as THREE.Material).transparent = true;
-    (grid.material as THREE.Material).opacity = 0.42;
-    group.add(grid);
-
+  private createFloorGrid(): void {
     const ringGeo = new THREE.RingGeometry(2.38, 2.42, 64);
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
@@ -56,8 +53,7 @@ export class EditorGuides {
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.position.y = 0.004;
-    group.add(ring);
-    return group;
+    this.grid.add(ring);
   }
 
   private createMirrorGuide(): THREE.Mesh {
@@ -79,6 +75,18 @@ export class EditorGuides {
   update(): void {
     const { showGrid, mirrorX, kaleidoscope, kaleidoscopeCount } = this.guides;
     this.grid.visible = showGrid;
+    if (showGrid && this.step !== this.guides.gridStep) {
+      if (this.lattice) {
+        this.grid.remove(this.lattice);
+        this.lattice.dispose();
+      }
+      this.step = this.guides.gridStep;
+      this.lattice = new THREE.GridHelper(16, 16 / this.step, 0x5c5346, 0x2c2925);
+      this.lattice.material.transparent = true;
+      this.lattice.material.opacity = this.step === .1 ? .25 : .42;
+      this.lattice.material.depthWrite = false;
+      this.grid.add(this.lattice);
+    }
     this.mirror.visible = mirrorX;
     this.radial.visible = kaleidoscope;
     const count = Math.max(2, kaleidoscopeCount);

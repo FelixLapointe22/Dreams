@@ -113,7 +113,9 @@ Le premier bouton latéral ouvre le catalogue. Prévoir deux colonnes sur tablet
 
 ### Sélectionner et ajuster
 
-Un toucher en **Sélectionner** désigne une instance. Une liste offre le même accès si elle est masquée. Un second geste la déplace dans le plan choisi. **Sol** travaille horizontalement et **Plan de vue** permet d’ajuster la hauteur. Les champs X, Y et Z permettent une position précise. Ce dernier accès est une extension proposée pour iPad.
+Un toucher en **Sélectionner** désigne une instance. Une liste offre le même accès si elle est masquée. Un second geste la déplace dans le plan choisi. **Sol** conserve la hauteur. **Surface** suit la pente. **Hauteur** agit uniquement sur Y. **Vue** suit le plan de l’écran. Les champs X, Y et Z permettent une position précise.
+
+Dans l’éditeur, **Afficher la grille** et **Aimanter** sont indépendants. Les pas **0,10 m**, **0,25 m**, **0,50 m** et **1 m** restent accessibles d’un toucher dans la fiche. Un point orange indique le pivot retenu. Le groupe se déplace d’un bloc. **Cadrer** centre l’orbite et laisse la place à **Vue précédente**. Sur le plateau, **Réglages → Décor de l’atelier** permet de rendre les voisins visibles, atténués ou masqués.
 
 | Réglage | Plage et valeur initiale | Contexte |
 | --- | --- | --- |

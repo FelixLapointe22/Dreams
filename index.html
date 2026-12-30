@@ -23,6 +23,7 @@
     </section>
     <div id="app" inert>
       <main id="viewport-container" aria-label="Canevas de création et de jeu 3D">
+        <div id="grid-point" aria-hidden="true" hidden></div>
         <div id="selection-marks" aria-hidden="true" hidden>
           <svg><path class="selection-dots"/><path class="selection-ticks"/></svg>
         </div>
@@ -229,6 +230,7 @@
         <svg aria-hidden="true"><use href="#retour"/></svg>Sortir<span></span>
       </button>
       <section id="object-dock" class="floating" aria-label="Actions sur les objets" hidden>
+        <button id="frame-quick" data-frame="quick" hidden><svg aria-hidden="true"><use href="#cadrer"/></svg><span>Cadrer</span></button>
         <button id="select-series-btn" class="object-primary" hidden><svg aria-hidden="true"><use href="#multiselect"/></svg><span>Sélectionner la série</span></button>
         <div id="multi-actions" hidden>
           <button id="multi-list-btn" class="object-primary" data-sheet="tool" title="Objets de la scène"><svg aria-hidden="true"><use href="#liste"/></svg><span aria-live="polite"></span></button>
@@ -248,6 +250,7 @@
         <button id="my-objects-btn" data-sheet="library"><svg aria-hidden="true"><use href="#bibliotheque"/></svg>Mes objets</button>
       </section>
       <section id="group-dock" class="floating" aria-label="Sélection à regrouper" hidden>
+        <button data-frame="quick" hidden><svg aria-hidden="true"><use href="#cadrer"/></svg><span>Cadrer</span></button>
         <button id="group-list-btn" data-sheet="parts"><svg aria-hidden="true"><use href="#liste"/></svg>Formes</button>
         <button id="cancel-group-btn">Annuler</button>
         <button id="confirm-group-btn" class="object-primary" disabled>Grouper</button>
@@ -277,6 +280,13 @@
           </div>
           <div data-pages="settings" class="stack">
             <button id="toggle-sidebar-btn" data-sheet="tool" class="row"><svg aria-hidden="true"><use href="#curseurs"/></svg>Réglages de l’outil</button>
+            <div class="field" id="workshop-backdrop" hidden>Décor de l’atelier
+              <div class="segments" role="group" aria-label="Décor de l’atelier">
+                <button data-backdrop="visible">Visible</button>
+                <button data-backdrop="dim">Atténué</button>
+                <button data-backdrop="hidden">Masqué</button>
+              </div>
+            </div>
             <div class="field">Côté de la palette
               <div class="segments" role="group" aria-label="Côté de la palette">
                 <button data-side="left">Gauche</button>
@@ -286,6 +296,10 @@
             <div class="segments" id="nav-settings">
               <button data-nav="flight"><svg aria-hidden="true"><use href="#vol"/></svg>Vol libre</button>
               <button data-nav="spawn"><svg aria-hidden="true"><use href="#placer"/></svg>Point de départ</button>
+            </div>
+            <div class="segments frame-actions" id="frame-actions" hidden>
+              <button data-frame="selection" aria-label="Cadrer la sélection" title="Cadrer la sélection (C)" aria-keyshortcuts="C"><svg aria-hidden="true"><use href="#cadrer"/></svg>Cadrer</button>
+              <button data-frame="previous" title="Vue précédente (Maj + C)" aria-keyshortcuts="Shift+C"><svg aria-hidden="true"><use href="#retour"/></svg>Vue précédente</button>
             </div>
             <details id="camera-settings">
               <summary>Caméra et gestes</summary>
@@ -317,12 +331,17 @@
               </div>
             </details>
             <details id="guide-menu">
-              <summary>Guides et animation</summary>
+              <summary>Grille, guides et animation</summary>
               <div>
-                <div class="segments">
-                  <button id="guide-mirror-btn" title="Symétrie sur X (M)">Miroir</button>
-                  <button id="guide-grid-btn" title="Grille (G)">Grille</button>
+                <div class="stack tight grid-tools">
+                  <div class="segments checks">
+                    <button id="guide-grid-btn" data-grid-toggle="showGrid" title="Afficher la grille (G)" aria-keyshortcuts="G">Afficher la grille</button>
+                    <button id="guide-magnet-btn" data-grid-toggle="snapToGrid" title="Aimanter (A)" aria-keyshortcuts="A">Aimanter</button>
+                  </div>
+                  <div class="segments grid-steps" role="group" aria-label="Pas de la grille"></div>
                 </div>
+                <p class="advice">La grille guide les objets et le tampon. Les traits continus restent libres.</p>
+                <button class="row" id="guide-mirror-btn" title="Symétrie sur X (M)">Miroir</button>
                 <div class="segments">
                   <button id="guide-kaleido-btn" title="Symétrie circulaire (K)">Rosace</button>
                   <label class="count">Branches <input id="kaleido-count-input" type="number" inputmode="numeric" min="3" max="12" step="1" value="5" /></label>
@@ -391,7 +410,7 @@
                 <p>Objets → Plusieurs · Touchez une pièce pour l’ajouter ou la retirer, puis glissez une pièce cochée pour déplacer la sélection. Maj + clic modifie la sélection. ⌘ ou Ctrl + A sélectionne tous les objets.</p>
                 <p>Glissez les poignées pour tourner ou redimensionner la sélection. Touchez une poignée pour les valeurs précises. Dans un groupe, Entrer permet de modifier les pièces. Sortir revient au groupe entier.</p>
                 <p>Objets · ⌘ ou Ctrl avec D pour dupliquer, G pour grouper, Maj et G pour dissocier.</p>
-                <p>1 à 6 · Outils<br />X · Ajouter ou creuser<br />M · Miroir &nbsp; K · Rosace<br />S · Surface &nbsp; G · Grille<br />Espace · Pause<br />Maj et glisser · Hauteur</p>
+                <p>1 à 6 · Outils<br />X · Ajouter ou creuser<br />M · Miroir &nbsp; K · Rosace<br />S · Surface &nbsp; G · Grille &nbsp; A · Aimanter<br />C · Cadrer la sélection<br />Maj + C · Vue précédente<br />Espace · Pause<br />Maj et glisser · Plan de vue</p>
                 <p>⌘ ou Ctrl et Z · Annuler<br />Avec Maj · Rétablir<br />⌘ ou Ctrl et S · Fichiers<br />Échap · Fermer ou interrompre</p>
                 <label class="check"><input id="tab-play" type="checkbox" /> Tab pour jouer depuis la scène</label>
               </div>
@@ -540,6 +559,15 @@
                 <button data-assembly="multi">Plusieurs</button>
               </div>
             </div>
+            <div class="stack tight" id="assembly-guides">
+              <div class="segments" id="movement-plane" role="group" aria-label="Déplacement">
+                <button data-plane="floor">Sol</button>
+                <button data-plane="surface" title="Suivre la surface (S)">Surface</button>
+                <button data-plane="height" title="Déplacer uniquement en hauteur">Hauteur</button>
+                <button data-plane="view" title="Plan de vue (Maj et glisser)" aria-label="Plan de vue">Vue</button>
+              </div>
+              <button class="row" id="placement-surface" title="Suivre la surface (S)"><svg aria-hidden="true"><use href="#surface"/></svg>Suivre la surface</button>
+            </div>
             <div class="stack" id="placement-options">
               <label class="field">Prochain objet<select id="catalog-select"></select></label>
               <div class="field">Série
@@ -560,10 +588,6 @@
             <div class="stack" id="selection-options">
               <button class="row" id="scope-row" data-group-action="exit" hidden><svg aria-hidden="true"><use href="#retour"/></svg><span></span></button>
               <label class="field" id="single-clone-field"><span>Objets de la scène</span><select id="clone-select"></select></label>
-              <div class="segments" id="movement-plane" role="group" aria-label="Déplacement">
-                <button data-plane="floor">Sol</button>
-                <button data-plane="view">Plan de vue</button>
-              </div>
               <div class="stack tight" id="collective-actions" hidden>
                 <label class="field" id="group-name-field">Nom du groupe
                   <input type="text" id="group-name" maxlength="60" autocomplete="off" spellcheck="false" />
@@ -900,6 +924,7 @@
     <symbol id="corbeille" viewBox="0 0 24 24"><path d="M3 6h18m-12 0V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></symbol>
     <symbol id="pile" viewBox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5Zm0 4 9 5 9-5M3 16l9 5 9-5"/></symbol>
     <symbol id="zone" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="2 3"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="cadrer" viewBox="0 0 24 24"><path d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4m-6 0H5a2 2 0 0 1-2-2v-4"/><circle cx="12" cy="12" r="4"/></symbol>
     <symbol id="horloge" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
     <symbol id="moteur" viewBox="0 0 24 24"><path d="M3 12h18m-5-5 5 5-5 5M8 7l-5 5 5 5"/></symbol>
     <symbol id="pose" viewBox="0 0 24 24"><path d="m12 2 10 10-10 10L2 12Z"/><circle cx="12" cy="12" r="2"/></symbol>

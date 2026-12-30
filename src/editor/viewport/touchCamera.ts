@@ -26,11 +26,13 @@ export class TouchCamera {
   }
 
   begin(a: Vector2, b: Vector2): void {
-    const { cursor, controls, camera } = this.viewport;
+    const { cursor, controls, camera, renderer } = this.viewport;
     this.viewport.stopOrbit();
     cursor.inside = false;
-    this.viewport.aim((a.x + b.x) / 2, (a.y + b.y) / 2);
-    const focus = cursor.onSurface ? cursor.position : controls.target;
+    this.viewport.syncPreview();
+    // Pinching the view must not use the snapped location of the stamp.
+    const ray = cursor.pointerRay((a.x + b.x) / 2, (a.y + b.y) / 2, renderer.domElement.getBoundingClientRect(), camera);
+    const focus = cursor.solidHit(ray, camera.far) ?? controls.target;
     this.plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new Vector3()), focus);
     this.anchor.copy(this.project(a, b));
     this.distance = Math.max(1, a.distanceTo(b));

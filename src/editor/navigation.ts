@@ -1,4 +1,4 @@
-import { Plane, Vector3 } from 'three';
+import { Box3, Plane, Vector3 } from 'three';
 import type { DreamsEditorController } from './editorController.ts';
 import type { SceneProject } from './sceneProject.ts';
 import type { EditorViewport } from './viewport/editorViewport.ts';
@@ -15,6 +15,8 @@ export class EditorNavigation {
   private readonly plane = new Plane();
   private readonly before = new Vector3();
   private hit = false;
+  private framedClones?: ReadonlySet<string>;
+  private framedParts?: Set<string>;
   spawn?: Vector3;
   flight?: FreeCamera;
   placement: 'surface' | 'free' | 'view' = 'surface';
@@ -27,6 +29,57 @@ export class EditorNavigation {
   }
 
   get active(): boolean { return !!this.spawn || !!this.flight; }
+
+  private get orbiting(): boolean {
+    const { objects, puppet, logic, drawing, pendingPlacement } = this.editor;
+    return !this.active && !puppet.isPossessed && !logic.engine && !drawing && !pendingPlacement &&
+      !objects.busy && !objects.draft;
+  }
+
+  get canFrame(): boolean {
+    const { objects, brush, assembly } = this.editor;
+    return this.orbiting && (objects.selection ? objects.selection.selected.size > 0 :
+      brush.mode === 'assembly' && brush.assembly.subTool === 'select' && assembly.selection.ids.size > 0);
+  }
+
+  get canReturn(): boolean { return this.orbiting && this.view.canReturn; }
+
+  /** Offer framing again as soon as the selection changes. The two
+   * separate actions remain available in Settings and on the keyboard. */
+  get quickReturn(): boolean {
+    if (!this.canReturn || !this.canFrame) return this.canReturn;
+    const { objects, assembly } = this.editor;
+    if (objects.selection) {
+      const { selected } = objects.selection;
+      if (this.framedParts?.size !== selected.size) return false;
+      for (const part of selected) if (!this.framedParts.has(part.label)) return false;
+    } else {
+      const { ids } = assembly.selection;
+      if (ids === this.framedClones) return true;
+      if (this.framedClones?.size !== ids.size) return false;
+      for (const id of ids) if (!this.framedClones.has(id)) return false;
+    }
+    return true;
+  }
+
+  focus(previous = false): void {
+    if (previous) {
+      if (!this.canReturn) return;
+      this.view.returnToView();
+    } else {
+      if (!this.canFrame) return;
+      const { objects, assembly } = this.editor;
+      const bounds = objects.selection ? new Box3() : assembly.selectionBounds();
+      if (objects.selection) for (const part of objects.selection.selected) bounds.union(part.bounds);
+      // The clone selection is immutable. Store only the labels of the
+      // workshop parts so a closed project can release its paint samples.
+      this.framedClones = objects.selection ? undefined : assembly.selection.ids;
+      this.framedParts = objects.selection ? new Set(Array.from(objects.selection.selected, p => p.label)) : undefined;
+      this.view.frameSelection(bounds);
+    }
+    this.editor.refreshUi();
+    this.view.renderer.domElement.focus({ preventScroll: true });
+  }
 
   get available(): boolean {
     const { logic, canManageFiles } = this.editor;

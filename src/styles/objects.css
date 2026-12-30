@@ -49,7 +49,6 @@
 #multi-actions.single-group [data-clones], #multi-actions:has(#join-selection-btn:not([hidden])) [data-clones] { display: none; }
 #join-selection-btn svg { color: var(--accent); }
 #selection-options #scope-row { order: -3; }
-#selection-options:has(#multi-options:not([hidden])) #movement-plane { order: -2; }
 #selection-options #multi-options { order: -1; }
 #studio-sidebar[data-page=assembly]:has(#multi-options:not([hidden])) { height: 652px; }
 #object-dock #multi-list-btn span, #scope-exit-btn span, #scope-row span {
@@ -106,6 +105,28 @@
 #object-dock #multi-list-btn, #object-dock #select-series-btn { flex-direction: row; }
 #object-dock #multi-list-btn { font-variant-numeric: tabular-nums; }
 #panel-assembly.selecting-many .object-shortcuts { order: 1; }
+#panel-assembly.editing-instance #assembly-guides { order: -2; }
+#sheet-body :is(.grid-steps, #movement-plane) {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  font-variant-numeric: tabular-nums;
+}
+#sheet-body :is(.grid-steps, #movement-plane) button {
+  min-width: 44px;
+  padding-inline: 1px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+#sheet-body .frame-actions svg { width: 18px; color: var(--accent); }
+:is(#group-dock, #object-dock) [data-frame=quick] { color: var(--accent); }
+@media (max-width: 820px) {
+  :is(#group-dock, #object-dock) [data-frame=quick] span { display: none; }
+  :is(#group-dock, #object-dock) [data-frame=quick] { min-width: 44px; padding-inline: 0; }
+}
+@media (max-width: 559px) {
+  #object-dock #frame-quick { display: none; }
+  #sheet-body :is(.grid-steps, #movement-plane) button { font-size: 12px; }
+}
 .multi-heading { display: flex; align-items: center; gap: 6px; }
 .multi-heading strong {
   margin-right: auto;
@@ -287,7 +308,7 @@
   #sheet-body .library-actions button { gap: 4px; font-size: 13px; }
   #object-dock button { min-width: 0; padding-inline: 6px; }
   #group-dock button { padding-inline: 9px; }
-  #group-dock svg { display: none; }
+  #group-list-btn svg { display: none; }
   #object-dock:not([hidden]) ~ #studio-message { --sheet-bottom: calc(var(--bottom) + 158px); }
 }
 @media (max-width: 349px) {

@@ -8,7 +8,7 @@ export class InteractionSettings {
   hasPen = false;
   constantRadius = false;
   touchProfile: 'auto' | 'draw' | 'view' = 'auto';
-  dragPlane: 'floor' | 'view' = 'floor';
+  dragPlane: 'floor' | 'height' | 'surface' | 'view' = 'floor';
   series: 'drag' | 'points' = 'drag';
   selectAfterPlacement = false;
   confirmPlacement = false;

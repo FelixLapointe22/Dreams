@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { MIN_SCULPT_RADIUS } from '../../sdf/bounds.ts';
-import type { EditorMode, GuideSettings } from '../../types.ts';
+import type { EditorMode, GridStep, GuideSettings } from '../../types.ts';
 
 export const MIN_RADIUS = MIN_SCULPT_RADIUS;
 export const DEFAULT_RADIUS = .46;
@@ -9,6 +9,8 @@ export const MAX_RADIUS = 2.2;
 export interface BrushPoint {
   position: Vector3;
   normal: Vector3;
+  /** Captured with a parked stamp, even if the next placement uses another step. */
+  snapStep?: GridStep;
 }
 
 /** Shared by the live footprint and the dab committed to the document. */

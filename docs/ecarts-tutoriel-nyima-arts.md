@@ -2,6 +2,21 @@
 
 Comparaison du [tutoriel Dreams sur PS4 et PS5](https://www.youtube.com/watch?v=3cRqBRBKf_k) avec l’interface de SplatShaper à la révision `824a214`. Les liens ouvrent la vidéo au moment indiqué. L’inventaire porte sur ce qu’on peut faire dans l’éditeur sans modifier le code ou le JSON.
 
+## Avancement dans l’éditeur
+
+Les tableaux qui suivent conservent les observations de la révision `824a214`. Les phases 1 et 2 ont depuis modifié les gestes suivants.
+
+| Passage | Accès actuel |
+| --- | --- |
+| 0 min 53 et 1 min 27 | Sélectionner un objet, un groupe ou des formes à regrouper puis **Cadrer** (**C**). L’orbite prend le centre de la sélection comme pivot. **Vue précédente** (**Maj + C**) restaure le cadrage. Le pilotage du curseur à la manette reste à traiter. |
+| 1 min 54 | Sur le plateau de création ou de modification avec décor, **Réglages → Décor de l’atelier → Visible, Atténué ou Masqué**. |
+| 3 min 30 et 9 min 14 | **Objets → Plusieurs** permet de sélectionner, déplacer, tourner, redimensionner, dupliquer et grouper les pièces. **Entrer** et **Sortir** changent le niveau de sélection. |
+| 3 min 48 et 4 min 14 | **Afficher la grille** et **Aimanter** sont indépendants. Le pas de 0,10 à 1 m s’applique au pivot commun, aux poses et aux extrémités des séries. Le tracé continu reste libre. |
+
+**Essai de la phase 2** — Raccorder deux tronçons de six planches sur une pente avec **Surface** et un pas de **0,50 m**. Couper l’aimantation, tourner autour de la sélection puis revenir à la vue précédente. Vérifier que le raccord tient, qu’une annulation remet le tronçon à sa place et que les liens sont intacts à la réouverture. Voir le [mode d’emploi](../README.md#aligner-les-pièces-et-cadrer-la-vue), les [calculs de placement](../tests/placement.test.mjs) et le [parcours tactile](../tests/browser/placement.spec.mjs).
+
+## Comparaison initiale à la révision `824a214`
+
 **Le pont illustre la principale limite.** Dans Dreams, on peut sculpter une bande, la dupliquer puis reprendre plusieurs bandes ensemble. Dans SplatShaper, **Modeler** ajoute les formes à une même sculpture. **Objets** permet de manipuler des copies du catalogue ou de scans importés, une à la fois.
 
 ## Gestes sans équivalent direct
@@ -44,7 +59,7 @@ Ces commandes apparaissent dans les menus sans faire l’objet d’une démonstr
 - [10:33 — Références](https://www.youtube.com/watch?v=3cRqBRBKf_k&t=633s) · On peut garder une image ouverte à côté du studio. La vidéo ne démontre pas l’import d’une photo comme calque.
 - [11:27 — Pratique](https://www.youtube.com/watch?v=3cRqBRBKf_k&t=687s) · Le dernier conseil porte sur la persévérance et ne demande aucun outil supplémentaire.
 
-## Vérifications dans la version locale
+## Vérifications initiales à la révision `824a214`
 
 La comparaison s’appuie sur la transcription intégrale, des extraits audio et les menus visibles dans la vidéo. Les essais ci-dessous ont été exécutés en mémoire avec le moteur de l’éditeur.
 

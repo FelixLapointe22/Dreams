@@ -68,7 +68,7 @@ export class ToolSheet {
     this.body.addEventListener('click', event => {
       const button = event.composedPath().find(node => node instanceof HTMLButtonElement);
       if (!button) return;
-      if (button.id === 'reset-view-btn' ||
+      if (button.id === 'reset-view-btn' || button.matches('[data-frame]') ||
           (this.root.classList.contains('quick') && button.matches('.prim-btn, [data-profile-id], [data-effect-id], [data-bp-id], [data-gadget]'))) {
         this.close(true);
       }

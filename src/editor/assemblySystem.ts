@@ -116,8 +116,58 @@ export class AssemblySystem {
 
   get objects(): readonly ObjectSource[] { return this.models; }
 
+  /** Sample the parked scene directly from shared sources. Never allocate a
+   * second full splat buffer just to show context in the object workshop. */
+  sampleBackdrop(
+    clones: readonly PlacedCloneInstance[], stride: number, offset: number, vertices: number[], colors: number[],
+  ): void {
+    const p = new THREE.Vector3(), color = new THREE.Color(), tint = new THREE.Color();
+    for (const clone of clones) {
+      const entry = this.cache.get(clone.blueprintId);
+      if (!entry) continue;
+      const m = rotationMatrix(clone, this.basis).scale(localScale(clone, this.size)).setPosition(...clone.position);
+      const count = splatCountFor(entry, clone.decorated);
+      tint.set(clone.tintHex);
+      for (let i = (stride - offset % stride) % stride; i < count; i += stride) {
+        const start = i * SPLAT_STRIDE;
+        p.fromArray(entry.localSplats, start + Field.x).applyMatrix4(m);
+        color.fromArray(entry.localSplats, start + Field.red).lerp(tint, clone.tintAmount);
+        vertices.push(p.x, p.y, p.z);
+        colors.push(color.r, color.g, color.b);
+      }
+      offset += count;
+    }
+  }
+
   object(id: ElementCatalogId): CompiledObject | undefined {
     return this.personal.get(id);
+  }
+
+  /** Framing runs on demand, not during orbit. Include the real silhouette
+   * of stretched scans, ornaments and linked copies, even off screen. */
+  selectionBounds(): THREE.Box3 {
+    const box = new THREE.Box3(), point = new THREE.Vector3();
+    for (const clone of this.selectedClones) {
+      const entry = this.cache.get(clone.blueprintId);
+      if (!entry) continue;
+      const m = rotationMatrix(clone, this.basis).scale(localScale(clone, this.size)).setPosition(...clone.position);
+      const a = m.elements, data = entry.localSplats;
+      const count = splatCountFor(entry, clone.decorated);
+      for (let i = 0; i < count; i++) {
+        const j = i * SPLAT_STRIDE;
+        point.fromArray(data, j + Field.x).applyMatrix4(m);
+        const ux = data[j + Field.ux], uy = data[j + Field.uy], uz = data[j + Field.uz];
+        const vx = data[j + Field.vx], vy = data[j + Field.vy], vz = data[j + Field.vz];
+        for (let k = 0; k < 3; k++) {
+          const r = Math.abs(a[k] * ux + a[k + 4] * uy + a[k + 8] * uz)
+            + Math.abs(a[k] * vx + a[k + 4] * vy + a[k + 8] * vz);
+          const center = point.getComponent(k);
+          if (center - r < box.min.getComponent(k)) box.min.setComponent(k, center - r);
+          if (center + r > box.max.getComponent(k)) box.max.setComponent(k, center + r);
+        }
+      }
+    }
+    return box;
   }
 
   /** Project a bounded sample of the actual silhouette. Projecting the eight
@@ -399,10 +449,13 @@ export class AssemblySystem {
 
   /** Physics needs a distance along the surface normal. A tracing ray
    * instead advances by the distance travelled in local coordinates. */
-  public evaluateClonesDistance(wx: number, wy: number, wz: number, contact?: { id: string }, trace?: THREE.Vector3): number {
+  public evaluateClonesDistance(
+    wx: number, wy: number, wz: number, contact?: { id: string }, trace?: THREE.Vector3, exclude?: ReadonlySet<string>,
+  ): number {
     let bestD = 1e5;
     for (let i = 0; i < this.clones.length; i++) {
       const inst = this.animated.get(this.clones[i].id) ?? this.clones[i];
+      if (exclude?.has(inst.id)) continue;
       const entry = this.cache.get(inst.blueprintId);
       if (!entry) continue;
 
@@ -456,13 +509,13 @@ export class AssemblySystem {
   }
 
   /** Snap logic gadgets to the actual surface of platforms, including scaled/rotated ones. */
-  public raycastClones(ray: THREE.Ray, maxDistance: number): THREE.Vector3 | null {
+  public raycastClones(ray: THREE.Ray, maxDistance: number, exclude?: ReadonlySet<string>): THREE.Vector3 | null {
     if (!this.clones.length) return null;
     const point = new THREE.Vector3();
     let t = 0.05;
     for (let i = 0; i < 96 && t < maxDistance; i++) {
       ray.at(t, point);
-      const d = this.evaluateClonesDistance(point.x, point.y, point.z, undefined, ray.direction);
+      const d = this.evaluateClonesDistance(point.x, point.y, point.z, undefined, ray.direction, exclude);
       if (d < 0.008) return point;
       t += Math.max(0.015, d * 0.88);
     }
