@@ -9,6 +9,8 @@ const FLIGHT_KEYS = new Set([
  * Keep the horizon level and never orbit a remote target during a turn. */
 export class FreeCamera {
   readonly stick = new Vector2();
+  /** Gamepad: sideways, up and forward. Separate from the on-screen stick. */
+  readonly pad = new Vector3();
   ascending = false;
   descending = false;
   private readonly camera: PerspectiveCamera;
@@ -32,6 +34,7 @@ export class FreeCamera {
   release(): void {
     this.keys.clear();
     this.stick.set(0, 0);
+    this.pad.set(0, 0, 0);
     this.ascending = this.descending = false;
   }
 
@@ -51,13 +54,13 @@ export class FreeCamera {
   }
 
   update(dt: number): void {
-    const { keys, stick, motion, camera } = this;
-    if (!keys.size && !stick.lengthSq() && !this.ascending && !this.descending) return;
-    const x = stick.x + Number(keys.has('KeyD') || keys.has('ArrowRight'))
+    const { keys, stick, pad, motion, camera } = this;
+    if (!keys.size && !stick.lengthSq() && !pad.lengthSq() && !this.ascending && !this.descending) return;
+    const x = stick.x + pad.x + Number(keys.has('KeyD') || keys.has('ArrowRight'))
       - Number(keys.has('KeyA') || keys.has('KeyQ') || keys.has('ArrowLeft'));
-    const z = stick.y + Number(keys.has('KeyW') || keys.has('KeyZ') || keys.has('ArrowUp'))
+    const z = stick.y + pad.z + Number(keys.has('KeyW') || keys.has('KeyZ') || keys.has('ArrowUp'))
       - Number(keys.has('KeyS') || keys.has('ArrowDown'));
-    const y = Number(this.ascending || keys.has('KeyE') || keys.has('Space'))
+    const y = pad.y + Number(this.ascending || keys.has('KeyE') || keys.has('Space'))
       - Number(this.descending || keys.has('KeyC'));
     motion.set(x, 0, -z).applyQuaternion(camera.quaternion);
     motion.y += y;

@@ -67,7 +67,11 @@ Dans **Réglages**, **Grille, guides et animation** regroupe le miroir (**M**), 
 
 Dans **Réglages → Aide et raccourcis**, décochez **Tab pour jouer depuis la scène** pour réserver cette touche à la navigation. **Échap** ferme la fiche active ou interrompt l’action en cours.
 
-En jeu avec le profil **Tablette**, dirigez le personnage au manche gauche, glissez à droite pour regarder et réglez la distance avec − et +. Activez **Courir** pour accélérer. Touchez **Sauter** une seconde fois en l’air pour le double saut. Le bouton de relais ramène au dernier point activé. **Pause** permet d’inverser les commandes. Touchez **Éditer** pour retrouver la scène et son cadrage. Au clavier, déplacez-vous avec les flèches, ZQSD ou WASD. **Espace** permet de sauter deux fois et **Maj** de courir. Une manette est aussi prise en charge.
+En jeu avec le profil **Tablette**, dirigez le personnage au manche gauche, glissez à droite pour regarder et réglez la distance avec − et +. Activez **Courir** pour accélérer. Touchez **Sauter** une seconde fois en l’air pour le double saut. Le bouton de relais ramène au dernier point activé. **Pause** permet d’inverser les commandes. Touchez **Éditer** pour retrouver la scène et son cadrage. Au clavier, déplacez-vous avec les flèches, ZQSD ou WASD. **Espace** permet de sauter deux fois et **Maj** de courir. Une manette est aussi prise en charge : stick gauche pour avancer, stick droit pour regarder, **A** ou **Croix** pour sauter, **R1** ou **R2** pour courir, **Options** ou **Menu** pour mettre en pause et reprendre, **B** ou **Rond** pour revenir à l’édition.
+
+En édition, la manette sert uniquement à la caméra. Le stick droit tourne autour du pivot, le stick gauche déplace la vue, **R2** rapproche et **L2** éloigne. En vol libre, le stick gauche avance ou va de côté, le stick droit oriente le regard, **R2** monte et **L2** descend. Aucun bouton de la manette ne crée ni ne modifie la scène.
+
+Sur iPad, jumelez la manette dans **Réglages → Bluetooth**, ouvrez le studio puis appuyez sur un bouton pour que Safari la détecte. Elle fonctionne avec les profils **Classique** et **Tablette**. Utilisez iPadOS 26.1 ou plus récent si vous êtes sur iPadOS 26 : le bouton B pouvait retirer la manette à la page dans la version 26.0. Voir les [essais à faire sur l’appareil](docs/validation-ipad.md#essayer-une-manette).
 
 ### Régler la forme et tordre un ruban
 

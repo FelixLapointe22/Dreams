@@ -8,7 +8,7 @@ Les tableaux qui suivent conservent les observations de la révision `824a214`. 
 
 | Passage | Accès actuel |
 | --- | --- |
-| 0 min 53 et 1 min 27 | Sélectionner un objet, un groupe ou des formes à regrouper puis **Cadrer** (**C**). L’orbite prend le centre de la sélection comme pivot. **Vue précédente** (**Maj + C**) restaure le cadrage. Le pilotage du curseur à la manette reste à traiter. |
+| 0 min 53 et 1 min 27 | Sélectionner un objet, un groupe ou des formes à regrouper puis **Cadrer** (**C**). L’orbite prend le centre de la sélection comme pivot. **Vue précédente** (**Maj + C**) restaure le cadrage. La manette pilote la caméra d’édition. Par choix, elle ne pilote pas le curseur et ne modifie jamais la scène. |
 | 1 min 54 | Sur le plateau de création ou de modification avec décor, **Réglages → Décor de l’atelier → Visible, Atténué ou Masqué**. |
 | 2 min 21 et 2 min 57 | **Modeler** offre la bascule **Continu / Tampon** dans la palette et la touche **T**. Pour une bande, ouvrir la forme puis **Régler la forme → Ruban**. La torsion suit la distance. La molette, **R** et **Maj + R** ou un glissement sur **Tordre** infléchissent le geste. |
 | 3 min 30 et 9 min 14 | **Objets → Plusieurs** permet de sélectionner, déplacer, tourner, redimensionner, dupliquer et grouper les pièces. **Entrer** et **Sortir** changent le niveau de sélection. |

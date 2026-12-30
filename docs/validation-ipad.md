@@ -124,6 +124,28 @@ Chaque réouverture a produit un SPLAT identique à celui d’avant l’enregist
 
 La médiane du scan dans Chrome est passée de 1 002 ms avec l’ancien encodage à 218 ms avec l’encodage Base64 natif et la validation avant écriture. L’ancienne méthode reste disponible quand le navigateur ne propose pas le codec. **Décision sur le brouillon automatique** — Une sauvegarde intégrale de ce scan réécrirait plus de 56 Mo après chaque geste. L’enregistrement reste explicite. Un point signale les modifications. Pour un futur brouillon séparé, évaluer le partage des scans immuables et une écriture différée sur iPad.
 
+## Essayer une manette
+
+**Aucune manette physique n’a encore été testée, ni sur iPad ni sur ordinateur.** Les essais automatisés simulent la manette. Ce qui suit vient de la documentation.
+
+| Comportement | Source | Dans le studio |
+|---|---|---|
+| La manette reste invisible jusqu’au premier appui sur un bouton. | [Spécification Gamepad](https://w3c.github.io/gamepad/#dom-navigator-getgamepads) | La liste est relue à chaque image. L’aide demande d’appuyer sur un bouton. |
+| Depuis iOS 13, WebKit donne la disposition standard aux manettes complètes. Les autres accessoires gardent une disposition vide. | [WebKit 206033](https://bugs.webkit.org/show_bug.cgi?id=206033) | Une manette standard est choisie en premier, quel que soit son emplacement. |
+| Le bouton central ouvre une fonction du système, sauf dans les jeux déclarés auprès d’Apple. | [Assistance Apple](https://support.apple.com/en-us/ht210414) | Ce bouton n’est pas utilisé. |
+| Sur iOS 26, le bouton B pouvait retirer la manette à la page. Corrigé dans Safari 26.1. | [Notes de Safari 26.1](https://developer.apple.com/documentation/safari-release-notes/safari-26_1-release-notes) | B quitte le jeu. Mettre à jour iPadOS si B fait autre chose. |
+
+À faire quand une manette sera disponible, d’abord dans Safari puis depuis l’écran d’accueil :
+
+- [ ] Ouvrir le studio, manette déjà jumelée. Appuyer sur un bouton puis tourner la vue au stick droit, sans toucher l’écran.
+- [ ] En édition, vérifier les deux sticks, L2 et R2. Appuyer sur tous les autres boutons. La scène et **Annuler** ne doivent pas changer.
+- [ ] En **Vol libre**, avancer, regarder, monter et descendre.
+- [ ] Jouer, marcher, courir, sauter deux fois, mettre en pause et reprendre avec Options ou Menu, puis quitter avec B ou Rond.
+- [ ] En jeu, passer dans une autre app et revenir. Le jeu doit être en pause. Reprendre à la manette, puis contrôler le son. S’il manque, toucher l’écran une fois.
+- [ ] Éteindre la manette stick poussé, la rallumer puis appuyer sur un bouton. Rien ne doit dériver.
+- [ ] Jouer sans toucher l’écran plus longtemps que le délai de verrouillage automatique. Noter si l’iPad se met en veille.
+- [ ] Refaire un passage avec le profil **Classique**, puis **Tablette**.
+
 ## Fiche de validation physique
 
 Dupliquer la fiche par couple iPad et Pencil. Commencer par l’iPad Air visé. Garder le profil Classique disponible pendant toute la campagne.

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { playPad, readGamepads } from './gamepads.ts';
 import { writePuppetSplats } from '../splats/puppetSplats.ts';
 
 export type WorldDistanceFn = (x: number, y: number, z: number) => number;
@@ -48,8 +49,10 @@ export class PuppetController {
   private jumpedThisStep = false;
   private prevGamepadJump = false;
   private prevGamepadExit = false;
+  private prevGamepadPause = true;
 
   private onUnpossessCallback?: () => void;
+  public onPauseToggle?: () => void;
   public onSound?: (effect: 'step' | 'jump') => void;
 
   constructor() {
@@ -71,6 +74,7 @@ export class PuppetController {
 
   public enterPossession(camera: THREE.Camera): void {
     this.isPossessed = true;
+    this.prevGamepadPause = true; // A button already held is not a press.
     this.paused = false;
     this.releaseInput();
     this.respawn();
@@ -131,6 +135,17 @@ export class PuppetController {
       return true;
     }
     return false;
+  }
+
+  /** The simulation stops during a pause, so this runs once per frame. It lets
+   * a controller resume after the iPad has left and reopened the page. */
+  public pollPause(): void {
+    if (!this.isPossessed) return;
+    const pad = playPad(readGamepads());
+    const pressed = Boolean(pad?.buttons[9]?.pressed);
+    const edge = pressed && !this.prevGamepadPause;
+    this.prevGamepadPause = pressed;
+    if (edge) this.onPauseToggle?.();
   }
 
   public handleKeyUp(e: KeyboardEvent): void {
@@ -228,9 +243,8 @@ export class PuppetController {
     let sprinting = this.running || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
 
     // Poll Gamepad API natively (Phase 3 specification)
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    for (const pad of pads) {
-      if (!pad) continue;
+    const pad = playPad(readGamepads());
+    if (pad) {
       const lx = Math.abs(pad.axes[0] ?? 0) > 0.14 ? pad.axes[0] : 0;
       const ly = Math.abs(pad.axes[1] ?? 0) > 0.14 ? pad.axes[1] : 0;
       const rx = Math.abs(pad.axes[2] ?? 0) > 0.14 ? pad.axes[2] : 0;
@@ -257,7 +271,6 @@ export class PuppetController {
       if (pad.buttons[5]?.pressed || pad.buttons[7]?.pressed) {
         sprinting = true;
       }
-      break;
     }
 
     this.jumpedThisStep = false;
