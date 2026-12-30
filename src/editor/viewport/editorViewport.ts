@@ -99,6 +99,29 @@ export class EditorViewport {
     this.camera.position.set(7.2, 3.96, 7.96);
     this.controls.target.set(0, 0, 0.46);
     this.controls.update();
+    this.camera.updateMatrixWorld();
+  }
+
+  frameSpawn(point: THREE.Vector3): void {
+    this.stopOrbit();
+    const direction = this.camera.getWorldDirection(new THREE.Vector3());
+    this.controls.target.copy(point).y += .42;
+    this.camera.position.copy(this.controls.target).addScaledVector(direction, -4.5);
+    this.controls.update();
+    this.camera.updateMatrixWorld();
+  }
+
+  /** Re-anchor the orbit along the final line of sight, keeping the lens still. */
+  finishFlight(): void {
+    const { camera, controls } = this;
+    const direction = camera.getWorldDirection(new THREE.Vector3());
+    const focus = this.cursor.solidHit(new THREE.Ray(camera.position, direction), controls.maxDistance);
+    const distance = focus ? camera.position.distanceTo(focus) : 5;
+    controls.target.copy(camera.position).addScaledVector(direction,
+      THREE.MathUtils.clamp(distance, controls.minDistance, controls.maxDistance));
+    controls.enabled = true;
+    controls.update();
+    camera.updateMatrixWorld();
   }
 
   setPlaying(playing: boolean): void {

@@ -196,7 +196,7 @@ export class ToolSheet {
   render(): void {
     const { brush, puppet, logic } = this.editor;
     const grouping = !!this.editor.objects.selection;
-    if (brush.mode !== this.mode || puppet.isPossessed || (logic.testing && this.page === 'gadget') ||
+    if (brush.mode !== this.mode || puppet.isPossessed || this.editor.navigation.active || (logic.testing && this.page === 'gadget') ||
         this.page === 'parts' && !grouping || this.page === 'assembly' && grouping ||
         this.page === 'collective' && (this.editor.handles.adjustment?.selection !== this.editor.assembly.selection ||
           brush.assembly.subTool !== 'select') ||

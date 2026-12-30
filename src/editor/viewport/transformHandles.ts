@@ -151,7 +151,7 @@ export class TransformHandles {
     }
     const visible = brush.mode === 'assembly' && brush.assembly.subTool === 'select' &&
       !objects.draft && !objects.selection && !objects.busy &&
-      !editor.puppet.isPossessed && !editor.logic.engine && !editor.pendingPlacement;
+      !editor.puppet.isPossessed && !editor.navigation.active && !editor.logic.engine && !editor.pendingPlacement;
     if (visible && assembly.selection.ids.size) {
       this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       const move = editor.selectionPreview;

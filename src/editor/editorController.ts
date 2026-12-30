@@ -9,6 +9,7 @@ import { serializeScene, type LoadedScene, type SceneDocument } from '../io/scen
 import type { ImportedScan } from '../io/splatImporter.ts';
 import { bindEditorInput } from './editorInput.ts';
 import { LogicEditor } from './logicEditor.ts';
+import { EditorNavigation } from './navigation.ts';
 import { SCENE_PRESETS } from './presets.ts';
 import { PuppetController } from './puppetController.ts';
 import { SceneProject } from './sceneProject.ts';
@@ -45,6 +46,7 @@ export class DreamsEditorController {
   readonly splats = new HybridSplatRenderer();
   readonly puppet = new PuppetController();
   readonly logic: LogicEditor;
+  readonly navigation: EditorNavigation;
 
   confirmRemoval?: (kind: 'object' | 'gadget', count: number, objects?: number) => Promise<boolean>;
   onMessage?: (message: string, duration?: number) => void;
@@ -67,6 +69,7 @@ export class DreamsEditorController {
     }
     this.scene.add(this.splats.skyDome, this.splats.mesh);
     this.logic = new LogicEditor(this);
+    this.navigation = new EditorNavigation(this, this.project, this.viewport);
     this.objects = new ObjectEditor(this, this.project, this.viewport);
     this.handles = new TransformHandles(this);
     this.puppet.onUnpossess(() => this.togglePlayPossess(false));
@@ -300,7 +303,7 @@ export class DreamsEditorController {
 
   private get editingLocked(): boolean {
     return this.puppet.isPossessed || this.pointerActive || this.strokes.active || !!this.logic.recording ||
-      !!this.objects.selection || this.objects.busy;
+      !!this.objects.selection || this.objects.busy || this.navigation.active;
   }
 
   get drawing(): boolean { return this.pointerActive; }
@@ -308,11 +311,10 @@ export class DreamsEditorController {
   get canManageFiles(): boolean { return !this.editingLocked && !this.objects.draft; }
 
   loadPreset(preset: ScenePreset | LoadedScene): void {
-    if (this.strokes.active || this.drawing || this.objects.draft || this.objects.selection || this.objects.busy) return;
+    if (this.navigation.active || this.strokes.active || this.drawing || this.objects.draft || this.objects.selection || this.objects.busy) return;
     if (this.puppet.isPossessed) this.togglePlayPossess(false);
     this.project.load(preset);
     this.logic.load(preset.logic);
-    this.puppet.setSpawnPoint(...(preset.spawnPoint ?? [0, 1, 0.8]));
     this.project.markSaved(this.logic);
     this.syncAllStaticSplats();
     this.resetCameraView();
@@ -401,12 +403,13 @@ export class DreamsEditorController {
   );
 
   togglePlayPossess(forceState?: boolean): void {
-    if (this.objects.draft || this.objects.selection || this.objects.busy) return;
+    if (this.objects.draft || this.objects.selection || this.objects.busy || this.navigation.spawn) return;
     const playing = forceState ?? !this.puppet.isPossessed;
     if (playing === this.puppet.isPossessed || this.drawing || this.strokes.active || this.logic.recording) return;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
 
     if (playing) {
+      if (this.navigation.flight) this.navigation.finish();
       this.logic.cancelTool();
       this.viewport.setPlaying(true);
       this.puppet.enterPossession(this.camera);
@@ -429,7 +432,8 @@ export class DreamsEditorController {
     this.splats.syncSplats(
       this.sdf.getBrickChunks(), this.project.paintStrokes, this.strokes.paintPreview,
       (buf, start, max, retained) => this.assembly.writeCloneSplatsToBuffer(
-        buf, start, max, this.strokes.clonePreview, false, highlight && this.brush.mode === 'assembly' && !this.logic.engine, retained,
+        buf, start, max, this.strokes.clonePreview, false,
+        highlight && this.brush.mode === 'assembly' && !this.logic.engine && !this.navigation.active, retained,
         this.handles.preview ?? this.cloneDraft,
       ),
       this.assembly.totalSplatCost(this.strokes.clonePreview),
@@ -437,9 +441,10 @@ export class DreamsEditorController {
     this.syncPuppet();
   }
 
-  private syncPuppet(): void {
+  syncPuppet(): void {
+    if (!this.puppet.isPossessed) this.puppet.setSpawnPoint(...this.project.spawnPoint);
     this.splats.updateDynamicTail(
-      (buf, start, max) => this.objects.draft ? 0 : this.puppet.writePuppetSplatsToBuffer(buf, start, max),
+      (buf, start, max) => this.objects.draft ? 0 : this.puppet.writePuppetSplatsToBuffer(buf, start, max, this.navigation.spawn),
     );
   }
 
@@ -479,7 +484,8 @@ export class DreamsEditorController {
     const { cursor, overlays } = this.viewport;
     overlays.sculpt.sync(this.sdf.getPrimitives(), this.projections.previewFrom);
     if (this.strokePending) this.syncAllStaticSplats();
-    if (!this.puppet.isPossessed) this.controls.update();
+    if (this.navigation.flight) this.navigation.flight.update(dt);
+    else if (!this.puppet.isPossessed) this.controls.update();
     if (!this.objects.draft) this.logic.update(dt, cursor.position, this.effectClock, cursor.inside);
     if (this.puppet.isPossessed) this.syncPuppet();
     this.reportStats(dt);

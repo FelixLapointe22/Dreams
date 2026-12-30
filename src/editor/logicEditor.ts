@@ -42,7 +42,6 @@ export class LogicEditor {
   onSignals?: () => void;
 
   private readonly editor: DreamsEditorController;
-  private spawn: Point3 = [0, 0, 0];
   private drag: Drag | null = null;
   private previousPause = false;
   private probe: THREE.Vector3 | null = null;
@@ -62,10 +61,6 @@ export class LogicEditor {
 
   get testing() {
     return !!this.engine && !this.editor.puppet.isPossessed;
-  }
-
-  get authoredSpawn(): Point3 {
-    return this.engine ? this.spawn : this.editor.puppet.spawnPoint.toArray();
   }
 
   load(graph?: LogicGraph): void {
@@ -348,10 +343,9 @@ export class LogicEditor {
 
   start(): void {
     this.cancelTool();
-    const { assembly, atmosphere, puppet } = this.editor;
+    const { assembly, atmosphere } = this.editor;
     this.previousPause = this.editor.guides.pauseEffects;
     this.editor.guides.pauseEffects = false;
-    this.spawn = puppet.spawnPoint.toArray();
     this.engine = new LogicEngine(this.graph, assembly.getClones(), atmosphere);
     assembly.setMotionTargets(this.engine.targets);
     this.audio.unlock();
@@ -366,7 +360,6 @@ export class LogicEditor {
     this.probe = null;
     this.editor.guides.pauseEffects = this.previousPause;
     this.editor.assembly.setMotionTargets();
-    this.editor.puppet.setSpawnPoint(...this.spawn);
     this.editor.syncAllStaticSplats();
     this.editor.updateAtmosphere();
     this.editor.refreshUi();

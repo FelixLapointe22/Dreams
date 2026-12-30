@@ -18,7 +18,7 @@ function studio(preset = blank) {
   const scene = new SceneProject();
   const logic = {
     graph: structuredClone(preset.logic ?? { gadgets: [], wires: [] }),
-    authoredSpawn: preset.spawnPoint ?? [0, 1, 0], selectedId: null,
+    selectedId: null,
     load(graph) { this.graph = graph; }, select(id) { this.selectedId = id; },
   };
   scene.load(preset);

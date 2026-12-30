@@ -25,12 +25,23 @@ export class EditorCursor implements BrushPoint {
     this.project = project;
   }
 
+  pointerRay(x: number, y: number, rect: DOMRect, camera: Camera): Ray {
+    this.ndc.set(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2);
+    this.raycaster.setFromCamera(this.ndc, camera);
+    return this.raycaster.ray;
+  }
+
+  /** Solid scenery only. Independent of the brush, guides and painting plane. */
+  solidHit(ray: Ray, distance: number): Vector3 | null {
+    const surface = this.project.sdf.raycast(ray.origin, ray.direction, distance);
+    const object = this.project.assembly.raycastClones(ray, surface.hit ? surface.distance : distance);
+    return object ?? (surface.hit ? surface.point : null);
+  }
+
   update(
     x: number, y: number, rect: DOMRect, camera: Camera, target: Vector3, drag?: CursorDrag, placingScan = false,
   ): void {
-    this.ndc.set(((x - rect.left) / rect.width) * 2 - 1, 1 - ((y - rect.top) / rect.height) * 2);
-    this.raycaster.setFromCamera(this.ndc, camera);
-    const { ray } = this.raycaster;
+    const ray = this.pointerRay(x, y, rect, camera);
     const { brush: { mode }, guides: { surfaceSnap }, sdf, assembly } = this.project;
 
     this.onSurface = this.onClone = false;
@@ -85,9 +96,7 @@ export class EditorCursor implements BrushPoint {
   /** File-picker imports land on the nearest surface below the orbit target. */
   scanAnchor({ x, z }: Vector3): Vector3 {
     const ray = new Ray(new Vector3(x, 12, z), new Vector3(0, -1, 0));
-    const surface = this.project.sdf.raycast(ray.origin, ray.direction, 24);
-    const platform = this.project.assembly.raycastClones(ray, surface.hit ? surface.distance : 24);
-    return platform ?? (surface.hit ? surface.point : new Vector3(x, 0, z));
+    return this.solidHit(ray, 24) ?? new Vector3(x, 0, z);
   }
 
   private pickPaint(ray: Ray): Vector3 | null {

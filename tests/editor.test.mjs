@@ -18,7 +18,7 @@ function setup(preset = blank) {
   const scene = new SceneProject();
   const logic = {
     graph: structuredClone(preset.logic ?? { gadgets: [], wires: [] }),
-    authoredSpawn: preset.spawnPoint ?? [0, 1, 0], selectedId: null,
+    selectedId: null,
     load(graph) { this.graph = graph; },
     select(id) { this.selectedId = id; },
   };
@@ -29,6 +29,30 @@ function setup(preset = blank) {
   const step = direction => scene.stepHistory(direction, logic);
   return { scene, logic, tools, begin, step };
 }
+
+test('only a changed, confirmed start enters history and the saved scene', () => {
+  const { scene, logic, step } = setup();
+  const first = [0, 1, .8];
+  const next = [-3, 2, 5];
+  assert.deepEqual(scene.spawnPoint, first);
+  scene.setSpawnPoint(next, logic);
+  next[0] = 10;
+  assert.ok(scene.hasUnsavedChanges(logic));
+  const doc = scene.document(logic);
+  assert.deepEqual(parseScene(serializeScene(doc)).spawnPoint, [-3, 2, 5]);
+  doc.spawnPoint[1] = -100;
+  assert.ok(step('undo'));
+  assert.deepEqual(scene.spawnPoint, first);
+  assert.equal(scene.hasUnsavedChanges(logic), false);
+  scene.setSpawnPoint(first, logic);
+  scene.setSpawnPoint([NaN, 2, 5], logic);
+  assert.equal(scene.canUndo, false);
+  assert.ok(step('redo'));
+  assert.deepEqual(scene.spawnPoint, [-3, 2, 5]);
+  assert.ok(step('undo'));
+  scene.setSpawnPoint([0, 2, 0], logic);
+  assert.equal(scene.canRedo, false);
+});
 
 test('the brush and every starting scene open at 1×, saved precision survives reopening', () => {
   assert.equal(createBrushSettings().sculptureDetail, 1);

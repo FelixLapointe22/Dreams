@@ -19,12 +19,12 @@ const HISTORY_LIMIT = 40;
 // Runtime signals, animated poses and the current checkpoint never enter a saved scene.
 interface AuthoredLogic {
   readonly graph: LogicGraph;
-  readonly authoredSpawn: Point3;
   readonly selectedId: string | null;
 }
 
 interface Snapshot {
   atmosphere: AtmosphereSettings;
+  spawnPoint: Point3;
   detail: number;
   sculptEdits: SculptPrimitive[];
   paintStrokes: PaintStroke[];
@@ -53,6 +53,7 @@ export class SceneProject {
   readonly brush = createBrushSettings();
   readonly guides = createGuideSettings();
   readonly atmosphere = createAtmosphereSettings();
+  spawnPoint: Point3 = [0, 1, .8];
   paintStrokes: PaintStroke[] = [];
   name = '';
   genealogy = newGenealogy();
@@ -170,6 +171,7 @@ export class SceneProject {
     this.past.length = this.future.length = 0;
     this.brush.assembly.blueprintId = 'floating-pad';
     this.brush.sculptureDetail = scene.sculptureDetail;
+    this.spawnPoint = [...(scene.spawnPoint ?? [0, 1, .8])];
     Object.assign(this.atmosphere, scene.atmosphere);
     this.sdf.setPrimitives(scene.sculptEdits, scene.sculptureDetail);
     this.paintStrokes = structuredClone(scene.paintStrokes);
@@ -187,7 +189,7 @@ export class SceneProject {
       version: SCENE_VERSION, app: SCENE_APP,
       id: this.genealogy.id, name: this.name, description: this.description,
       genealogy: { ...this.genealogy, elements },
-      logic: logic.graph, spawnPoint: logic.authoredSpawn,
+      logic: logic.graph, spawnPoint: [...this.spawnPoint],
       atmosphere: this.atmosphere, sculptureDetail: this.brush.sculptureDetail,
       sculptEdits: this.sdf.getPrimitives(), paintStrokes: this.paintStrokes, clones, scans,
       ...(objects.length ? { objects } : {}),
@@ -220,9 +222,17 @@ export class SceneProject {
   get canUndo(): boolean { return this.past.length > 0; }
   get canRedo(): boolean { return this.future.length > 0; }
 
+  /** The project owns the initial start. Checkpoints only move the live puppet. */
+  setSpawnPoint(point: Point3, logic: AuthoredLogic): void {
+    if (this.studio || !point.every(Number.isFinite) || point.every((v, i) => v === this.spawnPoint[i])) return;
+    this.checkpoint(logic);
+    this.spawnPoint = [...point];
+  }
+
   private snapshot(logic: AuthoredLogic): Snapshot {
     return {
       atmosphere: { ...this.atmosphere },
+      spawnPoint: [...this.spawnPoint],
       detail: this.brush.sculptureDetail,
       // Geometry is append-only. Material tools replace the touched records,
       // so snapshots can share all unchanged primitives, strokes and samples.
@@ -277,6 +287,7 @@ export class SceneProject {
 
   private restore(entry: Snapshot, logic: LogicHistory): void {
     Object.assign(this.atmosphere, entry.atmosphere);
+    this.spawnPoint = entry.spawnPoint;
     this.brush.sculptureDetail = entry.detail;
     this.sdf.setPrimitives(entry.sculptEdits, entry.detail);
     this.paintStrokes = entry.paintStrokes;

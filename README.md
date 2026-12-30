@@ -18,6 +18,15 @@ Touchez **Jouer** ou appuyez sur **Tab** depuis la scène. Avancez tout droit av
 
 Revenez à l’édition avec **Éditer** ou **Tab**, puis choisissez **Logique** et **Tester**. Touchez ou survolez le décor pour simuler la présence du personnage. Touchez à nouveau **Logique** pour consulter les signaux. **Arrêter** met fin au test.
 
+## Placer le personnage et explorer la scène
+
+Ouvrez **Départ** ou **Vol libre** en haut de l’atelier. Sur petit écran, ces deux commandes se trouvent dans **Réglages**.
+
+- **Départ (P)** affiche le personnage à sa position initiale. En mode **Surface**, touchez une sculpture ou un objet solide pour y poser ses pieds. En mode **Libre**, glissez dans le plan de la vue, même dans les airs. Passez à **Vue** pour tourner la caméra, puis à **Libre** pour ajuster la profondeur. Vous pouvez aussi saisir **X**, **Y** (hauteur) et **Z**. **Centrer** retrouve le personnage.
+- **Valider** enregistre ce départ dans la scène. **Annuler** ou **Échap** abandonne le placement. Un placement validé se défait en une fois. Au prochain **Jouer**, le personnage part de cet endroit et la gravité s’applique. **R** le ramène au départ ou au dernier relais de la partie.
+- **Vol libre (F)** laisse la caméra traverser le décor. Glissez pour regarder autour de vous. Au doigt, utilisez le manche pour avancer ou aller de côté et les deux flèches pour monter ou descendre. Au clavier, utilisez **ZQSD**, **WASD** ou les flèches, **E** ou **Espace** pour monter, **C** pour descendre et **Maj** pour accélérer. La molette avance ou recule.
+- **Terminer**, **F** ou **Échap** reprend l’édition avec le cadrage choisi. Le vol libre laisse l’historique et le point de départ intacts.
+
 ## Explorer les autres scènes
 
 Touchez le nom du projet, puis **Scènes de départ**. Chaque décor se modifie avec les outils du studio. Pour conserver une variante, choisissez **Créer un remix**.
