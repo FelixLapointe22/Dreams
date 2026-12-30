@@ -5,6 +5,7 @@ import { bindBrushPanel } from './ui/brushPanel';
 import { byId } from './ui/controls';
 import { bindGuides } from './ui/guides';
 import { bindLogic } from './ui/logic';
+import { bindNavigation } from './ui/navigation';
 import { bindPalette } from './ui/palette';
 import { bindPlayControls } from './ui/playControls';
 import { offerRecovery } from './ui/recovery';
@@ -30,6 +31,7 @@ function bootstrap(): void {
     bindPalette(editor),
     bindActionBanner(editor),
     bindPlayControls(editor),
+    bindNavigation(editor),
   ];
 
   function syncUi(): void {

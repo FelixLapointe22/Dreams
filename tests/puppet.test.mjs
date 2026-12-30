@@ -38,6 +38,34 @@ test('edit mode draws a twelve-point ring at the spawn point and restores it on 
   assert.deepEqual(active, ring);
 });
 
+test('the placement preview draws the puppet on its ring without moving the live character', () => {
+  const puppet = new PuppetController();
+  puppet.setSpawnPoint(2, 1, -4);
+  const points = new Float32Array(capacity * SPLAT_STRIDE);
+  const preview = { x: -4, y: 3, z: -1 };
+  assert.equal(puppet.writePuppetSplatsToBuffer(points, 0, capacity, preview), 12 + 25);
+  close(slot(points, 0)[1], preview.y + .04);
+  close(slot(points, 12)[0], preview.x - .11);
+  close(slot(points, 12)[2], preview.z);
+  assert.deepEqual(puppet.spawnPoint.toArray(), [2, 1, -4]);
+  assert.ok(puppet.position.equals(puppet.spawnPoint));
+  assert.equal(puppet.writePuppetSplatsToBuffer(points, 0, capacity), 12);
+});
+
+test('a platform below the original void threshold can be a start and still supports respawn', () => {
+  const puppet = new PuppetController();
+  const camera = new PerspectiveCamera();
+  puppet.setSpawnPoint(8, -12, 1);
+  puppet.enterPossession(camera);
+  const ground = (x, y) => y + 12;
+  for (let i = 0; i < 60; i++) puppet.update(1 / 60, ground, camera);
+  assert.ok(puppet.isGrounded);
+  assert.ok(Math.abs(puppet.position.y + 12) < .05);
+  puppet.position.set(0, -21, 0);
+  puppet.update(1 / 60, () => 50, camera);
+  assert.deepEqual(puppet.position.toArray(), [8, -11.45, 1]);
+});
+
 test('a static pose produces repeatable body, scarf and fading particle records', () => {
   const position = { x: 0, y: 2, z: 3 };
   const pose = {

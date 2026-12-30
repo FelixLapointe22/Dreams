@@ -1,31 +1,17 @@
 import type { DreamsEditorController } from '../editor/editorController';
+import type { Vector2 } from 'three';
 import { byId, pressed } from './controls';
 
-/** The left thumb, the camera and jump own independent pointer captures. */
-export function bindPlayControls(editor: DreamsEditorController): () => void {
-  const { puppet, signal } = editor;
-  const stick = byId('play-stick');
+/** A stick owns only its own pointer. The other hand remains free to look around. */
+export function bindStick(stick: HTMLElement, target: () => Vector2 | undefined): () => void {
   const thumb = stick.firstElementChild as HTMLElement;
-  const jump = byId('play-jump');
-  const run = byId('play-run');
-  const menu = byId('pause-menu');
-  const banner = byId('play-hud-banner');
   let pointer: number | null = null;
   let x = 0, y = 0, reach = 1;
 
   function center(): void {
     pointer = null;
-    puppet.stick.set(0, 0);
+    target()?.set(0, 0);
     thumb.style.transform = '';
-  }
-
-  function pause(paused: boolean): void {
-    if (!puppet.isPossessed || puppet.paused === paused) return;
-    center();
-    puppet.releaseInput();
-    puppet.paused = paused;
-    if (paused) editor.logic.audio.stop();
-    editor.refreshUi();
   }
 
   function move(event: PointerEvent): void {
@@ -35,11 +21,11 @@ export function bindPlayControls(editor: DreamsEditorController): () => void {
     const scale = Math.min(1, reach / Math.max(1, distance));
     thumb.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`;
     const speed = Math.max(0, Math.min(1, (distance / reach - .12) / .88));
-    puppet.stick.set(dx, -dy).setLength(speed);
+    target()?.set(dx, -dy).setLength(speed);
   }
 
   stick.onpointerdown = event => {
-    if (pointer !== null || puppet.paused) return;
+    if (pointer !== null || !target()) return;
     const bounds = stick.getBoundingClientRect();
     x = bounds.left + bounds.width / 2;
     y = bounds.top + bounds.height / 2;
@@ -52,6 +38,26 @@ export function bindPlayControls(editor: DreamsEditorController): () => void {
   stick.onpointerup = stick.onpointercancel = stick.onlostpointercapture = event => {
     if (event.pointerId === pointer) center();
   };
+  return center;
+}
+
+export function bindPlayControls(editor: DreamsEditorController): () => void {
+  const { puppet, signal } = editor;
+  const center = bindStick(byId('play-stick'), () => puppet.paused ? undefined : puppet.stick);
+  const jump = byId('play-jump');
+  const run = byId('play-run');
+  const menu = byId('pause-menu');
+  const banner = byId('play-hud-banner');
+
+  function pause(paused: boolean): void {
+    if (!puppet.isPossessed || puppet.paused === paused) return;
+    center();
+    puppet.releaseInput();
+    puppet.paused = paused;
+    if (paused) editor.logic.audio.stop();
+    editor.refreshUi();
+  }
+
   jump.onpointerdown = event => {
     if (event.button === 0) puppet.triggerJump();
   };

@@ -347,7 +347,7 @@ export class PuppetController {
     }
 
     // Auto-respawn if fallen off the floating island into the void
-    if (this.position.y < -7.5) {
+    if (this.position.y < Math.min(-7.5, this.spawnPoint.y - 7.5)) {
       this.respawn();
     }
 
@@ -409,16 +409,18 @@ export class PuppetController {
   public writePuppetSplatsToBuffer(
     buf: Float32Array,
     startCursor: number,
-    maxSplats: number
+    maxSplats: number,
+    preview?: THREE.Vector3Like,
   ): number {
     return writePuppetSplats(buf, startCursor, maxSplats, {
       isPossessed: this.isPossessed,
-      spawnPoint: this.spawnPoint,
-      position: this.position,
-      yaw: this.yaw,
+      preview: !!preview,
+      spawnPoint: preview ?? this.spawnPoint,
+      position: preview ?? this.position,
+      yaw: preview ? 0 : this.yaw,
       isGrounded: this.isGrounded,
-      walkPhase: this.walkPhase,
-      squashStretch: this.squashStretch,
+      walkPhase: preview ? 0 : this.walkPhase,
+      squashStretch: preview ? 1 : this.squashStretch,
       scarfTrail: this.scarfTrail,
       puffs: this.puffs,
     });

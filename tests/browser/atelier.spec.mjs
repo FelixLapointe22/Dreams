@@ -632,6 +632,8 @@ test('the Pencil owns its stroke while a palm and the size slider are active', a
   await pen('Moved', 664);
   await pen('Released', 664);
   await expect(page.locator('#touch-mode')).toBeHidden();
+  await expect(page.locator('#spawn-btn')).toBeEnabled();
+  await expect(page.locator('#fly-btn')).toBeEnabled();
   const drawing = await exportProject(page);
   const dabs = drawing.sculptEdits.slice(original.sculptEdits.length);
   expect(dabs.length).toBeGreaterThanOrEqual(2);

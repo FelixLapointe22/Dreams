@@ -5,6 +5,7 @@ import { effectiveRadius } from './tools/brushGeometry.ts';
 import type { StrokeTool } from './tools/strokeTool.ts';
 import type { TransformKind } from './tools/cloneTransform.ts';
 import type { EditorViewport } from './viewport/editorViewport.ts';
+import type { FreeCamera } from './viewport/freeCamera.ts';
 import { TouchCamera } from './viewport/touchCamera.ts';
 
 interface Press {
@@ -16,6 +17,7 @@ interface Press {
   dragging?: boolean;
   adjusting: boolean;
   play: boolean;
+  flight?: FreeCamera;
   handle?: TransformKind;
 }
 
@@ -33,7 +35,7 @@ export function bindEditorInput(
   dom.after(aimGuide);
   signal.addEventListener('abort', () => aimGuide.remove(), { once: true });
   const { cursor, camera } = viewport;
-  const { puppet, logic, brush, guides, interaction } = editor;
+  const { puppet, logic, brush, guides, interaction, navigation } = editor;
   const touchCamera = new TouchCamera(viewport);
   const fingers = new Map<number, Vector2>();
   let navigating = false;
@@ -144,8 +146,11 @@ export function bindEditorInput(
     const { last } = active;
     const dx = event.clientX - last.x;
     const dy = event.clientY - last.y;
-    if (active.play) {
-      puppet.handlePointerDrag(dx, dy);
+    if (active.play || active.flight || navigation.spawn) {
+      if (active.play) puppet.handlePointerDrag(dx, dy);
+      else if (active.flight) {
+        if (active.flight === navigation.flight) active.flight.turn(dx, dy);
+      } else if (dx || dy) navigation.aim(event.clientX, event.clientY);
       last.set(event.clientX, event.clientY);
       return;
     }
@@ -177,11 +182,16 @@ export function bindEditorInput(
   function end(cancel: boolean): void {
     if (!active) return;
     clearTimeout(wait);
-    if (!cancel && !active.play && !active.started) begin();
-    const { play, type, started, adjusting, handle } = active;
+    if (!cancel && !active.play && !active.flight && !active.started) begin();
+    const { play, flight, type, started, adjusting, handle } = active;
     active = null;
     buffered = [];
-    if (play) return;
+    if (play || flight) return;
+    if (navigation.spawn) {
+      navigation.endAim(cancel);
+      editor.endGesture('empty');
+      return;
+    }
     if (type === 'touch' || cancel) {
       cursor.inside = false;
       aimGuide.hidden = true;
@@ -244,11 +254,13 @@ export function bindEditorInput(
       ? event.target.closest<HTMLElement>('[data-handle]')?.dataset.handle as TransformKind | undefined : undefined;
     const touch = event.pointerType === 'touch';
     const pen = event.pointerType === 'pen';
-    if (puppet.isPossessed) {
+    if (puppet.isPossessed || navigation.flight) {
       capture(event);
       if (active || puppet.paused) return;
+      if (navigation.flight) dom.focus({ preventScroll: true });
     } else {
-      if (event.button !== 0 || event.altKey) {
+      const orbit = !!navigation.spawn && navigation.placement === 'view';
+      if (event.button !== 0 || event.altKey || (orbit && !touch)) {
         if (active) event.stopImmediatePropagation();
         return;
       }
@@ -275,7 +287,7 @@ export function bindEditorInput(
           return;
         }
         if (pinched || fingers.size > 2) return;
-        if (interaction.fingerMode === 'view' && !handle) {
+        if (!handle && (navigation.spawn ? orbit : interaction.fingerMode === 'view')) {
           viewport.stopOrbit();
           navigating = true;
           return;
@@ -291,8 +303,16 @@ export function bindEditorInput(
       id: event.pointerId, type: event.pointerType, start: event,
       last: new Vector2(event.clientX, event.clientY),
       adjusting: !!editor.pendingPlacement, started: false, play: puppet.isPossessed,
+      flight: navigation.flight,
     };
-    if (active.play) return;
+    if (active.play || active.flight) return;
+    if (navigation.spawn) {
+      dom.focus({ preventScroll: true });
+      active.started = true;
+      navigation.beginAim();
+      navigation.aim(event.clientX, event.clientY);
+      return;
+    }
     if (handle) {
       event.preventDefault();
       active.handle = handle;
@@ -321,7 +341,7 @@ export function bindEditorInput(
           const [a, b] = fingers.values();
           touchCamera.pinch(a, b);
         } else if (fingers.size === 1 && !pinched) {
-          touchCamera.drag(dx, dy, interaction.panWithFinger);
+          touchCamera.drag(dx, dy, !navigation.spawn && interaction.panWithFinger);
         }
         return;
       }
@@ -332,11 +352,12 @@ export function bindEditorInput(
         end(false); // No pointerup reached this window. Do not paint the hover.
         return;
       }
-      const samples = !active.play && (continuous() || active.handle === 'rotate') ? event.getCoalescedEvents?.() : undefined;
+      const samples = !active.play && !navigation.active && (continuous() || active.handle === 'rotate')
+        ? event.getCoalescedEvents?.() : undefined;
       if (samples?.length) {
         for (const sample of samples) move(sample);
       } else move(event);
-    } else if (event.pointerType !== 'touch' && !navigating && !puppet.isPossessed) aim(event);
+    } else if (event.pointerType !== 'touch' && !navigating && !puppet.isPossessed && !navigation.active) aim(event);
   }
 
   function release(event: PointerEvent): void {
@@ -346,7 +367,7 @@ export function bindEditorInput(
       if (event.type === 'lostpointercapture' && mouseStroke()) return;
       const released = event.type === 'pointerup';
       const selecting = brush.mode === 'assembly' && brush.assembly.subTool === 'select' && !editor.objects.selection;
-      if (released && !active.play && (active.handle || continuous() || selecting)) move(event);
+      if (released && !active.play && !active.flight && (navigation.spawn || active.handle || continuous() || selecting)) move(event);
       if (event.target !== dom) cursor.inside = false;
       end(!released);
     }
@@ -361,6 +382,7 @@ export function bindEditorInput(
 
   function interrupt(): void {
     end(true);
+    navigation.flight?.release();
     fingers.clear();
     navigating = pinched = false;
     cursor.inside = false;
@@ -386,6 +408,15 @@ export function bindEditorInput(
     }
   }, { signal });
   dom.addEventListener('wheel', event => {
+    if (navigation.active) {
+      if (navigation.flight) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const dy = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? event.deltaY : event.deltaY * 32;
+        navigation.flight.advance(-Math.max(-2, Math.min(2, dy * .007)));
+      }
+      return;
+    }
     if (!puppet.isPossessed && (!event.shiftKey || brush.mode === 'logic') && !active) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -394,10 +425,13 @@ export function bindEditorInput(
   }, { capture: true, passive: false, signal });
 
   window.addEventListener('keydown', event => {
-    if (event.code === 'Escape' && active && !active.play) interrupt();
+    if (event.code === 'Escape' && active && !active.play && !active.flight) interrupt();
     else editorShortcut(editor, event);
   }, { signal });
-  window.addEventListener('keyup', event => puppet.handleKeyUp(event), { signal });
+  window.addEventListener('keyup', event => {
+    puppet.handleKeyUp(event);
+    navigation.flight?.keyUp(event.code);
+  }, { signal });
   window.addEventListener('blur', interrupt, { signal });
   window.addEventListener('resize', () => {
     if (mouseStroke() && Math.abs(startSize.x - window.innerWidth) <= 2 &&

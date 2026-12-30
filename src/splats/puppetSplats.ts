@@ -10,6 +10,7 @@ interface Puff extends Vector3Like {
 /** Only the current pose is needed to draw the puppet. Physics owns the live vectors. */
 export interface PuppetPose {
   readonly isPossessed: boolean;
+  readonly preview?: boolean;
   readonly spawnPoint: Vector3Like;
   readonly position: Vector3Like;
   readonly yaw: number;
@@ -115,6 +116,7 @@ export function writePuppetSplats(
     drawTrail(pushSplat, pose);
   } else {
     drawSpawnPad(pushSplat, pose.spawnPoint);
+    if (pose.preview) drawBody(pushSplat, pose);
   }
   return cursor - startCursor;
 }

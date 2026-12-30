@@ -16,7 +16,7 @@ function setup() {
     ...c, scaleX: 1.3, scaleZ: .9, rotationX: i ? .12 * i : Math.PI / 2, rotationZ: .6 - i,
   }));
   const logic = {
-    graph: structuredClone(ORB_GARDEN.logic), selectedId: null, authoredSpawn: ORB_GARDEN.spawnPoint,
+    graph: structuredClone(ORB_GARDEN.logic), selectedId: null,
     load(graph) { this.graph = graph; }, select(id) { this.selectedId = id; },
   };
   scene.load({ ...ORB_GARDEN, clones: poses, sculptEdits: [], paintStrokes: [] });

@@ -29,7 +29,7 @@ function garden(count) {
       ...source.samples[0], position: [(i % 40) * 0.04, 0.56, Math.floor(i / 40) * 0.04], radius: 0.018,
     })),
   });
-  const doc = project.document({ graph: ORB_GARDEN.logic, authoredSpawn: ORB_GARDEN.spawnPoint });
+  const doc = project.document({ graph: ORB_GARDEN.logic, selectedId: null });
   return { name: 'garden.json', mimeType: 'application/json', buffer: Buffer.from(serializeScene(doc)) };
 }
 
@@ -206,6 +206,25 @@ test('turn and scale a full group, rejecting an over-budget copy atomically', as
     await page.locator('#undo-btn').click();
     await expect(marks).toHaveAttribute('d', before);
   }
+});
+
+test('start placement and free flight keep a full scene intact', async ({ page }) => {
+  await load(page, SCENE_SPLATS);
+  await page.keyboard.press('p');
+  await expect(page.locator('#spawn-panel')).toBeVisible();
+  await page.mouse.move(690, 547);
+  await page.waitForTimeout(300);
+  // The ring and the whole body fit in the reserved tail even at capacity.
+  await measure(page, 'Place puppet', () => stroke(page), SCENE_SPLATS + 12 + 25);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('f');
+  await expect(page.locator('#flight-panel')).toBeVisible();
+  await page.waitForTimeout(300);
+  await page.keyboard.down('w');
+  await measure(page, 'Free flight', () => stroke(page), SCENE_SPLATS);
+  await page.keyboard.up('w');
+  await page.keyboard.press('f');
+  await expect(page.locator('#undo-btn')).toBeDisabled();
 });
 
 test('orbit, colour, effects, play and carving at the full budget', async ({ page }) => {

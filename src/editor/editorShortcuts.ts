@@ -10,14 +10,14 @@ const shortcuts = {
 
 export function editorShortcut(editor: DreamsEditorController, event: KeyboardEvent): void {
   if (document.querySelector('dialog[open]') || event.defaultPrevented || event.isComposing) return;
-  const { puppet, logic, brush, guides, interaction } = editor;
+  const { puppet, logic, brush, guides, interaction, navigation } = editor;
   const { target, code } = event;
   if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement ||
       target instanceof HTMLElement && target.isContentEditable) return;
   if (code === 'Tab') {
     // Keep the original shortcut on the canvas. Shift-Tab and focus inside a
     // sheet or dialog are always left to the browser.
-    if (!interaction.tabToPlay || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (navigation.spawn || !interaction.tabToPlay || event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return;
     if (!puppet.isPossessed && target !== document.body && target !== editor.renderer.domElement) return;
     event.preventDefault();
     if (!event.repeat) editor.togglePlayPossess();
@@ -29,6 +29,17 @@ export function editorShortcut(editor: DreamsEditorController, event: KeyboardEv
     return;
   }
   if (editor.drawing || editor.objects.busy) return;
+  if (navigation.active) {
+    if (event.altKey || event.metaKey || event.ctrlKey) return;
+    if (code === 'Escape' || (code === 'KeyF' && navigation.flight) || (code === 'KeyP' && navigation.spawn)) {
+      event.preventDefault();
+      if (!event.repeat) navigation.finish();
+    } else if (code === 'Enter' && navigation.spawn && !(target instanceof HTMLButtonElement)) {
+      event.preventDefault();
+      if (!event.repeat) document.getElementById('spawn-apply')?.click();
+    } else if (navigation.flight?.keyDown(code)) event.preventDefault();
+    return;
+  }
   if (code === 'Escape') {
     if (editor.pendingPlacement) editor.resolvePlacement(false);
     else if (editor.objects.selection) editor.objects.cancelSelection();
@@ -69,7 +80,9 @@ export function editorShortcut(editor: DreamsEditorController, event: KeyboardEv
     return;
   }
   if (event.altKey) return;
-  if ((key === 'delete' || key === 'backspace') && (brush.mode === 'assembly' || brush.mode === 'logic')) {
+  if (key === 'f' || key === 'p') {
+    if (!event.repeat) navigation.start(key === 'f' ? 'flight' : 'spawn');
+  } else if ((key === 'delete' || key === 'backspace') && (brush.mode === 'assembly' || brush.mode === 'logic')) {
     event.preventDefault();
     if (brush.mode === 'assembly') editor.deleteSelectedClone();
     else logic.removeSelected();

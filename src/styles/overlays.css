@@ -72,7 +72,7 @@
   text-align: center;
 }
 #play-stick, #play-buttons { position: absolute; bottom: var(--bottom); z-index: 2; display: none; }
-#play-stick {
+#play-stick, #flight-stick {
   left: var(--left);
   width: 128px;
   height: 128px;
@@ -81,7 +81,7 @@
   border: 2px solid #ffffff88;
   touch-action: none;
 }
-#play-stick > div {
+#play-stick > div, #flight-stick > div {
   position: absolute;
   inset: calc(50% - 25px);
   border-radius: 50%;
