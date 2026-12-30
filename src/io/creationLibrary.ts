@@ -11,12 +11,17 @@ export interface CreationEntry {
 
 /** Keep lightweight gallery rows separate from the potentially large project blobs. */
 export class CreationLibrary {
+  private readonly database: string;
   private connection?: Promise<IDBDatabase>;
+
+  constructor(database = 'splatshaper-creations') {
+    this.database = database;
+  }
 
   private db(): Promise<IDBDatabase> {
     if (!this.connection) {
       this.connection = new Promise((resolve, reject) => {
-        const request = indexedDB.open('splatshaper-creations', 1);
+        const request = indexedDB.open(this.database, 1);
         request.onupgradeneeded = () => {
           request.result.createObjectStore('entries', { keyPath: 'id' });
           request.result.createObjectStore('scenes');
@@ -68,9 +73,14 @@ export class CreationLibrary {
     });
   }
 
-  save(name: string, { id, author }: Genealogy, splats: number, thumbnail: Blob, file: Blob, replace = false): Promise<void> {
+  save(name: string, { id, author }: Pick<Genealogy, 'id' | 'author'>, splats: number, thumbnail: Blob,
+    file: Blob, replace = false, previousId?: string): Promise<void> {
     return this.write((entries, scenes) => {
       const entry = { id, name, author, updated: Date.now(), thumbnail, splats };
+      if (previousId && previousId !== id) {
+        entries.delete(previousId);
+        scenes.delete(previousId);
+      }
       // The gallery may be stale or still loading. Enforce uniqueness in the transaction.
       if (replace) {
         entries.put(entry);

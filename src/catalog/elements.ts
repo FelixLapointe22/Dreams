@@ -1,9 +1,11 @@
 import type { ElementBlueprint } from '../types.ts';
+import { beacon, padGarden, pillarTrim, portal } from './ornaments.ts';
 import { elementPrimitive } from './primitives.ts';
 
 export const ELEMENT_CATALOG: ElementBlueprint[] = [
   {
     id: 'floating-pad',
+    ornaments: padGarden(),
     name: 'Dalle',
     subtitle: 'Plateforme de saut en pierre & mousse',
     boundingRadius: 0.95,
@@ -26,6 +28,7 @@ export const ELEMENT_CATALOG: ElementBlueprint[] = [
   },
   {
     id: 'stone-pillar',
+    ornaments: pillarTrim(),
     name: 'Pilier',
     subtitle: 'Pilier architectural sculpté',
     boundingRadius: 1.05,
@@ -65,6 +68,7 @@ export const ELEMENT_CATALOG: ElementBlueprint[] = [
   },
   {
     id: 'crystal-lantern',
+    ornaments: beacon(),
     name: 'Cristal',
     subtitle: 'Cristal lumineux pulsant (Throb)',
     boundingRadius: 0.8,
@@ -114,6 +118,7 @@ export const ELEMENT_CATALOG: ElementBlueprint[] = [
   },
   {
     id: 'ancient-arch',
+    ornaments: portal(),
     name: 'Arche',
     subtitle: 'Portail métallique traversable',
     boundingRadius: 1.45,

@@ -14,7 +14,7 @@ function garden(count) {
   for (const brick of sdf.getBrickChunks()) left -= brick.count;
   for (const stroke of paintStrokes) left -= stroke.samples.length;
   const pad = assembly.getClones().find(c => c.blueprintId === 'floating-pad');
-  const cost = assembly.splatCost(pad.blueprintId);
+  const cost = assembly.splatCost(pad.blueprintId, pad.decorated);
   expect(cost).toBeGreaterThan(0);
   const copies = Math.floor(left / cost);
   assembly.addClones(Array.from({ length: copies }, (_, i) => ({
@@ -75,6 +75,7 @@ test.afterEach(async ({ page }) => expect(await page.pageErrors()).toEqual([]));
 
 async function load(page, count) {
   const file = garden(count);
+  await page.locator('#project-btn').click();
   await page.locator('#files-btn').click();
   await page.locator('#scene-file').setInputFiles(file);
   await expect(page.locator('#files-dialog')).toBeHidden();
@@ -160,7 +161,9 @@ test('orbit, colour, effects, play and carving at the full budget', async ({ pag
   await load(page, SCENE_SPLATS);
   for (const [tool, option] of [['coat', 'swatch-btn-5'], ['effects', 'effect-flow-btn']]) {
     await page.locator('#mode-' + tool + '-btn').click();
+    await page.locator(tool === 'coat' ? '#color-btn' : '#movement-btn').click();
     await page.locator('#' + option).click();
+    if (tool === 'coat') await page.locator('#close-sheet').click();
     await page.mouse.move(690, 547);
     await page.waitForTimeout(300);
     await measure(page, tool, () => stroke(page), SCENE_SPLATS);
@@ -177,6 +180,8 @@ test('orbit, colour, effects, play and carving at the full budget', async ({ pag
   await page.waitForTimeout(350);
   await measure(page, 'Play', () => page.waitForTimeout(2000), SCENE_SPLATS);
   await page.keyboard.press('Tab');
+  await page.locator('#settings-btn').click();
+  await page.locator('#camera-settings summary').click();
   await page.locator('#reset-view-btn').click();
   await page.locator('#mode-sculpt-btn').click();
   await page.locator('#op-sub-btn').click();

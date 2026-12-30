@@ -1,0 +1,227 @@
+/* Object actions sit above the six tools. A sheet takes over this space on
+   small screens, so it never has to cover the active actions or palette. */
+#object-dock, #group-dock {
+  display: flex;
+  align-items: center;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--sheet-bottom);
+  width: max-content;
+  max-width: calc(100% - var(--left) - var(--right));
+  padding: 4px 5px;
+  gap: 2px;
+  animation: reveal .14s ease-out;
+}
+:is(#object-dock, #group-dock) button {
+  padding: 6px 13px;
+  border-radius: 20px;
+  font-size: 14px;
+  line-height: 1.12;
+}
+:is(#object-dock, #group-dock) svg { width: 18px; height: 18px; }
+#linked-count {
+  color: var(--accent);
+  background: var(--tint);
+  font-weight: 650;
+  padding: 3px 6px;
+  border-radius: 12px;
+}
+#edit-object-btn.object-primary #linked-count {
+  background: #552b1926;
+  color: inherit;
+}
+:is(#object-dock, #group-dock) button[aria-expanded=true] {
+  color: var(--accent);
+  background: var(--tint);
+}
+#object-dock .object-primary, #group-dock .object-primary, #studio-topbar #finish-object-btn {
+  background: linear-gradient(160deg, #ffc581, #ffad6b);
+  box-shadow: inset 0 1px 1px #fff8, inset 0 -2px 0 #c06a36;
+  color: #161e2e;
+  font-weight: 650;
+}
+#group-dock:not([hidden]) ~ :is(#studio-message, #studio-sidebar), #object-dock:not([hidden]) ~ #studio-message {
+  --sheet-bottom: calc(var(--bottom) + 142px);
+}
+#object-dock:has(~ #studio-sidebar:not([hidden])) { display: none; }
+.grouping #palette button[aria-expanded=true]::after { right: 0; }
+.right-handed.grouping #palette button[aria-expanded=true]::after { left: 0; right: auto; }
+#studio-topbar #object-identity {
+  width: clamp(204px, 20vw, 268px);
+  padding: 0 12px 0 6px;
+  gap: 2px;
+}
+#object-identity i {
+  width: 44px;
+  height: 36px;
+  flex: none;
+  background: url("../assets/atelier-ipad.png") -891px -925px / 1501px 1048px no-repeat;
+  mask-image: radial-gradient(ellipse 58% 60%, black 68%, transparent);
+}
+#studio-topbar #object-name {
+  min-height: 44px;
+  color: var(--accent);
+  background: transparent;
+  border-radius: 14px;
+  font-size: 16px;
+  padding: 2px 5px;
+  text-overflow: ellipsis;
+}
+#object-identity svg { width: 15px; color: var(--text-secondary); }
+#studio-topbar #finish-object-btn {
+  padding: 0 14px;
+  gap: 4px;
+  font-size: 15px;
+  box-shadow: var(--shadow-panel);
+}
+#finish-object-btn svg { width: 17px; }
+#studio-topbar #cancel-object-btn { width: 44px; height: 40px; }
+.object-workshop .cluster:last-child { gap: 9px; }
+#app.grouping #viewport-container canvas { cursor: pointer; }
+#app.grouping #asm-tool-stamp { display: none; }
+#studio-sidebar[data-page=library] { --width: 340px; }
+#studio-sidebar[data-page=parts] { --width: 290px; }
+#sheet-body .object-shortcuts { display: flex; gap: 5px; }
+#sheet-body .object-shortcuts button {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  flex-direction: column;
+  padding: 8px 2px;
+  gap: 6px;
+}
+.object-shortcuts svg { width: 18px; height: 18px; }
+.object-shortcuts [data-create-object] svg { color: var(--accent); }
+#part-list strong, #object-library-list strong {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text-secondary);
+  padding-block: 7px 2px;
+}
+#part-list label {
+  display: flex;
+  align-items: center;
+  background: var(--card);
+  border-radius: 12px;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+  padding: 5px 10px;
+}
+#part-list i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: inset 0 2px 4px #fff4, inset 0 -2px 4px #16192b52;
+  flex: none;
+}
+#part-list label:has(input:checked) { background: var(--tint); color: var(--accent); }
+#object-library-info:empty { display: none; }
+#sheet-body .object-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px 2px;
+  border-radius: 16px;
+  background: var(--card);
+  padding: 8px;
+}
+.object-entry > label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.object-entry :is(img, canvas) {
+  flex: none;
+  width: 72px;
+  height: 56px;
+  object-fit: contain;
+  border-radius: 10px;
+  background: radial-gradient(ellipse at 50% 70%, #57678575, #192439a6);
+}
+.object-entry small {
+  display: block;
+  color: var(--text-secondary);
+  margin-top: 3px;
+  font-weight: 400;
+}
+#sheet-body .object-entry .library-extra { padding-inline: 6px; color: var(--text-secondary); font-size: 13px; }
+.library-actions {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#sheet-body .library-actions button {
+  color: var(--text-primary);
+  padding: 4px;
+  border-radius: 11px;
+  gap: 6px;
+  background: #414e68;
+  font-size: 14px;
+}
+#sheet-body .library-actions .edit-library-model {
+  background: var(--accent);
+  color: var(--ink);
+  font-weight: 630;
+}
+.library-actions button:active { transform: scale(.97); }
+.object-entry svg { width: 17px; height: 17px; }
+#sheet-body #blueprint-list .profile-title { max-width: 100%; }
+@media (hover:hover) {
+  :is(#object-dock, #group-dock) button:hover:not(:disabled) { background-color: #39445a; filter: brightness(1.1); }
+}
+@media (max-width: 870px) {
+  #studio-topbar #object-identity { width: 172px; }
+  #object-identity i { display: none; }
+}
+@media (max-width: 740px) {
+  .object-workshop #studio-topbar #touch-mode {
+    position: absolute;
+    top: 52px;
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .object-workshop:has(#touch-mode:not([hidden])) #studio-sidebar:not(.top) { --sheet-top: calc(var(--top) + 100px); }
+}
+@media (max-width: 559px) {
+  #linked-count { display: none; }
+  :is(#object-dock, #group-dock) button {
+    font-size: 12px;
+    padding: 5px 9px;
+    flex-direction: column;
+    gap: 4px;
+    line-height: 1.14;
+  }
+  #group-dock button { padding-inline: 12px; flex-direction: row; }
+  #studio-topbar #object-identity { width: min(33vw, 155px); padding: 0 5px; }
+  #object-identity svg { display: none; }
+  #studio-topbar #finish-object-btn { font-size: 14px; padding-inline: 11px; }
+  #finish-object-btn svg { display: none; }
+  .object-workshop .cluster, .object-workshop .cluster:last-child { gap: 5px; }
+}
+@media (max-width: 450px) {
+  .object-workshop #studio-topbar #history { position: absolute; top: 52px; left: 0; }
+  .object-workshop #studio-topbar #touch-mode { left: auto; right: 0; transform: none; }
+  #studio-topbar #object-identity { width: min(100vw - var(--left) - var(--right) - 190px, 168px); }
+  .object-entry > label { gap: 6px; font-size: 13px; }
+  .object-entry :is(img,canvas) { width: 40px; height: 40px; }
+  #sheet-body .library-actions button { gap: 4px; font-size: 13px; }
+  #object-dock button { min-width: 0; padding-inline: 6px; }
+  #group-dock button { padding-inline: 9px; }
+  #group-dock svg { display: none; }
+  #object-dock:not([hidden]) ~ #studio-message { --sheet-bottom: calc(var(--bottom) + 158px); }
+}
+@media (max-width: 349px) {
+  .library-actions svg { display: none; }
+}
+@media (max-height: 519px) {
+  #group-dock:not([hidden]) ~ #studio-sidebar[data-page=parts] {
+    --sheet-bottom: calc(var(--bottom) + 124px);
+  }
+}

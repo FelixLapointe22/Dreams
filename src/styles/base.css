@@ -1,60 +1,66 @@
 :root {
-  /* Studio palette */
-  --bg-canvas: #141823;
-  --surface-panel: rgb(21 26 40 / 91%);
-  --surface-elevated: rgb(29 34 50 / 97%);
-  --surface-control: rgb(216 229 255 / 7%);
-  --surface-control-hover: rgb(216 229 255 / 15%);
-  --border-subtle: rgb(224 231 255 / 10%);
-  --border-strong: rgb(224 231 255 / 19%);
-  --text-primary: #f6f7ff;
-  --text-secondary: #c0c7d9;
-  --text-muted: #98a3bb;
-
-  --accent-clay: hsl(24, 76%, 56%);
-  --accent-clay-soft: hsla(24, 76%, 56%, 0.18);
-  --accent-sage: hsl(166, 52%, 46%);
-  --accent-sage-soft: hsla(166, 52%, 46%, 0.18);
-  --accent-ochre: hsl(39, 82%, 58%);
-  --accent-ochre-soft: hsla(39, 82%, 58%, 0.18);
-  --accent-sky: hsl(198, 66%, 56%);
-  --accent-sky-soft: hsla(198, 66%, 56%, 0.19);
-  --accent-olive: hsl(88, 48%, 52%);
-  --accent-olive-soft: hsla(88, 48%, 52%, 0.19);
-  --accent-carve: hsl(8, 74%, 58%);
-  --accent-carve-soft: hsla(8, 74%, 58%, 0.2);
-
-  --radius-lg: 14px;
-  --radius-md: 10px;
-  --radius-sm: 7px;
-
-  --shadow-panel: 0 6px 24px #15172926, 0 1px 4px #15172919;
-
-  --font-sans: system-ui, sans-serif;
-  --font-mono: ui-monospace, monospace;
+  --ink: #1c2335;
+  --card: #2b354c;
+  --text-primary: #faf9fc;
+  --text-secondary: #c6cfe1;
+  --peach: #ffbc7e;
+  --accent: #ffc185;
+  --tint: #504244;
+  --panel: linear-gradient(165deg, #293348, #1d2538 44%, #181f30);
+  --border-subtle: #ffffff21;
+  --border-strong: #ffffff42;
+  --shadow-panel: inset 0 1px 1px #ffffff22, inset 0 -2px 1px #0d152a96,
+    0 2px 4px #1b21442b, 0 8px 16px #1520563b;
+  --left: max(32px, env(safe-area-inset-left) + 8px);
+  --right: max(32px, env(safe-area-inset-right) + 8px);
+  --top: max(27px, env(safe-area-inset-top) + 8px);
+  --bottom: max(37px, env(safe-area-inset-bottom) + 8px);
+  --sheet-top: calc(var(--top) + 56px);
+  --sheet-bottom: calc(var(--bottom) + 80px);
+  --rail: 54px;
+  --gap: 12px;
+  --font-mono: ui-monospace, "SF Mono", monospace;
+  font: 16px/1.36 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  color: var(--text-primary);
+  background: #aeb6ea;
+  color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
+[hidden], .hidden { display: none !important; }
+body, h1, h2, p { margin: 0; }
+body { overflow: hidden; overscroll-behavior: none; }
 
-html,
-body,
 #app {
-  margin: 0;
-  padding: 0;
+  position: relative;
+  isolation: isolate;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#viewport-container, #viewport-container canvas {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  overflow: hidden;
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  line-height: 1.4;
-  -webkit-font-smoothing: antialiased;
-  user-select: none;
+  touch-action: none;
+}
+
+#viewport-container canvas { cursor: crosshair; }
+#viewport-container canvas:focus-visible { outline-offset: -4px; }
+#app.playing canvas, #app.view-mode canvas { cursor: default; }
+
+.floating, #studio-message {
+  position: absolute;
+  z-index: 2;
+  background: var(--panel);
+  border-radius: 24px;
+  box-shadow: var(--shadow-panel);
 }
 
 .sr-only {
@@ -62,29 +68,24 @@ body,
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
+  clip-path: inset(50%);
 }
 
-.hidden {
-  display: none !important;
+svg {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  pointer-events: none;
 }
 
-#viewport-container {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  cursor: crosshair;
-}
+#icones { position: absolute; width: 0; height: 0; overflow: hidden; }
 
-#viewport-container canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-:focus-visible {
-  outline: 2px solid #ffcb94;
-  outline-offset: 2px;
+@keyframes reveal { from { opacity: .3; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
 }

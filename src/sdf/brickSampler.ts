@@ -13,15 +13,18 @@ export interface Projection {
 // The sampling lattice is fixed by scene detail. Subdividing a brick changes
 // the update granularity without changing the jitter, density or clip planes.
 const DIVISIONS = 3;
+const PROJECTION_STEPS = 2;
 export const TILE_SIZE = BRICK_SIZE / DIVISIONS;
 
 export function samplingGrid(step: number) {
   const cells = Math.max(2, Math.round(BRICK_SIZE / step));
   const cellStep = BRICK_SIZE / cells;
   const captureBand = cellStep * 0.86;
+  // Each correction is bounded by one capture band, including on scaled solids.
+  const probeRadius = PROJECTION_STEPS * captureBand + NORMAL_RADIUS;
   // Rounded endpoints can extend by half a cell in each direction.
   const radius = Math.sqrt(3) * (TILE_SIZE + cellStep) * 0.5;
-  return { cells, cellStep, captureBand, radius };
+  return { cells, cellStep, captureBand, radius, probeRadius };
 }
 
 function hash31(x: number, y: number, z: number): number {
@@ -55,7 +58,7 @@ export function sampleBrick(
     const gx = worldCellX - bx * cells;
     for (let worldCellY = y0; worldCellY < y1; worldCellY++) {
       const gy = worldCellY - by * cells;
-      for (let worldCellZ = z0; worldCellZ < z1; worldCellZ++) {
+      seed: for (let worldCellZ = z0; worldCellZ < z1; worldCellZ++) {
         const gz = worldCellZ - bz * cells;
 
         const h1 = hash31(worldCellX, worldCellY, worldCellZ);
@@ -72,19 +75,21 @@ export function sampleBrick(
         // projection. Narrow the list once for all fourteen distance probes.
         let field = nearby;
         if (nearby.length > 12) {
-          evaluateField(nearby, px, py, pz, undefined, undefined, local, Math.abs(d) * 3 + NORMAL_RADIUS);
+          evaluateField(nearby, px, py, pz, undefined, undefined, local, grid.probeRadius);
           field = local;
         }
 
-        for (let iter = 0; iter < 2; iter++) {
-          fieldNormal(field, px, py, pz, nVec);
-          px -= d * nVec.x;
-          py -= d * nVec.y;
-          pz -= d * nVec.z;
+        for (let iter = 0; iter < PROJECTION_STEPS; iter++) {
+          // Non-uniform scale compresses field distances along the long
+          // axes. Convert to world units before accepting or moving a seed.
+          const slope = fieldNormal(field, px, py, pz, nVec);
+          if (!slope || Math.abs(d) > captureBand * slope) continue seed;
+          const shift = d / slope;
+          px -= shift * nVec.x;
+          py -= shift * nVec.y;
+          pz -= shift * nVec.z;
           d = evaluateField(field, px, py, pz);
         }
-
-        if (Math.abs(d) > cellStep * 0.35) continue;
 
         if (
           px < bx0 - cellStep * 0.15 ||
@@ -97,7 +102,8 @@ export function sampleBrick(
           continue;
         }
 
-        fieldNormal(field, px, py, pz, nVec);
+        const slope = fieldNormal(field, px, py, pz, nVec);
+        if (Math.abs(d) > cellStep * 0.35 * slope) continue;
         samples.push(px, py, pz, nVec.x, nVec.y, nVec.z, h1, h2, h3);
         evaluateField(nearby, px, py, pz, undefined, weights);
         weights.finishPoint();

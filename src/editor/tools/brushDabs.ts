@@ -2,7 +2,7 @@ import { MathUtils, Quaternion, Vector3 } from 'three';
 import { paintBounds } from '../../splats/paintBounds.ts';
 import type { BrushSettings, PaintStroke, SculptPrimitive, SplatMaterial } from '../../types.ts';
 import type { SceneProject } from '../sceneProject.ts';
-import { brushOrientation, symmetryTransforms, type BrushPoint } from './brushGeometry.ts';
+import { brushOrientation, effectiveRadius, symmetryTransforms, type BrushPoint } from './brushGeometry.ts';
 import type { ColorMixer } from './colorMixer.ts';
 
 type RGB = [number, number, number];
@@ -22,14 +22,15 @@ function materialFrom(brush: BrushSettings): Required<SplatMaterial> {
 }
 
 export function sculptDab(
-  { brush, guides, sdf }: BrushWorld, point: BrushPoint, pressure: number, color: RGB,
+  { brush, guides, sdf }: BrushWorld, point: BrushPoint, pressure: number, color: RGB, strokeId?: string,
 ): void {
-  const r = Math.max(0.07, brush.radius * (0.4 + 0.6 * pressure));
+  const r = effectiveRadius('sculpt', brush.radius, pressure);
   const rotation = brushOrientation('sculpt', guides.surfaceSnap, point.normal);
   const transforms = symmetryTransforms(guides, point.position, rotation);
   const material = materialFrom(brush);
   const added = transforms.map(({ position, quaternion }): SculptPrimitive => ({
     id: 'sculpt-' + MathUtils.generateUUID(),
+    ...(strokeId ? { strokeId } : {}),
     type: brush.primitive,
     op: brush.op,
     position: position.toArray(),
@@ -53,7 +54,7 @@ export function paintDab(
   { brush, guides }: BrushWorld, point: BrushPoint, pressure: number, stroke: PaintStroke,
   tangent: Vector3, mixer: ColorMixer, limit: number,
 ): boolean {
-  const radius = Math.max(0.025, brush.radius * 0.34 * (0.35 + 0.65 * pressure));
+  const radius = effectiveRadius('paint', brush.radius, pressure);
   const normalRotation = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), point.normal);
   const lift = guides.surfaceSnap ? radius * 0.25 : 0;
   const dir = tangent.lengthSq() < 1e-5 ? new Vector3(1, 0, 0) : tangent.clone().normalize();
@@ -110,7 +111,7 @@ function coatStroke(
 export function coatDab(
   { brush, guides, sdf, paintStrokes, assembly }: BrushWorld, point: BrushPoint, pressure: number, color: RGB,
 ): boolean {
-  const radius = Math.max(0.1, brush.radius * (0.5 + 0.5 * pressure));
+  const radius = effectiveRadius(brush.mode, brush.radius, pressure);
   const material = { ...materialFrom(brush), color };
   let changed = false;
   for (const { position } of symmetryTransforms(guides, point.position)) {
@@ -138,7 +139,7 @@ export function coatDab(
 export function effectsDab(
   { brush, guides, sdf, paintStrokes }: BrushWorld, point: BrushPoint, pressure: number,
 ): boolean {
-  const radius = Math.max(0.1, brush.radius * (0.5 + 0.5 * pressure));
+  const radius = effectiveRadius(brush.mode, brush.radius, pressure);
   const effects = effectsFrom(brush);
   let changed = false;
   for (const { position } of symmetryTransforms(guides, point.position)) {

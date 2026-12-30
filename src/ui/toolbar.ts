@@ -1,106 +1,124 @@
 import type { DreamsEditorController } from '../editor/editorController';
-import { FilePanel } from './filePanel';
 import { SCENE_PRESETS } from '../editor/presets';
-import type { EditorMode } from '../types';
-import { byId } from './controls';
+import { buttons, byId, describe, pressed } from './controls';
+import { decide } from './decision';
+import { FilePanel } from './filePanel';
+import { ToolSheet } from './toolSheet';
+import { bindObjectPanel } from './objectPanel';
 
 export function bindToolbar(editor: DreamsEditorController): () => void {
-  const files = new FilePanel(editor);
+  const sheet = new ToolSheet(editor);
+  const files = new FilePanel(editor, () => sheet.close(true));
+  const objects = bindObjectPanel(editor, sheet);
+  const project = byId('project-btn', 'button');
+  const name = project.querySelector('span')!;
   const preset = byId('preset-select', 'select');
   const localScene = new Option('', '');
   localScene.disabled = true;
-  preset.replaceChildren();
   for (const scene of SCENE_PRESETS) preset.add(new Option(scene.name, scene.id));
   preset.onchange = () => {
     const found = SCENE_PRESETS.find(scene => scene.id === preset.value);
-    if (found && files.confirmReplace()) editor.loadPreset(found);
-    else preset.value = editor.presetId ?? '';
-    preset.blur();
+    preset.value = editor.presetId ?? '';
+    if (found) void files.openPreset(found);
+  };
+  const reload = byId('reload-preset');
+  reload.onclick = () => {
+    const current = SCENE_PRESETS.find(scene => scene.id === editor.presetId);
+    if (current) void files.openPreset(current);
   };
 
-  const sidebar = byId('studio-sidebar');
-  const toggleTools = byId('toggle-sidebar-btn');
-  const compact = window.matchMedia('(max-width: 670px)');
-  function showTools(visible: boolean): void {
-    sidebar.classList.toggle('collapsed', !visible);
-    toggleTools.setAttribute('aria-expanded', String(visible));
-  }
-  showTools(!compact.matches);
-  compact.addEventListener('change', () => showTools(!compact.matches), { signal: editor.signal });
+  editor.confirmRemoval = async (kind, count) => {
+    const object = kind === 'object';
+    const links = object ? (count === 1 ? 'gadget sera détaché' : 'gadgets seront détachés')
+      : (count === 1 ? 'fil sera retiré' : 'fils seront retirés');
+    const result = await decide({
+      title: object ? 'Supprimer cet objet ?' : 'Supprimer ce gadget ?',
+      description: count + ' ' + links + '. Vous pourrez annuler cette suppression.',
+      accept: object ? 'Supprimer et détacher' : 'Supprimer avec les fils',
+      destructive: true,
+    });
+    return result === 'accept';
+  };
 
-  // French labels, system fonts and browser zoom can wrap the toolbar at different widths.
-  const toolbar = byId('studio-topbar');
   const app = byId('app');
-  const resize = new ResizeObserver(() => {
-    app.style.setProperty('--below-toolbar', (toolbar.getBoundingClientRect().bottom + 12) + 'px');
-  });
-  resize.observe(toolbar);
-  editor.signal.addEventListener('abort', () => resize.disconnect(), { once: true });
   const play = byId('possess-play-btn', 'button');
-  const playLabel = byId('possess-btn-label');
   const playBanner = byId('play-hud-banner');
+  const leave = byId('unpossess-btn');
   const undo = byId('undo-btn', 'button');
   const redo = byId('redo-btn', 'button');
-  const editOnly = [sidebar, byId('editor-mode-nav'), byId('edit-toolbar-controls'), byId('controls-hint'), byId('thermometer-hud')];
-  const toolHint = byId('tool-hint');
-  const pigment = byId('section-pigment');
-  const brushSections = [byId('section-brush-radius'), byId('section-coat-material'), byId('section-style-flecks')];
+  const tabs = buttons('.mode-tab');
+  const editOnly = ['project-actions', 'editor-mode-nav', 'settings-btn', 'palette'].map(id => byId(id));
+  const selectionActions = buttons('[data-assembly], [data-application], [data-series]');
 
-  toggleTools.onclick = () => showTools(sidebar.classList.contains('collapsed'));
-  byId('reset-view-btn').onclick = () => editor.resetCameraView();
-  play.onclick = () => editor.togglePlayPossess();
-  byId('unpossess-btn').onclick = () => editor.togglePlayPossess(false);
+  // Do not invalidate the whole dock while a frame is being drawn. Capture
+  // competing contacts here. The thumb can still move the brush-size slider.
+  const blocked = new Set<number>();
+  app.addEventListener('pointerdown', event => {
+    blocked.delete(event.pointerId);
+    if (!editor.drawing || event.target === editor.renderer.domElement ||
+        event.target instanceof Element && event.target.closest('.track, #object-handles')) return;
+    blocked.add(event.pointerId);
+    event.stopImmediatePropagation();
+    event.preventDefault();
+  }, { capture: true, signal: editor.signal });
+  app.addEventListener('pointerup', event => {
+    const { pointerId } = event;
+    if (blocked.has(pointerId)) window.setTimeout(() => blocked.delete(pointerId), 500);
+  }, { capture: true, signal: editor.signal });
+  app.addEventListener('pointercancel', event => blocked.delete(event.pointerId),
+    { capture: true, signal: editor.signal });
+  app.addEventListener('click', event => {
+    if (blocked.delete(event.pointerId) || editor.drawing) {
+      event.stopImmediatePropagation();
+      event.preventDefault();
+    }
+  }, { capture: true, signal: editor.signal });
+
+  play.onclick = () => editor.togglePlayPossess(true);
+  leave.onclick = () => editor.togglePlayPossess(false);
   undo.onclick = () => editor.undo();
   redo.onclick = () => editor.redo();
-
-  const modes = Array.from(document.querySelectorAll<HTMLButtonElement>('.mode-tab'), button => {
-    const mode = button.dataset.mode as EditorMode;
-    button.onclick = () => {
-      editor.setMode(mode);
-      showTools(true);
-    };
-    // The logic panel manages its own visibility in test and play sessions.
-    const panel = mode === 'logic' ? null : byId('panel-' + mode);
-    return { mode, button, panel };
-  });
+  byId('reset-view-btn').onclick = () => editor.resetCameraView();
 
   function syncActions(): void {
-    files.button.disabled = !editor.canManageFiles;
-    undo.disabled = !!editor.logic.recording || !editor.canUndo();
-    redo.disabled = !!editor.logic.recording || !editor.canRedo();
+    if (editor.drawing) return;
+    const locked = !editor.canManageFiles;
+    project.disabled = files.button.disabled = play.disabled = locked;
+    const historyLocked = locked && !editor.objects.draft || !!editor.pendingPlacement || editor.objects.busy;
+    undo.disabled = historyLocked || !editor.canUndo();
+    redo.disabled = historyLocked || !editor.canRedo();
+    const pending = !!editor.pendingPlacement;
+    byId('slider-detail', 'input').disabled = pending || !!editor.objects.selection || editor.objects.busy;
+    for (const button of selectionActions) button.disabled = pending;
+    for (const tab of tabs) tab.disabled = editor.objects.busy || !!editor.objects.selection ||
+      (!!editor.objects.draft && (tab.dataset.mode === 'assembly' || tab.dataset.mode === 'logic')) ||
+      (pending || !!editor.logic.recording) && tab.dataset.mode !== editor.brush.mode;
   }
   editor.onStrokeSync(syncActions);
 
   return () => {
     const { mode } = editor.brush;
     const playing = editor.puppet.isPossessed;
-    const recording = !!editor.logic.recording;
     syncActions();
+    sheet.render();
     if (editor.presetId === null) {
       localScene.text = editor.projectName;
       if (!localScene.isConnected) preset.prepend(localScene);
-    } else {
-      localScene.remove();
-    }
+    } else localScene.remove();
+    reload.hidden = editor.presetId === null;
+    name.textContent = editor.projectName;
+    describe(project, 'Projet · ' + editor.projectName);
     preset.value = editor.presetId ?? '';
-    preset.disabled = recording;
-    play.disabled = recording;
-    play.classList.toggle('playing', playing);
-    playLabel.textContent = playing ? 'Éditer' : 'Jouer';
+    byId('preset-description').textContent = SCENE_PRESETS.find(scene => scene.id === editor.presetId)?.description ?? '';
+    app.classList.toggle('playing', playing);
+    app.classList.toggle('touch', editor.interaction.hasTouch);
+    app.classList.toggle('right-handed', editor.interaction.paletteRight);
+    play.hidden = playing || !!editor.objects.draft;
+    project.hidden = !!editor.objects.draft;
+    leave.hidden = !playing;
     playBanner.classList.toggle('hidden', !playing);
-    for (const node of editOnly) node.classList.toggle('hidden', playing);
-
-    for (const tab of modes) {
-      tab.button.classList.toggle('active', tab.mode === mode);
-      tab.button.setAttribute('aria-pressed', String(tab.mode === mode));
-      tab.button.disabled = recording;
-      tab.panel?.classList.toggle('hidden', tab.mode !== mode);
-    }
-    toolHint.innerHTML = mode === 'logic' ? '<kbd>Maj + glisser</kbd> Hauteur' : '<kbd>Maj + molette</kbd> Taille';
-    pigment.classList.toggle('hidden', mode === 'logic' || mode === 'effects');
-    for (const section of brushSections) {
-      const radius = section.id === 'section-brush-radius';
-      section.classList.toggle('hidden', mode === 'assembly' || mode === 'logic' || (!radius && mode === 'effects'));
-    }
+    for (const node of editOnly) node.hidden = playing;
+    objects();
+    for (const tab of tabs) pressed(tab, tab.dataset.mode === mode);
   };
 }

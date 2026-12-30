@@ -90,13 +90,15 @@ test('four timers emit bounded signals and reset on loss of power', () => {
 
 test('keyframe blends pose, tint and sky without drift, then releases or holds within the session', () => {
   const zone = gadget('trigger', { radii: [1, 1, 1], falloff: 1 });
-  const k = gadget('keyframe', { pose: { position: [4, 2, 0], rotationY: Math.PI, scale: 2,
+  const k = gadget('keyframe', { pose: { position: [4, 2, 0], rotationX: .6, rotationY: Math.PI, rotationZ: -.9, scale: 2,
     tintAmount: 0.8, tintHex: '#ff0000' }, sky: { sunIntensity: 1.8, theme: 'dawn' } });
   const e = session([k, zone], [wire(zone, k)]);
   const result = e.targets.get('pad');
   for (let i = 0; i < 120; i++) e.stepLogic([1.5, 0, 0]);
   assert.deepEqual(result.position, [2, 1, 0]);
+  close(result.rotationX, .3);
   close(result.rotationY, Math.PI / 2);
+  close(result.rotationZ, -.45);
   close(result.scale, 1.5);
   close(result.tintAmount, 0.4);
   assert.equal(result.tintHex, '#ff0000');

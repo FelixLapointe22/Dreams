@@ -1,0 +1,106 @@
+/* Screen-space controls stay touchable independently of the model's size. */
+#object-handles {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  --turn: #ffc083;
+  --size: #89efda;
+}
+.handle-guides {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  stroke: #fff4df;
+  stroke-width: 1.8;
+  filter: drop-shadow(0 1px 2px #18213ab3);
+}
+.turn-value { stroke: #fff0cf; stroke-width: 1.4; opacity: .7; }
+.size-track { stroke-dasharray: 4 5; }
+#object-handles [data-handle] {
+  --handle: var(--turn);
+  width: 50px;
+  height: 50px;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  touch-action: none;
+  pointer-events: auto;
+  color: var(--handle);
+  cursor: grab;
+}
+#object-handles [data-handle=scale] { --handle: var(--size); cursor: nesw-resize; }
+#object-handles [data-handle=scale].left { cursor: nwse-resize; }
+#object-handles .left svg { transform: scaleX(-1); }
+#object-handles button::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  z-index: -1;
+  background: var(--panel);
+  border: 2px solid var(--handle);
+  box-shadow: 0 2px 4px #11173566, 0 5px 13px #19254b54, inset 0 1px #fff4;
+  border-radius: inherit;
+}
+#object-handles button svg { width: 23px; height: 23px; stroke-width: 2.3; }
+#object-handles[data-drag] button { cursor: grabbing; }
+#object-handles[data-drag=rotate] :is(.size-track, #scale-handle),
+#object-handles[data-drag=scale] :is(.turn-track, #rotate-handle) { opacity: 0; }
+#object-handles[data-drag] button::before { inset: 3px; background: var(--handle); }
+#object-handles[data-drag] button svg { color: var(--ink); }
+#object-handles[data-drag] .turn-track { stroke-dasharray: 2 6; }
+#handle-value {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: var(--shadow-panel);
+  padding: 7px 13px;
+  font: 650 16px/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--turn);
+  white-space: nowrap;
+}
+#object-handles[data-drag=scale] #handle-value { color: var(--size); }
+#object-handles[data-drag=rotate] #handle-value { font-size: 14px; }
+
+#studio-sidebar[data-page=transform] { --width: 300px; }
+#studio-sidebar[data-page=transform] #panel-assembly > :not(#transform-options),
+#studio-sidebar[data-page=transform] #clone-tint-field { display: none; }
+#panel-assembly.editing-instance #transform-options { order: -1; }
+#selected-clone-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 600; }
+#transform-options { gap: 10px; }
+.transform-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  margin-bottom: -8px;
+}
+.transform-field input[type=range] { grid-column: 1 / -1; }
+.pose-value { display: flex; align-items: center; position: relative; }
+.pose-value > span { position: absolute; right: 11px; color: var(--accent); pointer-events: none; }
+.pose-value input[type=text] {
+  width: 99px;
+  text-align: right;
+  padding: 8px 29px 8px 6px;
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#reset-transform-btn { justify-content: center; }
+.rotation-fields { display: grid; gap: 5px; }
+.rotation-fields > span { margin-bottom: 3px; }
+.rotation-axis {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  --axis: #ffac96;
+}
+.rotation-axis:nth-of-type(2) { --axis: #8ee4c1; }
+.rotation-axis:nth-of-type(3) { --axis: #98caff; }
+.rotation-axis > label:first-child { font-weight: 650; color: var(--axis); }
+.rotation-axis input[type=range] { --peach: var(--axis); }
+.rotation-axis .pose-value input[type=text] { width: 92px; padding-right: 21px; color: var(--text-primary); }
+.rotation-axis .pose-value span { color: var(--text-secondary); }

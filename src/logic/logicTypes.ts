@@ -7,7 +7,7 @@ export type TimerMode = 'up' | 'down' | 'loop' | 'pingpong';
 export type SoundPreset = 'chime' | 'pad' | 'bass' | 'jump' | 'collect' | 'water' | 'wind';
 export type Scale = 'pentatonic' | 'major' | 'dorian';
 export type Pose = Partial<Pick<PlacedCloneInstance,
-  'position' | 'rotationY' | 'scale' | 'tintHex' | 'tintAmount'>>;
+  'position' | 'rotationX' | 'rotationY' | 'rotationZ' | 'scale' | 'tintHex' | 'tintAmount'>>;
 
 interface GadgetBase {
   id: string;
@@ -50,7 +50,7 @@ export const PORTS = {
   checkpoint: { level: 2, label: 'Relais',    color: '#b5dd83' },
   prize:      { level: 2, label: 'Orbe',      color: '#ffd17a' },
   mover:      { level: 3, label: 'Moteur',    color: '#ffad7d' },
-  keyframe:   { level: 3, label: 'Keyframe',  color: '#f6a7b5' },
+  keyframe:   { level: 3, label: 'Pose clé',  color: '#f6a7b5' },
   sound:      { level: 3, label: 'Son',       color: '#dbb5f8' },
 } as const;
 

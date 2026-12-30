@@ -1,7 +1,8 @@
 import type { DreamsEditorController } from '../editor/editorController';
-import { SPLAT_EFFECTS, SPLAT_PROFILES, type PrimitiveType } from '../types';
-import { bindSlider, byId, createCard, decimal, multiplier, percent } from './controls';
-import { EFFECT_SVGS, PROFILE_SVGS } from './icons';
+import { SPLAT_EFFECTS, SPLAT_PROFILES, type CoatChannels, type PrimitiveType } from '../types';
+import { bindSlider, buttons, byId, createCard, decimal, describe, fillTrack, multiplier, percent, pressed, symbol } from './controls';
+import { icon, MOVEMENTS } from './icons';
+import { drawThumbnail, thumbnail } from './thumbnails';
 
 function formatWaxMetal(value: number): string {
   if (Math.abs(value) < 0.04) return 'Argile';
@@ -9,7 +10,6 @@ function formatWaxMetal(value: number): string {
 }
 
 const brushSliders = [
-  ['radius', 'radius', decimal],
   ['blend', 'blend', decimal],
   ['anisotropy', 'anisotropy', multiplier],
   ['opacity', 'opacity', percent],
@@ -22,88 +22,207 @@ const brushSliders = [
   ['ruffle', 'ruffle', percent],
 ] as const;
 
+function bindRadius(editor: DreamsEditorController): () => void {
+  const rail = byId('rail-radius', 'input');
+  const label = byId('radius-btn');
+  const feedback = byId('radius-feedback');
+  const field = byId('radius-input', 'input');
+  const draw = bindSlider('radius', () => editor.brush.radius, value => editor.setRadius(value), decimal);
+  // Reserve half the track for small brushes; keep the sheet linear in world units.
+  rail.oninput = () => {
+    const t = rail.valueAsNumber / 50;
+    editor.setRadius(t <= 1 ? .08 + t * .38 : .46 + (t - 1) * 1.74);
+  };
+  // The rail uses a curved scale. Let keyboard users step in world units
+  // without the slider rounding each small movement back to the same radius.
+  rail.onkeydown = event => {
+    const step = event.shiftKey ? .1 : .01;
+    let value = editor.brush.radius;
+    switch (event.key) {
+      case 'ArrowUp': case 'ArrowRight': value += step; break;
+      case 'ArrowDown': case 'ArrowLeft': value -= step; break;
+      case 'PageUp': value += .1; break;
+      case 'PageDown': value -= .1; break;
+      case 'Home': value = Number(byId('slider-radius', 'input').min); break;
+      case 'End': value = Number(byId('slider-radius', 'input').max); break;
+      default: return;
+    }
+    event.preventDefault();
+    editor.setRadius(value);
+  };
+  field.onchange = () => {
+    const value = Number(field.value.trim().replace(',', '.'));
+    if (field.value.trim() && Number.isFinite(value)) editor.setRadius(value);
+    field.value = decimal(editor.brush.radius);
+  };
+  field.onkeydown = event => {
+    if (event.key === 'Enter') field.blur();
+  };
+  byId('radius-minus').onclick = () => editor.setRadius(editor.brush.radius - .01);
+  byId('radius-plus').onclick = () => editor.setRadius(editor.brush.radius + .01);
+  byId('radius-reset').onclick = () => editor.setRadius(.46);
+
+  return () => {
+    draw();
+    const { radius } = editor.brush;
+    const text = decimal(radius);
+    rail.value = String(radius <= .46 ? (radius - .08) * 50 / .38 : 50 + (radius - .46) * 50 / 1.74);
+    fillTrack(rail, text);
+    label.textContent = feedback.textContent = text;
+    feedback.style.top = 71 - .62 * rail.valueAsNumber + 'px';
+    describe(label, 'Régler le rayon · ' + text);
+    if (document.activeElement !== field) field.value = text;
+  };
+}
+
+function brushAdvice({ brush, guides }: DreamsEditorController): string {
+  switch (brush.mode) {
+    case 'sculpt': {
+      const action = brush.op === 'add' ? 'ajouter du volume' : 'creuser';
+      return brush.application === 'stamp'
+        ? 'Touchez pour ' + action + ' en une empreinte.'
+        : 'Glissez sur la scène pour ' + action + '.';
+    }
+    case 'paint': return guides.surfaceSnap
+      ? 'Suivez la surface pour déposer un ruban texturé.'
+      : 'Tracez un ruban suspendu dans les airs.';
+    case 'coat': {
+      const { applyTint, applyFinish, applyStyle } = brush.coatChannels;
+      const properties = [applyTint && 'teinte', applyFinish && 'matière', applyStyle && 'texture'].filter(Boolean);
+      if (!properties.length) return 'Choisissez au moins une propriété.';
+      return 'Retouchez uniquement les propriétés choisies. Sur un objet, seule la teinte change.';
+    }
+    case 'effects':
+      if (guides.pauseEffects) return 'Effets en pause. Touchez Reprendre pour les revoir.';
+      if (!brush.effect && brush.hueCycle) return 'Seule la couleur varie. Le mouvement sera retiré.';
+      return SPLAT_EFFECTS[brush.effect].subtitle + '.';
+    default: return '';
+  }
+}
+
 export function bindBrushPanel(editor: DreamsEditorController): () => void {
+  const { brush } = editor;
   const sliders = brushSliders.map(([name, key, format]) => bindSlider(
-    name, () => editor.brush[key], value => { editor.brush[key] = value; }, format,
+    name, () => brush[key], value => {
+      brush[key] = value;
+      if (key === 'effectAmount' || key === 'hueCycle') drawEffect();
+    }, format,
   ));
-  sliders.push(bindSlider('detail', () => editor.brush.sculptureDetail,
+  sliders.push(bindRadius(editor));
+  sliders.push(bindSlider('detail', () => brush.sculptureDetail,
     value => editor.setSculptureDetail(value), multiplier, 'change'));
 
-  const operations = (['add', 'sub'] as const).map(op => {
-    const button = byId('op-' + op + '-btn', 'button');
+  const operations = buttons('[data-op]');
+  for (const button of operations) {
     button.onclick = () => {
-      editor.brush.op = op;
+      brush.op = button.dataset.op === 'sub' ? 'sub' : 'add';
       editor.rebuildGhostMeshes();
-      render();
+      editor.refreshUi();
     };
-    return { op, button };
-  });
-
-  const applications = (['smear', 'stamp'] as const).map(application => {
-    const button = byId('app-' + application + '-btn', 'button');
+  }
+  const applications = buttons('[data-application]');
+  for (const button of applications) {
     button.onclick = () => {
-      editor.brush.application = application;
-      render();
-    };
-    return { application, button };
-  });
-
-  const primitives = document.querySelectorAll<HTMLButtonElement>('.prim-btn');
-  for (const button of primitives) {
-    button.onclick = () => {
-      editor.brush.primitive = button.dataset.prim as PrimitiveType;
-      editor.rebuildGhostMeshes();
-      render();
+      brush.application = button.dataset.application === 'stamp' ? 'stamp' : 'smear';
+      editor.refreshUi();
     };
   }
 
-  const channels = [
-    ['coat-ch-tint', 'applyTint'],
-    ['coat-ch-finish', 'applyFinish'],
-    ['coat-ch-style', 'applyStyle'],
-  ] as const;
-  const channelButtons = channels.map(([id, key]) => {
-    const button = byId(id, 'button');
+  const shape = byId('shape-btn');
+  const shapeSelect = byId('shape-select', 'select');
+  const primitives = buttons('.prim-btn');
+  function setShape(value: string): void {
+    brush.primitive = value as PrimitiveType;
+    editor.rebuildGhostMeshes();
+    editor.refreshUi();
+  }
+  for (const button of primitives) {
+    const type = button.dataset.prim!;
+    shapeSelect.add(new Option(button.textContent!, type));
+    button.onclick = () => setShape(type);
+  }
+  shapeSelect.onchange = () => setShape(shapeSelect.value);
+
+  const channels = buttons('[data-channel]').map(button => {
+    const key = button.dataset.channel as keyof CoatChannels;
     button.onclick = () => {
-      const settings = editor.brush.coatChannels;
-      settings[key] = !settings[key];
-      if (key === 'applyFinish') byId('section-coat-material', 'details').open = settings[key];
-      if (key === 'applyStyle') byId('section-style-flecks', 'details').open = settings[key];
-      render();
+      brush.coatChannels[key] = !brush.coatChannels[key];
+      if (!Object.values(brush.coatChannels).some(Boolean)) editor.onMessage?.('Choisissez au moins une propriété.');
+      editor.refreshUi();
     };
     return { key, button };
   });
 
+  const profile = byId('profile-btn');
+  const selectors = [byId('paint-profile', 'select'), byId('style-profile', 'select')];
+  for (const select of selectors) {
+    for (const { id, label } of SPLAT_PROFILES) select.add(new Option(label, String(id)));
+    select.onchange = () => {
+      brush.profile = SPLAT_PROFILES[select.selectedIndex].id;
+      editor.refreshUi();
+    };
+  }
   const profiles = SPLAT_PROFILES.map(({ id, key, label, subtitle }) => {
-    const button = createCard(`profile-${key}-btn`, PROFILE_SVGS[id], label, subtitle, () => {
-      editor.brush.profile = id;
-      render();
+    const button = createCard(`profile-${key}-btn`, thumbnail('texture', id), label, subtitle, () => {
+      brush.profile = id;
+      editor.refreshUi();
     });
     button.dataset.profileId = String(id);
     return { id, button };
   });
   byId('profile-list').replaceChildren(...profiles.map(item => item.button));
 
-  const effects = SPLAT_EFFECTS.map(({ id, key, label, subtitle }) => {
-    const button = createCard(`effect-${key}-btn`, EFFECT_SVGS[id], label, subtitle, () => {
-      editor.brush.effect = id;
-      render();
+  const movement = byId('movement-btn');
+  const intensity = byId('intensity-btn');
+  const effectSelect = byId('effect-select', 'select');
+  const effects = [...SPLAT_EFFECTS.slice(1), SPLAT_EFFECTS[0]].map(({ id, key, label, subtitle }) => {
+    effectSelect.add(new Option(label, String(id)));
+    const button = createCard(`effect-${key}-btn`, icon(MOVEMENTS[id]), label, subtitle, () => {
+      brush.effect = id;
+      editor.refreshUi();
     });
     button.dataset.effectId = String(id);
-    button.classList.add('effect-variant');
+    button.className = 'row';
     return { id, button };
   });
+  effectSelect.onchange = () => {
+    brush.effect = effects[effectSelect.selectedIndex].id;
+    editor.refreshUi();
+  };
   byId('effect-list').replaceChildren(...effects.map(item => item.button));
+  byId('clear-effects').onclick = () => {
+    brush.effect = 0;
+    brush.hueCycle = 0;
+    editor.refreshUi();
+  };
 
-  function render(): void {
-    const brush = editor.brush;
-    for (const { op, button } of operations) button.classList.toggle('active', brush.op === op);
-    for (const { application, button } of applications) button.classList.toggle('active', brush.application === application);
-    for (const button of primitives) button.classList.toggle('active', button.dataset.prim === brush.primitive);
-    for (const { key, button } of channelButtons) button.classList.toggle('active', brush.coatChannels[key]);
-    for (const { id, button } of profiles) button.classList.toggle('active', brush.profile === id);
-    for (const { id, button } of effects) button.classList.toggle('active', brush.effect === id);
-    for (const draw of sliders) draw();
+  function drawEffect(): void {
+    effectSelect.value = String(brush.effect);
+    symbol(movement, MOVEMENTS[brush.effect]);
+    describe(movement, 'Mouvement · ' + SPLAT_EFFECTS[brush.effect].label);
+    const amount = percent(brush.effectAmount);
+    intensity.querySelector('span')!.textContent = amount;
+    describe(intensity, 'Intensité · ' + amount);
+    for (const { id, button } of effects) pressed(button, brush.effect === id);
+    byId('brush-hint').textContent = brushAdvice(editor);
   }
-  return render;
+
+  return () => {
+    for (const button of operations) pressed(button, brush.op === button.dataset.op);
+    for (const button of applications) pressed(button, brush.application === button.dataset.application);
+    for (const { key, button } of channels) pressed(button, brush.coatChannels[key]);
+    shapeSelect.value = brush.primitive;
+    primitives.forEach((button, i) => {
+      pressed(button, button.dataset.prim === brush.primitive);
+      drawThumbnail(button.querySelector('canvas')!, 'shape', i, brush.colorHex);
+    });
+    drawThumbnail(shape.querySelector('canvas')!, 'shape', shapeSelect.selectedIndex, brush.colorHex);
+    describe(shape, 'Forme · ' + shapeSelect.selectedOptions[0].text);
+    for (const { id, button } of profiles) pressed(button, brush.profile === id);
+    for (const select of selectors) select.value = String(brush.profile);
+    drawThumbnail(profile.querySelector('canvas')!, 'texture', brush.profile);
+    describe(profile, 'Texture · ' + SPLAT_PROFILES[brush.profile].label);
+    drawEffect();
+    for (const draw of sliders) draw();
+  };
 }

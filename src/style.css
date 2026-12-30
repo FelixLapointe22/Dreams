@@ -5,5 +5,7 @@
 @import './styles/sidebar.css';
 @import './styles/palette.css';
 @import './styles/logic.css';
-@import './styles/responsive.css';
 @import './styles/files.css';
+@import './styles/responsive.css';
+@import './styles/objects.css';
+@import './styles/transforms.css';

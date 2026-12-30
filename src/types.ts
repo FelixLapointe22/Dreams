@@ -116,6 +116,8 @@ export interface SplatMaterial {
 
 export interface SculptPrimitive extends SplatMaterial {
   id: string;
+  /** All dabs from one continuous gesture are one selectable shape. */
+  strokeId?: string;
   type: PrimitiveType;
   op: CsgOp;
   position: [number, number, number];
@@ -142,6 +144,7 @@ export interface PaintStroke extends SplatMaterial {
 
 export type ElementCatalogId =
   | ScanId
+  | ObjectId
   | 'floating-pad'
   | 'moss-boulder'
   | 'stone-pillar'
@@ -150,6 +153,16 @@ export type ElementCatalogId =
   | 'ancient-arch';
 
 export type ScanId = `scan-${string}`;
+export type ObjectId = `object-${string}`;
+
+/** An immutable, editable edition. Copies share an id, never a mutable transform. */
+export interface ObjectSource {
+  id: ObjectId;
+  name: string;
+  sculptureDetail: number;
+  sculptEdits: SculptPrimitive[];
+  paintStrokes: PaintStroke[];
+}
 
 export interface Genealogy {
   id: string;
@@ -172,14 +185,22 @@ export interface ElementBlueprint {
   subtitle: string;
   boundingRadius: number;
   primitives: SculptPrimitive[];
+  ornaments?: PaintStroke[];
 }
+
+export const ROTATION_FIELDS = ['rotationX', 'rotationY', 'rotationZ'] as const;
 
 export interface PlacedCloneInstance {
   id: string;
+  /** Opt-in local ornaments. Existing instances keep their original appearance and cost. */
+  decorated?: boolean;
   tag?: string;
   blueprintId: ElementCatalogId;
   position: [number, number, number];
+  /** Radians. Missing pitch and roll are zero for existing projects. */
+  rotationX?: number;
   rotationY: number;
+  rotationZ?: number;
   scale: number;
   tintHex: string;
   tintAmount: number; // 0 = original blueprint colors, 0..1 = Coat Tint override (zero unique thermo cost!)
@@ -206,6 +227,7 @@ export interface ScenePreset {
   sculptEdits: SculptPrimitive[];
   paintStrokes: PaintStroke[];
   clones?: PlacedCloneInstance[];
+  objects?: readonly ObjectSource[];
   logic?: LogicGraph;
 }
 
@@ -227,7 +249,9 @@ export interface AssemblyToolSettings {
   cloneScaleStep: number; // progressive scale factor per clone (0.85..1.18)
   cloneSpinStep: number; // progressive Y rotation degrees per clone
   instanceScale: number;
+  instanceRotationX: number;
   instanceRotationY: number;
+  instanceRotationZ: number;
   tintAmount: number;
 }
 

@@ -2,14 +2,15 @@ import { CreationLibrary, type CreationEntry } from '../io/creationLibrary';
 import { runFileTask } from '../io/fileTasks';
 import { remix, type SceneDocument } from '../io/sceneFile';
 import type { SplatFormat } from '../io/splatExporter';
-import { SPLAT_STRIDE } from '../types';
+import { SPLAT_STRIDE, type ScenePreset } from '../types';
 import type { DreamsEditorController } from '../editor/editorController';
 import { byId } from './controls';
+import { decide } from './decision';
 
 const input = (id: string) => byId(id, 'input');
 const fmt = (count: number) => count.toLocaleString('fr-FR');
 
-function download(blob: Blob, name: string): void {
+export function download(blob: Blob, name: string): void {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = name.replace(/[\\/:*?"<>|]/g, '-');
@@ -29,21 +30,46 @@ export class FilePanel {
   private readonly urls: string[] = [];
   private busy = false;
   private toastTimer = 0;
+  private readonly beforeOpen: () => void;
   private localId: string | null = null;
 
-  constructor(editor: DreamsEditorController) {
+  constructor(editor: DreamsEditorController, beforeOpen: () => void) {
     this.editor = editor;
+    this.beforeOpen = beforeOpen;
     const { signal } = editor;
     signal.addEventListener('abort', () => {
       clearTimeout(this.toastTimer);
       this.clearList();
       this.dialog.close();
     }, { once: true });
-    editor.onMessage = message => this.toast(message);
+    editor.onMessage = (message, duration) => this.toast(message, duration);
     this.button.onclick = () => this.open();
+    for (const [id, target] of [
+      ['save', 'project-name'], ['remix', 'remix-scene'], ['import', 'choose-file'], ['export', 'export-json-btn'],
+    ]) {
+      byId('project-' + id).onclick = () => {
+        this.open();
+        if (!this.dialog.open) return;
+        if (id === 'save' && this.localId === editor.genealogy.id) {
+          void this.run('Enregistrement…', async () => {
+            if (await this.save(false)) {
+              this.dialog.close();
+              this.toast('Création enregistrée dans ce navigateur.');
+            }
+          });
+          return;
+        }
+        byId(target).focus();
+        byId(target).scrollIntoView({ block: 'nearest' });
+      };
+    }
     byId('close-files').onclick = () => this.dialog.close();
     this.dialog.oncancel = e => { if (this.busy) e.preventDefault(); };
-    this.dialog.onclose = () => this.clearList();
+    this.dialog.onclose = () => {
+      if (this.dialog.open) return;
+      this.clearList();
+      if (!this.editor.signal.aborted) byId('project-btn').focus({ preventScroll: true });
+    };
     byId('save-scene').onclick = () => this.run('Enregistrement…', () => this.save(false));
     byId('remix-scene').onclick = () => this.run('Création du remix…', () => this.save(true));
     for (const format of ['json', 'splat', 'ply'] as const) {
@@ -59,7 +85,7 @@ export class FilePanel {
     window.addEventListener('keydown', e => {
       if ((e.metaKey || e.ctrlKey) && e.code === 'KeyS') {
         e.preventDefault();
-        if (!this.dialog.open) this.open();
+        if (!document.querySelector('dialog[open]')) this.open();
       }
     }, { signal });
     const hint = byId('drop-hint');
@@ -92,10 +118,12 @@ export class FilePanel {
   }
 
   private open(): void {
+    if (this.busy || byId('decision-dialog', 'dialog').open) return;
     if (!this.editor.canManageFiles) {
       this.toast('Revenez en édition et terminez le geste en cours.');
       return;
     }
+    this.beforeOpen();
     this.name.value = this.editor.projectName;
     this.author.value = this.editor.genealogy.author;
     const budget = byId('file-budget');
@@ -110,12 +138,12 @@ export class FilePanel {
     void this.refreshList();
   }
 
-  private toast(text: string): void {
+  private toast(text: string, duration = 4800): void {
     const notice = byId('studio-message');
     notice.textContent = text;
     notice.classList.remove('hidden');
     clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => notice.classList.add('hidden'), 4800);
+    this.toastTimer = window.setTimeout(() => notice.classList.add('hidden'), duration);
   }
 
   private message(text: string, error = false): void {
@@ -123,7 +151,7 @@ export class FilePanel {
     this.status.textContent = text;
   }
 
-  private async run(text: string, work: () => Promise<void>): Promise<void> {
+  private async run(text: string, work: () => Promise<unknown>): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     this.message(text);
@@ -178,23 +206,55 @@ export class FilePanel {
         budget: this.editor.remainingSplats, decimate: input('scan-reduce').checked, fit: input('scan-fit').checked,
       };
       const scan = await runFileTask('scan', { file, format, options });
-      this.editor.placeScan(scan, options.fit, drop);
       const { data, sourceCount, grid } = scan.asset;
       const kept = data.length / SPLAT_STRIDE;
+      if (kept < sourceCount) {
+        const action = await decide({
+          title: 'Réduire le scan ?',
+          description: `La scène peut accueillir ${fmt(kept)} des ${fmt(sourceCount)} splats de « ${file.name} ». Le fichier d’origine reste intact.`,
+          accept: 'Importer la version réduite',
+        });
+        if (action !== 'accept') {
+          this.message('Import annulé. Vous pouvez libérer de la place ou choisir un autre fichier.');
+          return;
+        }
+      }
+      this.editor.placeScan(scan, options.fit, drop);
       const total = kept === sourceCount ? fmt(kept) : fmt(kept) + ' sur ' + fmt(sourceCount);
       this.dialog.close();
       this.toast('Scan ajouté · ' + total + ' splats' + (grid ? '' : ' · Aucune surface opaque'));
     });
   }
 
-  confirmReplace(): boolean {
-    return !this.editor.hasUnsavedChanges() ||
-      confirm('La scène contient des modifications non enregistrées. Les abandonner et ouvrir une autre scène ?');
+  async openPreset(scene: ScenePreset): Promise<void> {
+    if (!this.editor.canManageFiles || !await this.confirmReplace()) return;
+    this.beforeOpen();
+    this.dialog.close();
+    this.localId = null;
+    this.editor.loadPreset(scene);
+  }
+
+  private async confirmReplace(): Promise<boolean> {
+    if (!this.editor.hasUnsavedChanges()) return true;
+    const choice = await decide({
+      title: 'Enregistrer les changements ?',
+      description: `La scène « ${this.editor.projectName} » contient des modifications. Vous pouvez les enregistrer ici avant de continuer.`,
+      accept: 'Enregistrer et continuer', alternate: 'Continuer sans enregistrer',
+    });
+    if (choice !== 'accept') return choice === 'alternate';
+    // Imports and library opens already run inside the file dialog. A preset
+    // change enters the same save flow, including storage-error recovery.
+    if (this.dialog.open) return this.save(false);
+    this.open();
+    if (!this.dialog.open) return false;
+    let saved = false;
+    await this.run('Enregistrement…', async () => { saved = await this.save(false); });
+    return saved;
   }
 
   private async load(file: Blob, local: boolean): Promise<void> {
     const scene = await runFileTask('open', { file });
-    if (!this.confirmReplace()) {
+    if (!await this.confirmReplace()) {
       this.message('Ouverture annulée. La scène actuelle est conservée.');
       return;
     }
@@ -204,12 +264,13 @@ export class FilePanel {
     this.toast('Scène ouverte · ' + scene.name);
   }
 
-  private async save(copy: boolean): Promise<void> {
+  private async save(copy: boolean): Promise<boolean> {
+    if (!this.name.value.trim()) throw new Error('Saisissez le nom de votre création.');
     const scene = this.document();
     if (copy) {
       scene.genealogy = remix(scene.genealogy);
       scene.id = scene.genealogy.id;
-      if (scene.name === this.editor.projectName) scene.name += ' · Remix';
+      if (scene.name === this.editor.projectName) scene.name = scene.name.slice(0, 92).trimEnd() + ' · Remix';
     }
     await this.editor.whenSurfaceReady();
     const count = this.editor.splats.getCounts();
@@ -222,9 +283,15 @@ export class FilePanel {
       await save(this.localId === scene.id);
     } catch (error) {
       if (!(error instanceof DOMException && error.name === 'ConstraintError')) throw error;
-      if (!confirm('Une création porte déjà cet identifiant. Remplacer sa copie locale ?')) {
-        this.message('Choisissez « Créer un remix » pour garder les deux versions.');
-        return;
+      const choice = await decide({
+        title: 'Une copie locale existe déjà',
+        description: `Créez un remix de « ${scene.name} » pour conserver les deux versions.`,
+        accept: 'Créer un remix', alternate: 'Remplacer la copie locale',
+      });
+      if (choice === 'accept') return this.save(true);
+      if (choice === 'cancel') {
+        this.message('Enregistrement annulé. La copie locale est intacte.');
+        return false;
       }
       await save(true);
     }
@@ -233,6 +300,7 @@ export class FilePanel {
     this.editor.markSaved(scene);
     await this.refreshList();
     this.message(copy ? 'Remix enregistré. L’original est conservé.' : 'Création enregistrée dans ce navigateur.');
+    return true;
   }
 
   private clearList(): void {
@@ -280,13 +348,22 @@ export class FilePanel {
     const remove = document.createElement('button');
     remove.className = 'mini-pill-btn danger';
     remove.textContent = 'Supprimer';
-    remove.onclick = () => {
-      if (!confirm('Supprimer « ' + entry.name + ' » de ce navigateur ?')) return;
+    remove.onclick = async () => {
+      const choice = await decide({
+        title: 'Supprimer la copie locale ?',
+        description: `« ${entry.name} » disparaîtra de la galerie de ce navigateur. La scène ouverte restera en mémoire.`,
+        accept: 'Supprimer', destructive: true,
+      });
+      if (choice !== 'accept') return;
       void this.run('Suppression…', async () => {
         await this.library.delete(entry.id);
-        if (this.localId === entry.id) this.localId = null;
+        const active = this.localId === entry.id;
+        if (active) {
+          this.localId = null;
+          this.editor.forgetSavedCopy();
+        }
         await this.refreshList();
-        this.message('Copie locale supprimée.');
+        this.message(active ? 'Copie supprimée. La scène ouverte reste à enregistrer.' : 'Copie locale supprimée.');
       });
     };
     info.append(name, meta, open, remove);

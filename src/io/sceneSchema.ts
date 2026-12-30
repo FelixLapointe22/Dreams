@@ -4,7 +4,7 @@ import { BRICK_SIZE, primitiveExtent } from '../sdf/bounds.ts';
 import { SCAN_ENCODING } from '../splats/layout.ts';
 import {
   SCENE_SPLATS, SPLAT_STRIDE, type AtmosphereSettings, type Genealogy, type PlacedCloneInstance,
-  type ScanSource, type ScenePreset,
+  type ObjectSource, type ScanSource, type ScenePreset,
 } from '../types.ts';
 import type { ScanAsset } from './scanCollision.ts';
 
@@ -86,9 +86,9 @@ function validateGraph(graph: unknown, clones: Set<string>): void {
         validateSky(g.sky, true);
         const p = g.pose;
         check(isObject(p) && Object.keys(p).every(k =>
-          ['position', 'scale', 'rotationY', 'tintAmount', 'tintHex'].includes(k)) &&
+          ['position', 'scale', 'rotationX', 'rotationY', 'rotationZ', 'tintAmount', 'tintHex'].includes(k)) &&
           (p.position === undefined || vector(p.position)) && (p.scale === undefined || positive(p.scale)) &&
-          (p.rotationY === undefined || number(p.rotationY)) && (p.tintAmount === undefined || number(p.tintAmount)) &&
+          [p.rotationX, p.rotationY, p.rotationZ, p.tintAmount].every(n => n === undefined || number(n)) &&
           (p.tintHex === undefined || hex(p.tintHex)) && typeof g.ease === 'boolean' && typeof g.keepChanges === 'boolean', 'pose');
         break;
       }
@@ -130,7 +130,7 @@ function validateSculpture(edits: Fields[]): void {
     validateMaterial(p);
     check(oneOf(p.type, ['sphere', 'box', 'torus', 'capsule', 'cylinder']) && oneOf(p.op, ['add', 'sub']) &&
       vector(p.position) && vector(p.quaternion, 4) && vector(p.scale) && p.scale.every(positive) &&
-      vector(p.color) && number(p.blend) && p.blend >= 0, 'sculpture');
+      vector(p.color) && number(p.blend) && p.blend >= 0 && (p.strokeId === undefined || id(p.strokeId)), 'sculpture');
     if (p.op === 'sub') continue;
     const range = primitiveExtent({ scale: p.scale, blend: p.blend });
     for (let k = 0; k < 3; k++) {
@@ -156,8 +156,26 @@ function validatePaint(strokes: Fields[]): void {
   }
 }
 
-function validateClones(scans: Fields[], clones: Fields[]): Set<string> {
+export function validateObject(source: unknown): asserts source is ObjectSource {
+  check(isObject(source) && id(source.id) && /^object-[\w-]+$/.test(source.id) &&
+    id(source.name) && source.name.trim() && positive(source.sculptureDetail) &&
+    objects(source.sculptEdits) && objects(source.paintStrokes), 'modèle personnel');
+  validateSculpture(source.sculptEdits);
+  validatePaint(source.paintStrokes);
+  const points = source.paintStrokes.reduce((total, s) => total + (s.samples as unknown[]).length, 0);
+  check(points <= SCENE_SPLATS && (points || source.sculptEdits.some(p => p.op === 'add')), 'contenu du modèle');
+}
+
+function validateClones(scans: Fields[], clones: Fields[], models: unknown): Set<string> {
   const catalog = new Set<string>(ELEMENT_CATALOG.map(bp => bp.id));
+  if (models !== undefined) {
+    check(objects(models), 'modèles');
+    for (const source of models) {
+      validateObject(source);
+      check(!catalog.has(source.id), 'modèle en double');
+      catalog.add(source.id);
+    }
+  }
   const maxEncodedLength = Math.ceil(SCENE_SPLATS * SPLAT_STRIDE * Float32Array.BYTES_PER_ELEMENT / 3) * 4;
   for (const scan of scans) {
     check(id(scan.id) && /^scan-[\w-]+$/.test(scan.id) && text(scan.name) && scan.encoding === SCAN_ENCODING, 'scan');
@@ -170,6 +188,8 @@ function validateClones(scans: Fields[], clones: Fields[]): Set<string> {
   for (const c of clones) {
     check(id(c.id) && !placed.has(c.id) && id(c.blueprintId) && catalog.has(c.blueprintId) && vector(c.position) &&
       positive(c.scale) && number(c.rotationY) && number(c.tintAmount) &&
+      (c.rotationX === undefined || number(c.rotationX)) && (c.rotationZ === undefined || number(c.rotationZ)) &&
+      (c.decorated === undefined || typeof c.decorated === 'boolean') &&
       hex(c.tintHex) && (c.tag === undefined || text(c.tag)), 'clone');
     placed.add(c.id);
   }
@@ -188,5 +208,5 @@ export function validateScene(value: unknown): asserts value is StoredScene {
   check(objects(sculptEdits) && objects(paintStrokes) && objects(clones) && objects(scans), 'objets');
   validateSculpture(sculptEdits);
   validatePaint(paintStrokes);
-  validateGraph(value.logic, validateClones(scans, clones));
+  validateGraph(value.logic, validateClones(scans, clones, value.objects));
 }

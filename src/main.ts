@@ -1,15 +1,26 @@
 import { DreamsEditorController } from './editor/editorController';
+import { bindActionBanner } from './ui/actionBanner';
 import { bindAssemblyPanel } from './ui/assemblyPanel';
 import { bindBrushPanel } from './ui/brushPanel';
 import { byId } from './ui/controls';
 import { bindGuides } from './ui/guides';
 import { bindLogic } from './ui/logic';
 import { bindPalette } from './ui/palette';
+import { bindPlayControls } from './ui/playControls';
+import { offerRecovery } from './ui/recovery';
 import { bindThermometer } from './ui/thermometer';
 import { bindToolbar } from './ui/toolbar';
+import { bindVisualViewport } from './ui/visualViewport';
 
 function bootstrap(): void {
-  const editor = new DreamsEditorController(byId('viewport-container'));
+  let editor: DreamsEditorController;
+  try {
+    editor = new DreamsEditorController(byId('viewport-container'));
+  } catch (error) {
+    void offerRecovery();
+    if (!(error instanceof Error && /WebGL/i.test(error.message))) throw error;
+    return;
+  }
   const panels = [
     bindLogic(editor),
     bindToolbar(editor),
@@ -17,6 +28,8 @@ function bootstrap(): void {
     bindBrushPanel(editor),
     bindAssemblyPanel(editor),
     bindPalette(editor),
+    bindActionBanner(editor),
+    bindPlayControls(editor),
   ];
 
   function syncUi(): void {
@@ -26,6 +39,9 @@ function bootstrap(): void {
   import.meta.hot?.dispose(() => editor.dispose());
   syncUi();
   bindThermometer(editor);
+  bindVisualViewport(editor.signal);
+  byId('studio-start').hidden = true;
+  byId('app').inert = false;
 }
 
 bootstrap();

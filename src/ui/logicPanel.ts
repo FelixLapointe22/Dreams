@@ -1,18 +1,11 @@
 import type { DreamsEditorController } from '../editor/editorController';
 import type { LogicEngine } from '../logic/logicEngine';
+import { ROTATION_FIELDS } from '../types';
 import {
-  PORTS, canConnect, type GadgetKind, type LogicGadget, type Point3,
+  PORTS, canConnect, type LogicGadget, type Point3,
 } from '../logic/logicTypes';
 
-const icons: Record<GadgetKind, string> = {
-  trigger: 'M10 2a8 8 0 1 0 .01 0 M10 6a4 4 0 1 0 .01 0 M10 10l6-6',
-  timer: 'M10 4a7 7 0 1 0 .01 0 M8 1.5h4 M10 7v4l3 2',
-  checkpoint: 'M5 18V3m0 1c4-4 6 3 12 0v8c-5 3-8-4-12 0',
-  prize: 'M10 2a8 8 0 1 0 .01 0 M10 5l3.5 5-3.5 5-3.5-5Z',
-  mover: 'M3 10h14m-4-4 4 4-4 4M7 6l-4 4 4 4',
-  keyframe: 'M10 2l8 8-8 8-8-8Z M10 8l2 2-2 2-2-2Z',
-  sound: 'M3 8h3l4-4v12l-4-4H3Z M13 7q3 3 0 6 M16 4q5 6 0 12',
-};
+import { GADGETS, icon } from './icons';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') {
   const node = document.createElement(tag);
@@ -61,11 +54,11 @@ function numeric(value: number, change: (x: number) => void, min = -100, max = 1
   return field;
 }
 
-function vector(text: string, v: Point3, change: (i: number, x: number) => void, min = -100) {
+function vector(text: string, v: Point3, change: (i: number, x: number) => void, min = -100, max = 100, step = .05) {
   const box = el('div', 'logic-vector');
   box.append(el('span', '', text));
   ['X', 'Y', 'Z'].forEach((axis, i) => {
-    const field = numeric(v[i], x => change(i, x), min);
+    const field = numeric(v[i], x => change(i, x), min, max, step);
     field.setAttribute('aria-label', text + ' ' + axis);
     box.append(row(axis, field));
   });
@@ -140,18 +133,12 @@ export class LogicPanel {
       return;
     }
 
-    const testBtn = button(testing ? '■ Arrêter' : '▶ Tester', () => {
-      if (testing) logic.stop();
-      else {
-        this.editor.guides.pauseEffects = false;
-        logic.start();
-      }
-    }, 'mini-pill-btn logic-action');
-    testBtn.id = 'logic-test-btn';
+    const testBtn = button(testing ? 'Arrêter' : 'Tester', () => logic.toggleTest());
+    testBtn.id = 'logic-panel-test';
     testBtn.disabled = !graph.gadgets.length;
-    header.append(el('h2', '', 'Gadgets & fils'), testBtn);
+    header.append(el('h2', '', 'Gadgets et fils'), testBtn);
     if (testing) {
-      this.root.append(hint('Survolez le décor pour simuler le personnage. Espace met le test en pause.'));
+      this.root.append(hint('Touchez ou survolez le décor pour déplacer la sonde. Espace met le test en pause.'));
       for (const g of graph.gadgets) {
         const meter = el('meter');
         meter.max = 1;
@@ -170,14 +157,12 @@ export class LogicPanel {
     for (const kind of ['trigger', 'timer', 'mover', 'keyframe', 'checkpoint', 'prize', 'sound'] as const) {
       const { color, label } = PORTS[kind];
       const btn = button(label, () => {
-        logic.wiring = null;
-        logic.placing = logic.placing === kind ? null : kind;
-        this.render();
+        logic.beginAdding(kind);
       }, 'logic-tool');
       btn.dataset.gadget = kind;
       btn.style.setProperty('--gadget-color', color);
       btn.setAttribute('aria-pressed', String(logic.placing === kind));
-      btn.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="' + icons[kind] + '"/></svg>');
+      btn.insertAdjacentHTML('afterbegin', icon(GADGETS[kind]));
       palette.append(btn);
     }
     const mute = button(logic.audio.muted ? 'Son coupé' : 'Son actif', () => this.mute.click(), 'mini-pill-btn');
@@ -186,12 +171,22 @@ export class LogicPanel {
     palette.append(mute);
     this.root.append(palette);
     if (logic.placing) {
-      this.root.append(hint('Cliquez dans la scène pour placer le gadget. Échap annule le placement.'));
+      this.root.append(hint('Touchez la scène pour placer le gadget. Échap annule le placement.'),
+        button('Annuler le placement', () => logic.select(logic.selectedId)));
+      return;
+    }
+    if (logic.choosingSource) {
+      const sources = graph.gadgets.filter(from => graph.gadgets.some(to => canConnect(graph, from, to)));
+      this.root.append(hint('Touchez le boîtier de départ ou choisissez la source.'),
+        row('Source', menu('', this.options(sources, 'Choisir une sortie…'), id => {
+          const from = sources.find(g => g.id === id);
+          if (from) logic.beginWiring(from);
+        })), button('Annuler le fil', () => logic.select(null)));
       return;
     }
     if (logic.wiring && selected) {
       const targets = graph.gadgets.filter(g => canConnect(graph, selected, g));
-      this.root.append(hint('Cliquez sur le boîtier à relier ou choisissez sa destination. Échap annule le fil.'),
+      this.root.append(hint('Touchez le boîtier à relier ou choisissez sa destination.'),
         row('Relier à', menu('', this.options(targets, 'Destination…'), id => {
           const to = targets.find(g => g.id === id);
           if (to) logic.connect(selected, to);
@@ -200,8 +195,8 @@ export class LogicPanel {
     }
 
     this.root.append(hint(graph.gadgets.length
-      ? 'Glissez un boîtier pour le déplacer. Cliquez sur sa sortie pleine, puis sur la destination.'
-      : 'Choisissez un gadget puis cliquez dans la scène. Commencez par une horloge et un moteur.'));
+      ? 'Glissez un boîtier pour le déplacer. Touchez sa sortie pleine, puis la destination.'
+      : 'Choisissez un gadget puis touchez la scène. Commencez par une horloge et un moteur.'));
     if (!graph.gadgets.length) return;
     const selector = menu(selected?.id ?? '', this.options(graph.gadgets, 'Sélectionner…'), id => logic.select(id || null));
     selector.id = 'logic-selection';
@@ -300,8 +295,7 @@ export class LogicPanel {
     head.append(el('h2', '', 'Fils · ' + wires.length));
     if (PORTS[g.kind].level < 3) {
       head.append(button('Relier la sortie', () => {
-        logic.wiring = g.id;
-        this.render();
+        logic.beginWiring(g);
       }));
     }
     this.root.append(head);
@@ -342,8 +336,8 @@ export class LogicPanel {
     const logic = this.editor.logic;
     const c = logic.recording!.clone;
     this.root.append(hint(c
-      ? 'Déplacez l’objet, ajustez sa pose ou ouvrez Ciel pour modifier la lumière.'
-      : 'Ouvrez Ciel et modifiez la lumière, le brouillard ou le vent.'));
+      ? 'Déplacez l’objet, ajustez sa pose ou ouvrez Réglages → Ciel et lumière pour modifier la lumière.'
+      : 'Ouvrez Réglages → Ciel et lumière et modifiez la lumière, le brouillard ou le vent.'));
     if (c) {
       const preview = () => logic.previewRecording();
       const tint = el('input');
@@ -360,9 +354,8 @@ export class LogicPanel {
       };
       this.root.append(
         vector('Position enregistrée', c.position, (i, x) => { c.position[i] = x; preview(); }),
-        row('Orientation (°)', numeric(c.rotationY * 180 / Math.PI, x => {
-          c.rotationY = x * Math.PI / 180; preview();
-        }, -360, 360, 5)),
+        vector('Orientation (°)', ROTATION_FIELDS.map(axis => (c[axis] ?? 0) * 180 / Math.PI) as Point3,
+          (i, value) => { c[ROTATION_FIELDS[i]] = value * Math.PI / 180; preview(); }, -360, 360, .1),
         row('Échelle', numeric(c.scale, x => { c.scale = x; preview(); }, 0.2, 3.5)),
         row('Couleur', tint), row('Teinte (%)', amount)
       );

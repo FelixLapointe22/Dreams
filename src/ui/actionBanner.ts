@@ -1,0 +1,70 @@
+import type { DreamsEditorController } from '../editor/editorController';
+import { PORTS } from '../logic/logicTypes';
+import { byId } from './controls';
+
+export function bindActionBanner(editor: DreamsEditorController): () => void {
+  const { logic } = editor;
+  const root = byId('action-banner');
+  const title = byId('action-title');
+  const choices = byId('action-choices', 'select');
+  choices.onchange = () => logic.chooseOverlap(choices.value);
+  const cancel = byId('action-cancel');
+  const confirm = byId('action-confirm');
+  const mute = byId('action-mute');
+  mute.onclick = () => byId('play-mute-btn').click();
+  const resize = new ResizeObserver(() => {
+    byId('app').style.setProperty('--banner-height', root.offsetHeight + 'px');
+  });
+  resize.observe(root);
+  editor.signal.addEventListener('abort', () => resize.disconnect(), { once: true });
+
+  function show(text: string, back: string, discard: () => void, action?: string, accept?: () => void): void {
+    title.textContent = text;
+    cancel.textContent = back;
+    cancel.onclick = discard;
+    confirm.hidden = !action;
+    confirm.textContent = action ?? '';
+    confirm.onclick = accept ?? null;
+    root.hidden = false;
+  }
+
+  return () => {
+    mute.hidden = !logic.testing;
+    choices.hidden = !logic.overlaps.length;
+    const placement = editor.pendingPlacement;
+    if (placement) {
+      const cancel = () => editor.resolvePlacement(false);
+      const commit = () => editor.resolvePlacement(true);
+      if (editor.awaitingSecondPoint) {
+        show('Touchez le second point', 'Annuler', cancel);
+      } else if (placement.kind === 'stamp') {
+        const n = placement.preview.length;
+        const text = n < placement.requested ? n + ' sur ' + placement.requested + ' · Limite de la scène'
+          : n === 1 ? 'Un objet' : n + ' copies';
+        show(text, 'Annuler', cancel, n ? 'Poser' + (n > 1 ? ' ' + n : '') : undefined, commit);
+      } else {
+        show('Empreinte', 'Annuler', cancel, editor.brush.op === 'sub' ? 'Creuser' : 'Poser', commit);
+      }
+    } else if (logic.recording) {
+      show('Enregistrement de pose', 'Annuler', () => logic.finishRecording(false),
+        'Valider la pose', () => logic.finishRecording(true));
+    } else if (logic.testing) {
+      mute.textContent = byId('play-mute-btn').textContent;
+      show('Test en cours', 'Arrêter', () => logic.stop(),
+        editor.guides.pauseEffects ? 'Reprendre' : 'Pause', () => byId('guide-pause-btn').click());
+    } else if (logic.overlaps.length) {
+      choices.replaceChildren(new Option('Choisir…', ''), ...logic.overlaps.map(({ gadget }) => {
+        const index = logic.graph.gadgets.indexOf(gadget) + 1;
+        return new Option(PORTS[gadget.kind].label + ' ' + index, gadget.id);
+      }));
+      show(logic.wiring ? 'Plusieurs destinations' : 'Gadgets superposés', 'Annuler', () => logic.chooseOverlap());
+    } else if (logic.wiring || logic.choosingSource) {
+      show(logic.wiring ? 'Choisissez la destination' : 'Choisissez la source',
+        'Annuler le fil', () => logic.select(logic.selectedId));
+    } else if (logic.placing) {
+      show('Touchez la scène pour placer le gadget', 'Annuler', () => logic.select(logic.selectedId));
+    } else {
+      root.hidden = true;
+    }
+  };
+}

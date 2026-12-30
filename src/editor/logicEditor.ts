@@ -7,7 +7,7 @@ import {
 } from '../logic/logicTypes';
 import { WorldMarkers } from '../logic/worldMarkers';
 import type { WireRenderer } from '../logic/wireRenderer';
-import type { AtmosphereSettings, PlacedCloneInstance } from '../types';
+import { ROTATION_FIELDS, type AtmosphereSettings, type PlacedCloneInstance } from '../types';
 import type { DreamsEditorController } from './editorController';
 
 interface Recording {
@@ -21,6 +21,7 @@ interface Drag {
   plane: THREE.Plane;
   offset: THREE.Vector3;
   moved: boolean;
+  original: Point3;
 }
 
 /** Authoring and session transitions. Only committed edits enter the scene history. */
@@ -31,7 +32,10 @@ export class LogicEditor {
   readonly audio = new WebAudioEngine();
   graph: LogicGraph = { gadgets: [], wires: [] };
   selectedId: string | null = null;
+  activeKind: GadgetKind = 'trigger';
   placing: GadgetKind | null = null;
+  overlaps: ReturnType<WireRenderer['pick']> = [];
+  choosingSource = false;
   wiring: string | null = null;
   recording: Recording | null = null;
   engine: LogicEngine | null = null;
@@ -40,6 +44,8 @@ export class LogicEditor {
   private readonly editor: DreamsEditorController;
   private spawn: Point3 = [0, 0, 0];
   private drag: Drag | null = null;
+  private previousPause = false;
+  private probe: THREE.Vector3 | null = null;
 
   constructor(editor: DreamsEditorController) {
     this.editor = editor;
@@ -81,7 +87,22 @@ export class LogicEditor {
     this.wires = wires;
   }
 
+  /** A pinch can start after a tool already selected or placed a gadget.
+   * Preserve the user's tool alongside the transactional scene data. */
+  preserveTool(): () => void {
+    const { selectedId, placing, wiring, choosingSource } = this;
+    return () => {
+      this.selectedId = selectedId;
+      this.placing = placing;
+      this.wiring = wiring;
+      this.choosingSource = choosingSource;
+      this.rebuildView();
+    };
+  }
+
   cancelTool(): void {
+    this.overlaps = [];
+    this.choosingSource = false;
     this.placing = this.wiring = this.drag = null;
     if (this.recording) this.finishRecording(false);
     if (this.testing) this.stop();
@@ -97,7 +118,37 @@ export class LogicEditor {
     this.editor.refreshUi();
   }
 
+  beginAdding(kind: GadgetKind): void {
+    if (this.engine || this.recording) return;
+    this.overlaps = [];
+    this.choosingSource = false;
+    this.wiring = null;
+    this.placing = this.activeKind = kind;
+    this.editor.refreshUi();
+  }
+
+  beginWiring(from?: LogicGadget): void {
+    if (this.engine || this.recording) return;
+    if (from && !this.graph.gadgets.some(to => canConnect(this.graph, from, to))) {
+      this.editor.onMessage?.('Aucune destination disponible pour cette sortie.');
+      return;
+    }
+    this.overlaps = [];
+    this.placing = null;
+    this.choosingSource = !from;
+    this.selectedId = this.wiring = from?.id ?? null;
+    this.refresh();
+  }
+
+  toggleTest(): void {
+    if (this.testing) this.stop();
+    else if (!this.graph.gadgets.length) this.editor.onMessage?.('Ajoutez un gadget avant de tester.');
+    else if (!this.recording && !this.editor.puppet.isPossessed) this.start();
+  }
+
   select(id: string | null): void {
+    this.overlaps = [];
+    this.choosingSource = false;
     this.selectedId = id;
     this.placing = this.wiring = null;
     this.refresh();
@@ -110,9 +161,13 @@ export class LogicEditor {
     this.refresh();
   }
 
-  removeSelected(): void {
-    const id = this.selectedId;
-    if (!id) return;
+  async removeSelected(): Promise<void> {
+    const gadget = this.selected;
+    if (!gadget || this.engine || this.recording) return;
+    const { id } = gadget;
+    const count = this.graph.wires.filter(w => w.from === id || w.to === id).length;
+    if (count && !await this.editor.confirmRemoval?.('gadget', count)) return;
+    if (this.editor.signal.aborted || this.selected !== gadget) return;
     this.edit(() => {
       this.graph.gadgets = this.graph.gadgets.filter(g => g.id !== id);
       this.graph.wires = this.graph.wires.filter(w => w.from !== id && w.to !== id);
@@ -130,7 +185,11 @@ export class LogicEditor {
   }
 
   connect(from: LogicGadget, to: LogicGadget): void {
-    if (!canConnect(this.graph, from, to)) return;
+    if (!canConnect(this.graph, from, to)) {
+      const duplicate = this.graph.wires.some(w => w.from === from.id && w.to === to.id);
+      this.editor.onMessage?.(duplicate ? 'Ces boîtiers sont déjà reliés.' : 'Choisissez une destination de niveau supérieur.');
+      return;
+    }
     this.edit(() => {
       this.graph.wires.push({ from: from.id, output: 'signal', to: to.id, input: 'power', weight: 1 });
       this.selectedId = to.id;
@@ -138,7 +197,34 @@ export class LogicEditor {
     });
   }
 
-  pointerDown(raycaster: THREE.Raycaster, cursor: THREE.Vector3, vertical: boolean): void {
+  chooseOverlap(id?: string): void {
+    const hit = this.overlaps.find(item => item.gadget.id === id);
+    this.overlaps = [];
+    if (hit) this.activate(hit);
+    this.editor.refreshUi();
+  }
+
+  /** Returns a draggable gadget only for direct selection on its body. */
+  private activate({ gadget, output }: { gadget: LogicGadget; output: boolean }): LogicGadget | undefined {
+    const source = this.graph.gadgets.find(g => g.id === this.wiring);
+    if (this.choosingSource) this.beginWiring(gadget);
+    else if (source) {
+      if (source === gadget) this.select(source.id);
+      else this.connect(source, gadget);
+    } else {
+      this.select(gadget.id);
+      if (!output) return gadget;
+      this.beginWiring(gadget);
+    }
+    return undefined;
+  }
+
+  pointerDown(raycaster: THREE.Raycaster, cursor: THREE.Vector3, vertical: boolean, touch: boolean): void {
+    this.overlaps = [];
+    if (this.testing) {
+      this.probe = cursor.clone();
+      return;
+    }
     const ray = raycaster.ray;
     let target: Drag['target'] | undefined;
     if (this.recording) {
@@ -156,32 +242,28 @@ export class LogicEditor {
       });
       return;
     } else {
-      if (!this.wires) return;
-      const hit = this.wires.pick(raycaster);
-      if (!hit || this.testing) {
-        this.select(hit?.gadget.id ?? null);
+      if (!this.wires || this.testing) return;
+      const hits = this.wires.pick(raycaster, touch || !!this.wiring || this.choosingSource);
+      if (!hits.length) {
+        if (!this.wiring && !this.choosingSource) this.select(null);
         return;
       }
       const source = this.graph.gadgets.find(g => g.id === this.wiring);
-      if (source) {
-        if (source === hit.gadget) this.select(source.id);
-        else this.connect(source, hit.gadget);
+      const valid = source ? hits.filter(h => canConnect(this.graph, source, h.gadget)) : hits;
+      const choices = valid.length ? valid : hits;
+      if (choices.length > 1) {
+        this.overlaps = choices;
         return;
       }
-      this.select(hit.gadget.id);
-      if (hit.output) {
-        this.wiring = hit.gadget.id;
-        this.editor.refreshUi();
-        return;
-      }
-      target = hit.gadget;
+      target = this.activate(choices[0]);
+      if (!target) return;
     }
 
     const point = new THREE.Vector3(...target.position);
     const normal = vertical ? this.editor.camera.getWorldDirection(new THREE.Vector3()) : new THREE.Vector3(0, 1, 0);
     const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, point);
     const hit = ray.intersectPlane(plane, new THREE.Vector3());
-    if (hit) this.drag = { target, plane, offset: point.sub(hit), moved: false };
+    if (hit) this.drag = { target, plane, offset: point.sub(hit), moved: false, original: [...target.position] };
   }
 
   pointerMove(ray: THREE.Ray): void {
@@ -197,7 +279,12 @@ export class LogicEditor {
     if (this.recording) this.previewRecording();
   }
 
-  pointerUp(): void {
+  pointerUp(cancel = false): void {
+    if (cancel) this.overlaps = [];
+    if (this.drag?.moved && cancel && this.recording) {
+      this.drag.target.position = this.drag.original;
+      this.previewRecording();
+    }
     if (this.drag?.moved) this.editor.refreshUi();
     this.drag = null;
   }
@@ -240,7 +327,9 @@ export class LogicEditor {
       if (rest && clone) {
         if (clone.position.some((n, i) => n !== rest.position[i])) pose.position = [...clone.position];
         if (clone.scale !== rest.scale) pose.scale = clone.scale;
-        if (clone.rotationY !== rest.rotationY) pose.rotationY = clone.rotationY;
+        for (const axis of ROTATION_FIELDS) {
+          if ((clone[axis] ?? 0) !== (rest[axis] ?? 0)) pose[axis] = clone[axis] ?? 0;
+        }
         if (clone.tintHex !== rest.tintHex) pose.tintHex = clone.tintHex;
         if (clone.tintAmount !== rest.tintAmount) pose.tintAmount = clone.tintAmount;
       }
@@ -257,6 +346,8 @@ export class LogicEditor {
   start(): void {
     this.cancelTool();
     const { assembly, atmosphere, puppet } = this.editor;
+    this.previousPause = this.editor.guides.pauseEffects;
+    this.editor.guides.pauseEffects = false;
     this.spawn = puppet.spawnPoint.toArray();
     this.engine = new LogicEngine(this.graph, assembly.getClones(), atmosphere);
     assembly.setMotionTargets(this.engine.targets);
@@ -269,6 +360,8 @@ export class LogicEditor {
     this.audio.stop();
     if (!this.engine) return;
     this.engine = null;
+    this.probe = null;
+    this.editor.guides.pauseEffects = this.previousPause;
     this.editor.assembly.setMotionTargets();
     this.editor.puppet.setSpawnPoint(...this.spawn);
     this.editor.syncAllStaticSplats();
@@ -279,9 +372,10 @@ export class LogicEditor {
   update(dt: number, cursor: THREE.Vector3, time: number, pointerInside: boolean): void {
     const { puppet, camera, assembly, splats, sdf, guides, renderer, brush } = this.editor;
     const engine = this.engine;
-    if (engine && (!guides.pauseEffects || puppet.isPossessed)) {
+    if (engine && !puppet.paused && (!guides.pauseEffects || puppet.isPossessed)) {
       const playing = puppet.isPossessed;
-      const pos = playing ? puppet.position : pointerInside ? cursor : puppet.spawnPoint;
+      if (pointerInside && this.probe) this.probe.copy(cursor);
+      const pos = playing ? puppet.position : pointerInside ? cursor : this.probe ?? puppet.spawnPoint;
       engine.clock.advance(dt, () => {
         if (engine !== this.engine) return;
         for (const event of engine.stepLogic([pos.x, pos.y + 0.45, pos.z])) {
@@ -316,7 +410,7 @@ export class LogicEditor {
     const show = brush.mode === 'logic' && !puppet.isPossessed && !this.recording;
     this.markers.update(time, this.engine);
     this.wires?.update(camera, renderer.domElement.clientHeight, time, this.engine, show,
-      this.selectedId, this.wiring, cursor, this.testing && pointerInside);
+      this.selectedId, this.wiring, this.probe ?? cursor, this.testing && (pointerInside || !!this.probe));
     if (engine) this.audio.follow(camera);
   }
 }

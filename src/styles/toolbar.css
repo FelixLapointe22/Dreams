@@ -1,232 +1,99 @@
-/* Top Atelier Bar */
+/* Dimensions de la planche iPad. Les cibles débordent des capsules de 36 px. */
 #studio-topbar {
-  position: fixed;
-  top: 12px;
-  left: 12px;
-  right: 12px;
-  z-index: 22;
+  position: absolute;
+  z-index: 3;
+  top: var(--top);
+  left: var(--left);
+  right: var(--right);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 6px 11px;
-  background: var(--surface-panel);
-  backdrop-filter: blur(18px) saturate(130%);
-  -webkit-backdrop-filter: blur(18px) saturate(130%);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-panel);
+  pointer-events: none;
 }
-
-.brand-cluster {
+.cluster { display: flex; gap: 12px; align-items: center; }
+.cluster:last-child { gap: 16px; }
+#studio-topbar .floating {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  justify-content: center;
+  height: 36px;
+  min-height: 36px;
+  pointer-events: auto;
+}
+#studio-topbar button.floating::after { content: ""; position: absolute; inset: -4px 0; }
+#project-btn { padding: 0 11px; width: 200px; font-size: 15px; }
+#project-btn .comet { width: 27px; height: 27px; stroke: none; }
+#project-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#project-btn svg:last-child { width: 16px; }
+#project-btn[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+#history button { border-radius: 50%; }
+#studio-topbar #settings-btn { height: 40px; }
+#settings-btn[aria-expanded=true] { color: var(--accent); }
+
+#possess-play-btn, #unpossess-btn { width: 104px; font-weight: 650; }
+#possess-play-btn {
+  color: #141c2f;
+  background: linear-gradient(160deg, #ffc581, #ffac6b);
+  box-shadow: inset 0 1px 1px #fff8, inset 0 -2px 0 #c06a36, 0 6px 14px #43315635;
+}
+#possess-play-btn svg, #unpossess-btn svg { width: 18px; }
+.playing #studio-topbar { justify-content: flex-end; }
+
+#touch-mode { padding: 0 3px; }
+@media (min-width: 800px) {
+  #studio-topbar #touch-mode { position: absolute; left: 50%; transform: translateX(-50%); }
+}
+#touch-mode button { font-size: 14px; position: relative; padding: 0 12px; }
+#touch-mode [aria-pressed=true] { color: var(--ink); }
+#touch-mode [aria-pressed=true]::before {
+  position: absolute;
+  content: "";
+  inset: 7px 0;
+  background: var(--peach);
+  border-radius: 18px;
+  z-index: -1;
 }
 
-.brand-mark {
-  width: 26px;
-  height: 26px;
-  flex-shrink: 0;
-}
-
-.brand-titles {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-  flex-shrink: 0;
-}
-
-.brand-titles h1 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  color: var(--text-primary);
-}
-
-#preset-select {
-  width: 166px;
-  padding: 5px 7px;
-  font-family: var(--font-sans);
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--text-primary);
-  background-color: var(--surface-control);
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  text-overflow: ellipsis;
-  cursor: pointer;
-  outline: none;
-  transition: background-color 140ms ease;
-}
-
-#preset-select:hover {
-  background-color: var(--surface-control-hover);
-}
-
-/* Mode Switcher */
-.mode-switcher {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  flex-shrink: 0;
-  background: #0d122099;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-}
-
-.mode-tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 7px 10px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
-}
-
-.mode-tab:hover {
-  color: var(--text-primary);
-  background: hsla(36, 20%, 85%, 0.05);
-}
-
-.mode-tab.active[data-mode='sculpt'] {
-  background: var(--accent-clay-soft);
-  color: hsl(28, 92%, 74%);
-}
-
-.mode-tab.active[data-mode='paint'] {
-  background: var(--accent-sage-soft);
-  color: hsl(164, 72%, 68%);
-}
-
-.mode-tab.active[data-mode='coat'] {
-  background: var(--accent-ochre-soft);
-  color: hsl(40, 92%, 74%);
-}
-
-.mode-tab.active[data-mode='effects'] {
-  background: var(--accent-sky-soft);
-  color: hsl(198, 86%, 75%);
-}
-
-.mode-tab.active[data-mode='assembly'] {
-  background: var(--accent-olive-soft);
-  color: hsl(88, 75%, 74%);
-}
-
-/* Possess / Play CTA Button */
-.possess-cta-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 30px;
-  padding: 0 10px;
-  border: 1px solid hsla(35, 85%, 65%, 0.28);
-  border-radius: var(--radius-sm);
-  background: #ffaf72;
-  color: #25170e;
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 2px 10px hsla(24, 80%, 45%, 0.28);
-  transition: transform 110ms ease, filter 130ms ease;
-}
-
-.possess-cta-btn svg {
-  width: 13px;
-  height: 13px;
-}
-
-.possess-cta-btn kbd {
-  display: none;
-}
-
-.possess-cta-btn:hover {
-  filter: brightness(1.1);
-  transform: translateY(-0.5px);
-}
-
-.possess-cta-btn.playing {
-  color: var(--text-primary);
-  background: linear-gradient(180deg, hsl(166, 56%, 38%), hsl(168, 60%, 29%));
-  border-color: hsla(165, 70%, 65%, 0.3);
-  box-shadow: 0 2px 10px hsla(166, 60%, 38%, 0.3);
-}
-
-/* Guides & Actions Cluster */
-.guides-cluster,
-.edit-toolbar-sub {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
-}
-
-.kaleido-combo {
-  display: inline-flex;
-  align-items: center;
-}
-
-.kaleido-combo .chip-btn {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
-#kaleido-count-input {
-  width: 31px;
-  height: 29px;
-  padding: 0 2px;
-  border: 1px solid var(--border-subtle);
-  border-left: none;
-  border-top-right-radius: var(--radius-sm);
-  border-bottom-right-radius: var(--radius-sm);
-  background: var(--bg-canvas);
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 11px;
-  text-align: center;
-  outline: none;
-}
-
-.toolbar-divider {
-  width: 1px;
-  height: 18px;
-  background: var(--border-strong);
-  margin: 0 2px;
-}
-
-.mobile-only {
-  display: none;
-}
-
-#guide-menu {
-  position: fixed;
-  inset: var(--below-toolbar, 76px) 14px auto auto;
-  margin: 0;
-  padding: 10px;
-  background: var(--surface-elevated);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-panel);
-}
-#guide-menu:popover-open {
+#editor-mode-nav {
   display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 6px;
+  bottom: var(--bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px 5px;
+  gap: 2px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  width: min(512px, 100% - var(--left) - var(--right));
+  background: linear-gradient(#252e42, #1a2234 61%, #171e2f);
 }
-#guide-menu .chip-btn {
-  flex: 1;
+.mode-tab {
+  flex-direction: column;
+  gap: 0;
+  height: 60px;
+  min-width: 0;
+  border-radius: 19px;
+  line-height: 1.15;
+  font-size: 13px;
+}
+
+/* Only the six pieces of icon art are sampled. The labels, states and
+   touch areas remain separate native controls, as in docs/UI-v2. */
+.mode-tab i {
+  width: 64px;
+  height: 45px;
+  flex: none;
+  margin: -5px 0 -4px;
+  transform: scale(.78);
+  background: url("../assets/atelier-ipad.png") var(--x) -918px / 1501px 1048px no-repeat;
+  mask-image: radial-gradient(ellipse 54% 58%, #000 76%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 54% 58%, #000 76%, transparent 100%);
+  pointer-events: none;
+}
+.mode-tab span { width: 94%; padding: 3px 0 4px; border-radius: 15px; }
+.mode-tab[aria-pressed=true] span { background: var(--tint); color: var(--accent); font-weight: 650; }
+.mode-tab[aria-expanded=true] span { background: var(--peach); color: var(--ink); }
+
+@media (hover: hover) {
+  .mode-tab:hover i { transform: translateY(-2px) scale(.82); }
+  #history button:hover:not(:disabled) { background-color: #3a455c; }
 }

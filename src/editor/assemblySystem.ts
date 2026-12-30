@@ -1,12 +1,18 @@
 import * as THREE from 'three';
+import { writePaintSplats } from '../splats/paintSplats.ts';
+import { pickStroke } from '../splats/paintBounds.ts';
+import { compileObject, type CompiledObject } from './objectGeometry.ts';
+import { rotationMatrix, sameRotation } from './instanceRotation.ts';
 import { Field } from '../splats/layout.ts';
 import { SdfEngine } from '../sdf/sdfEngine.ts';
 import { sampleGrid, type ScanAsset } from '../io/scanCollision.ts';
 import {
   SPLAT_STRIDE,
+  ROTATION_FIELDS,
   type CloneReuse,
   type ElementBlueprint,
   type ElementCatalogId,
+  type ObjectSource,
   type PlacedCloneInstance,
   type SplatBufferChunk,
 } from '../types.ts';
@@ -18,7 +24,11 @@ interface CachedBlueprint {
   blueprint: ElementBlueprint;
   sdf: Pick<SdfEngine, 'evaluateDistance'>;
   localSplats: Float32Array;
-  splatCount: number;
+  baseSplatCount: number;
+}
+
+function splatCountFor(entry: CachedBlueprint, decorated = false): number {
+  return decorated ? entry.localSplats.length / SPLAT_STRIDE : entry.baseSplatCount;
 }
 
 interface PackedClone {
@@ -29,7 +39,7 @@ interface PackedClone {
 }
 
 function matchesPose(previous: PlacedCloneInstance, next: PlacedCloneInstance): boolean {
-  return previous.scale === next.scale && previous.rotationY === next.rotationY &&
+  return previous.decorated === next.decorated && previous.scale === next.scale && sameRotation(previous, next) &&
     previous.tintHex === next.tintHex && previous.tintAmount === next.tintAmount &&
     previous.position.every((value, i) => value === next.position[i]);
 }
@@ -37,9 +47,12 @@ function matchesPose(previous: PlacedCloneInstance, next: PlacedCloneInstance): 
 /** Instances share source splats and a local distance field. Animation overrides
  * the live transform without changing the authored placement. */
 export class AssemblySystem {
+  private readonly basis = new THREE.Matrix4();
   private readonly packed: PackedClone[] = [];
   private cache = new Map<ElementCatalogId, CachedBlueprint>();
   private assets: readonly ScanAsset[] = [];
+  private models: readonly ObjectSource[] = [];
+  private personal = new Map<ElementCatalogId, CompiledObject>();
   private elements: ElementBlueprint[] = ELEMENT_CATALOG;
   private clones: PlacedCloneInstance[] = [];
   private animated = new Map<string, PlacedCloneInstance>();
@@ -52,25 +65,29 @@ export class AssemblySystem {
   private prewarmCatalog(): void {
     for (const bp of ELEMENT_CATALOG) {
       const sdf = new SdfEngine();
-      sdf.setDetail(1.12);
-      sdf.setPrimitives(bp.primitives);
+      // Keep reusable models at their fixed 16 cells per brick, independent of scene detail.
+      sdf.setPrimitives(bp.primitives, 0.5);
 
       const chunks: SplatBufferChunk[] = Array.from(sdf.getBrickChunks());
       let total = 0;
       for (const c of chunks) total += c.count;
 
-      const merged = new Float32Array(total * SPLAT_STRIDE);
+      // A shared suffix follows the same transforms and tint as the solid, without adding collisions.
+      const ornaments = bp.ornaments ?? [];
+      const size = ornaments.reduce((count, stroke) => count + stroke.samples.length, total);
+      const merged = new Float32Array(size * SPLAT_STRIDE);
       let offset = 0;
       for (const c of chunks) {
         merged.set(c.data.subarray(0, c.count * SPLAT_STRIDE), offset);
         offset += c.count * SPLAT_STRIDE;
       }
 
+      writePaintSplats(merged, total, size, ornaments, null);
       this.cache.set(bp.id, {
         blueprint: bp,
         sdf: sdf.snapshot(),
         localSplats: merged,
-        splatCount: total,
+        baseSplatCount: total,
       });
     }
   }
@@ -87,34 +104,84 @@ export class AssemblySystem {
     return this.assets;
   }
 
+  get objects(): readonly ObjectSource[] { return this.models; }
+
+  object(id: ElementCatalogId): CompiledObject | undefined {
+    return this.personal.get(id);
+  }
+
+  /** Project a bounded sample of the actual silhouette. Projecting the eight
+   * corners of a local box puts the grips far outside tilted or thin models. */
+  screenBounds(clone: PlacedCloneInstance, viewProjection: THREE.Matrix4): THREE.Box2 {
+    const box = new THREE.Box2();
+    const entry = this.cache.get(clone.blueprintId);
+    if (!entry) return box;
+    const world = rotationMatrix(clone)
+      .scale(new THREE.Vector3().setScalar(clone.scale)).setPosition(...clone.position);
+    const matrix = world.premultiply(viewProjection);
+    const count = splatCountFor(entry, clone.decorated);
+    const stride = Math.max(1, Math.ceil(count / 1024));
+    const point = new THREE.Vector3(), xy = new THREE.Vector2();
+    for (let i = 0; i < count; i += stride) {
+      point.fromArray(entry.localSplats, i * SPLAT_STRIDE + Field.x).applyMatrix4(matrix);
+      if (point.z >= -1 && point.z <= 1) box.expandByPoint(xy.set(point.x, point.y));
+    }
+    return box;
+  }
+
+  private rebuildCatalog(): void {
+    this.elements = [
+      ...ELEMENT_CATALOG,
+      ...this.assets.map(scan => this.cache.get(scan.id)!.blueprint),
+      ...this.models.map(source => this.personal.get(source.id)!.blueprint),
+    ];
+  }
+
+  /** Compile once per edition, before replacing anything in the live scene.
+   * History holds the source records, not old meshes or collision fields. */
+  setObjects(sources: readonly ObjectSource[], prepared?: CompiledObject): void {
+    if (this.models === sources) return;
+    const next = new Map<ElementCatalogId, CompiledObject>();
+    for (const source of sources) {
+      const old = this.personal.get(source.id);
+      const compiled = old?.source === source ? old : prepared?.source === source ? prepared : compileObject(source);
+      next.set(source.id, compiled);
+    }
+    for (const id of this.personal.keys()) this.cache.delete(id);
+    for (const [id, entry] of next) this.cache.set(id, entry);
+    this.personal = next;
+    this.models = sources;
+    this.rebuildCatalog();
+  }
+
   /** Immutable source arrays and collision grids are shared by clones and undo states. */
   public setScans(scans: readonly ScanAsset[]): void {
     if (this.assets === scans) return;
     for (const scan of this.assets) this.cache.delete(scan.id);
     this.assets = scans;
-    this.elements = [...ELEMENT_CATALOG];
     for (const scan of scans) {
       const count = scan.data.length / SPLAT_STRIDE;
       const blueprint: ElementBlueprint = {
         id: scan.id, name: scan.name, boundingRadius: scan.radius,
         subtitle: 'Scan · ' + count.toLocaleString('fr-FR') + ' splats', primitives: [],
       };
-      this.elements.push(blueprint);
       this.cache.set(scan.id, {
-        blueprint, localSplats: scan.data, splatCount: count,
+        blueprint, localSplats: scan.data, baseSplatCount: count,
         sdf: { evaluateDistance: (x, y, z) => sampleGrid(scan.grid, x, y, z) },
       });
     }
+    this.rebuildCatalog();
   }
 
-  public splatCost(id: ElementCatalogId): number {
-    return this.cache.get(id)?.splatCount ?? 0;
+  public splatCost(id: ElementCatalogId, decorated = false): number {
+    const entry = this.cache.get(id);
+    return entry ? splatCountFor(entry, decorated) : 0;
   }
 
   public totalSplatCost(preview: readonly PlacedCloneInstance[] | null = null): number {
     let count = 0;
-    for (const clone of this.clones) count += this.splatCost(clone.blueprintId);
-    if (preview) for (const clone of preview) count += this.splatCost(clone.blueprintId);
+    for (const clone of this.clones) count += this.splatCost(clone.blueprintId, clone.decorated);
+    if (preview) for (const clone of preview) count += this.splatCost(clone.blueprintId, clone.decorated);
     return count;
   }
 
@@ -178,26 +245,30 @@ export class AssemblySystem {
 
     for (const [id, c] of this.animated) {
       const next = targets.get(id)!;
-      const [x, y, z] = c.position;
-      const angle = (next.rotationY - c.rotationY) * fraction;
+      const supporting = feet && id === contact.id ? feet : null;
+      if (supporting) {
+        supporting.x -= c.position[0];
+        supporting.y -= c.position[1];
+        supporting.z -= c.position[2];
+        supporting.applyMatrix4(rotationMatrix(c, this.basis).transpose());
+      }
       const scale = THREE.MathUtils.lerp(c.scale, next.scale, fraction);
       const ratio = scale / c.scale;
       for (let i = 0; i < 3; i++) {
         c.position[i] = THREE.MathUtils.lerp(c.position[i], next.position[i], fraction);
       }
-      c.rotationY += angle;
+      for (const axis of ROTATION_FIELDS) {
+        if (c[axis] === undefined && next[axis] === undefined) continue;
+        c[axis] = THREE.MathUtils.lerp(c[axis] ?? 0, next[axis] ?? 0, fraction);
+      }
       c.scale = scale;
       c.tintHex = next.tintHex;
       c.tintAmount = next.tintAmount;
-      if (feet && id === contact.id) {
-        // Same XZ rotation convention as the splat writer and inverse SDF transform.
-        const dx = (feet.x - x) * ratio, dz = (feet.z - z) * ratio;
-        const cos = Math.cos(angle), sin = Math.sin(angle);
-        feet.set(
-          c.position[0] + dx * cos - dz * sin,
-          c.position[1] + (feet.y - y) * ratio,
-          c.position[2] + dx * sin + dz * cos
-        );
+      if (supporting) {
+        supporting.multiplyScalar(ratio).applyMatrix4(rotationMatrix(c, this.basis));
+        supporting.x += c.position[0];
+        supporting.y += c.position[1];
+        supporting.z += c.position[2];
       }
     }
   }
@@ -224,11 +295,11 @@ export class AssemblySystem {
         continue;
       }
 
-      const cosY = Math.cos(-inst.rotationY);
-      const sinY = Math.sin(-inst.rotationY);
-      const lx = (dx * cosY - dz * sinY) / s;
-      const ly = dy / s;
-      const lz = (dx * sinY + dz * cosY) / s;
+      // Dot with the three orthonormal world axes to invert the rotation.
+      const m = rotationMatrix(inst, this.basis).elements;
+      const lx = (dx * m[0] + dy * m[1] + dz * m[2]) / s;
+      const ly = (dx * m[4] + dy * m[5] + dz * m[6]) / s;
+      const lz = (dx * m[8] + dy * m[9] + dz * m[10]) / s;
 
       const dLocal = entry.sdf.evaluateDistance(lx, ly, lz) * s;
       if (dLocal < bestD) {
@@ -264,13 +335,33 @@ export class AssemblySystem {
       const entry = this.cache.get(inst.blueprintId);
       if (!entry) continue;
       const s = Math.max(0.15, inst.scale);
+      const custom = this.personal.get(inst.blueprintId);
+      if (custom) {
+        // The anchor of an asymmetric model can be far from its centre.
+        const inverse = rotationMatrix(inst, this.basis).transpose();
+        const local = origin.clone().sub(new THREE.Vector3(...inst.position)).applyMatrix4(inverse).divideScalar(s);
+        const ray = new THREE.Ray(local, dir.clone().applyMatrix4(inverse));
+        let near = bestT / s;
+        if (ray.intersectsBox(custom.bounds)) {
+          const hit = custom.sdf.raycast(local, ray.direction, near);
+          if (hit.hit) near = hit.distance;
+        }
+        const paint = pickStroke(ray, custom.source.paintStrokes, near);
+        if (paint || near < bestT / s) {
+          bestT = (paint?.distance ?? near) * s;
+          bestClone = base;
+        }
+        continue;
+      }
       const scan = inst.blueprintId.startsWith('scan-');
       const r = entry.blueprint.boundingRadius * s * (scan ? 1 : 0.92);
 
-      // Center of bounding sphere is slightly above base pivot
-      const cx = inst.position[0];
-      const cy = inst.position[1] + (scan ? 0 : r * 0.45);
-      const cz = inst.position[2];
+      // The center of a catalog model follows its local up axis.
+      const basis = rotationMatrix(inst, this.basis).elements;
+      const lift = scan ? 0 : r * .45;
+      const cx = inst.position[0] + basis[4] * lift;
+      const cy = inst.position[1] + basis[5] * lift;
+      const cz = inst.position[2] + basis[6] * lift;
 
       const ocx = cx - origin.x;
       const ocy = cy - origin.y;
@@ -299,10 +390,13 @@ export class AssemblySystem {
     scaleStep: number,
     spinStepDeg: number,
     tintHex: string,
-    tintAmount: number
+    tintAmount: number,
+    rotationX = 0,
+    rotationZ = 0,
   ): PlacedCloneInstance[] {
     const n = Math.max(1, Math.min(12, Math.round(count)));
     const out: PlacedCloneInstance[] = [];
+    const tilt = rotationX || rotationZ ? { rotationX, rotationZ } : {};
 
     if (n === 1 || startPos.distanceToSquared(endPos) < 0.0025) {
       out.push({
@@ -310,6 +404,7 @@ export class AssemblySystem {
         blueprintId,
         position: [startPos.x, startPos.y, startPos.z],
         rotationY: baseRotationY,
+        ...tilt,
         scale: baseScale,
         tintHex,
         tintAmount,
@@ -333,6 +428,7 @@ export class AssemblySystem {
         blueprintId,
         position: [px, py, pz],
         rotationY: rot,
+        ...tilt,
         scale: s,
         tintHex,
         tintAmount,
@@ -350,6 +446,7 @@ export class AssemblySystem {
     motionOnly = false,
     highlight = true,
     retained?: CloneReuse,
+    draft?: PlacedCloneInstance,
   ): number {
     // Only the live renderer supplies a retained range. Exports use an
     // independent buffer, and moving objects invalidate the stored poses.
@@ -362,18 +459,18 @@ export class AssemblySystem {
       for (let cIdx = 0; cIdx < list.length; cIdx++) {
         if (cursor >= maxSplats) break;
         const animated = this.animated.get(list[cIdx].id);
-        const inst = animated ?? list[cIdx];
+        const inst = animated ?? (draft?.id === list[cIdx].id ? draft : list[cIdx]);
         const entry = this.cache.get(inst.blueprintId);
         if (!entry) continue;
+        const count = splatCountFor(entry, inst.decorated);
         if (motionOnly && !animated) {
-          const kept = Math.min(entry.splatCount, maxSplats - cursor);
+          const kept = Math.min(count, maxSplats - cursor);
           retained?.keep(cursor, kept);
           cursor += kept;
           continue;
         }
 
         const src = entry.localSplats;
-        const count = entry.splatCount;
         const isSelected = highlight && !isPreview && inst.id === this.selectedCloneId;
         if (!isPreview && retained !== undefined) {
           const previous = this.packed[cIdx];
@@ -388,8 +485,7 @@ export class AssemblySystem {
             source: entry, offset, selected: isSelected, pose: { ...inst, position: [...inst.position] },
           };
         }
-        const cosY = Math.cos(inst.rotationY);
-        const sinY = Math.sin(inst.rotationY);
+        const m = rotationMatrix(inst, this.basis).elements;
         const s = inst.scale;
         const tx = inst.position[0];
         const ty = inst.position[1];
@@ -412,25 +508,25 @@ export class AssemblySystem {
           const ly = src[sOff + Field.y] * s;
           const lz = src[sOff + Field.z] * s;
 
-          targetBuffer[dOff + Field.x] = tx + lx * cosY - lz * sinY;
-          targetBuffer[dOff + Field.y] = ty + ly;
-          targetBuffer[dOff + Field.z] = tz + lx * sinY + lz * cosY;
+          targetBuffer[dOff + Field.x] = tx + lx * m[0] + ly * m[4] + lz * m[8];
+          targetBuffer[dOff + Field.y] = ty + lx * m[1] + ly * m[5] + lz * m[9];
+          targetBuffer[dOff + Field.z] = tz + lx * m[2] + ly * m[6] + lz * m[10];
           targetBuffer[dOff + Field.opacity] = src[sOff + Field.opacity] * opacityFactor;
 
           const ux = src[sOff + Field.ux] * s;
           const uy = src[sOff + Field.uy] * s;
           const uz = src[sOff + Field.uz] * s;
-          targetBuffer[dOff + Field.ux] = ux * cosY - uz * sinY;
-          targetBuffer[dOff + Field.uy] = uy;
-          targetBuffer[dOff + Field.uz] = ux * sinY + uz * cosY;
+          targetBuffer[dOff + Field.ux] = ux * m[0] + uy * m[4] + uz * m[8];
+          targetBuffer[dOff + Field.uy] = ux * m[1] + uy * m[5] + uz * m[9];
+          targetBuffer[dOff + Field.uz] = ux * m[2] + uy * m[6] + uz * m[10];
           targetBuffer[dOff + Field.profile] = src[sOff + Field.profile];
 
           const vx = src[sOff + Field.vx] * s;
           const vy = src[sOff + Field.vy] * s;
           const vz = src[sOff + Field.vz] * s;
-          targetBuffer[dOff + Field.vx] = vx * cosY - vz * sinY;
-          targetBuffer[dOff + Field.vy] = vy;
-          targetBuffer[dOff + Field.vz] = vx * sinY + vz * cosY;
+          targetBuffer[dOff + Field.vx] = vx * m[0] + vy * m[4] + vz * m[8];
+          targetBuffer[dOff + Field.vy] = vx * m[1] + vy * m[5] + vz * m[9];
+          targetBuffer[dOff + Field.vz] = vx * m[2] + vy * m[6] + vz * m[10];
           targetBuffer[dOff + Field.seed] = src[sOff + Field.seed];
 
           let cr = src[sOff + Field.red];

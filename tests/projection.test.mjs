@@ -5,6 +5,7 @@ import { SdfEngine } from '../src/sdf/sdfEngine.ts';
 import { ProjectionQueue } from '../src/sdf/projectionQueue.ts';
 import { compilePrimitive, createSample, evaluateField, sampleMaterial } from '../src/sdf/field.ts';
 import { projectBricks } from '../src/sdf/projection.ts';
+import { Field, vectorLength } from '../src/splats/layout.ts';
 import { SPLAT_STRIDE } from '../src/types.ts';
 
 function sphere(x, overrides = {}) {
@@ -26,6 +27,50 @@ function reference(sdf, detail) {
   fresh.setPrimitives(sdf.getPrimitives(), detail);
   return tiles(fresh);
 }
+
+test('1× projects smaller splats and roughly six times as many points on a standard round brush', () => {
+  const shapes = [sphere(0)];
+  const sdf = new SdfEngine();
+  sdf.setPrimitives(shapes);
+  const measure = () => {
+    const chunks = Array.from(sdf.getBrickChunks());
+    return {
+      count: chunks.reduce((total, chunk) => total + chunk.count, 0),
+      width: vectorLength(chunks[0].data, Field.ux),
+    };
+  };
+  const normal = measure();
+  assert.equal(sdf.setDetail(1), false);
+  sdf.setDetail(0.4);
+  const coarse = measure();
+  const oldGrid = projectBricks(shapes.map(compilePrimitive), 0.125);
+  const oldCount = Array.from(oldGrid.values()).reduce((n, tile) => n + tile.weights.offsets.length - 1, 0);
+  assert.equal(coarse.count, oldCount);
+  assert.ok(normal.count > 5 * coarse.count && normal.count < 7 * coarse.count);
+  assert.ok(Math.abs(normal.width / coarse.width - 13 / 32) < 1e-6);
+  sdf.setDetail(1.55);
+  assert.ok(measure().count > 2 * normal.count);
+  sdf.setDetail(1);
+  assert.deepEqual(measure(), normal);
+  assert.deepEqual(sdf.getPrimitives(), shapes);
+});
+
+test('a flattened cylinder has a single, continuous rim at its true radius', () => {
+  const shape = sphere(0, { type: 'cylinder', scale: [1.35, 0.22, 1.35] });
+  const sdf = new SdfEngine();
+  sdf.setPrimitives([shape]);
+  const sectors = new Set();
+  for (const { count, data } of sdf.getBrickChunks()) {
+    for (let i = 0; i < count * SPLAT_STRIDE; i += SPLAT_STRIDE) {
+      // Ignore the rounded transition to the caps.
+      if (Math.abs(data[i + Field.y]) > 0.12) continue;
+      const x = data[i + Field.x], z = data[i + Field.z];
+      assert.ok(Math.abs(Math.hypot(x, z) - 0.82 * shape.scale[0]) < 0.001);
+      sectors.add(Math.floor((Math.atan2(z, x) / (2 * Math.PI) + 0.5) * 32) % 32);
+    }
+  }
+  assert.equal(sectors.size, 32);
+});
 
 test('local lists preserve the exact field throughout a neighborhood of mixed solids and cuts', () => {
   const list = Array.from({ length: 48 }, (_, i) => compilePrimitive(sphere(0.12 * i - 2.4, {

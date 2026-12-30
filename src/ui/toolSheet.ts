@@ -1,0 +1,217 @@
+import type { DreamsEditorController } from '../editor/editorController';
+import type { EditorMode } from '../types';
+import { buttons, byId } from './controls';
+
+const titles = {
+  sculpt: 'Modeler', paint: 'Peindre', coat: 'Teinter', effects: 'Animer',
+  assembly: 'Objets', logic: 'Logique', shape: 'Forme', profile: 'Texture',
+  color: 'Couleur', movement: 'Mouvement', intensity: 'Effets', catalog: 'Catalogue',
+  gadget: 'Gadgets', radius: 'Rayon du pinceau', settings: 'Réglages de l’atelier', project: 'Projet',
+  library: 'Mes objets', parts: 'Formes et peinture',
+  transform: 'Transformer',
+};
+type Page = keyof typeof titles;
+const inlineSections = ['section-pigment', 'section-coat-material', 'section-style-flecks'];
+
+/** Only one sheet is ever mounted. Quick pickers and full tools can share
+ * existing controls (including their listeners, focus and disclosure state). */
+export class ToolSheet {
+  onOpen?: (page: Page) => void;
+  onClose?: () => void;
+  private readonly editor: DreamsEditorController;
+  private readonly root = byId('studio-sidebar');
+  private readonly body = byId('sheet-body');
+  private readonly title = byId('sheet-title');
+  private readonly closeButton = byId('close-sheet');
+  private readonly tabs = buttons('.mode-tab');
+  private readonly triggers = buttons('[data-sheet]');
+  private readonly sections = Array.from(this.body.querySelectorAll<HTMLElement>('[data-pages]'));
+  private readonly savedDisclosure = new Map<HTMLDetailsElement, boolean>();
+  private page: Page | null = null;
+  private opener?: HTMLElement;
+  private mode: EditorMode;
+
+  constructor(editor: DreamsEditorController) {
+    this.editor = editor;
+    this.mode = editor.brush.mode;
+    const { signal } = editor;
+    this.closeButton.onclick = () => this.close(true);
+    for (const button of this.triggers) {
+      button.setAttribute('aria-controls', this.root.id);
+      button.onclick = () => {
+        const page = button.dataset.sheet === 'tool' ? editor.brush.mode : button.dataset.sheet as Page;
+        if (button.id === 'capacity-warning') {
+          this.open('settings', button);
+          byId('thermometer-hud', 'details').open = true;
+          byId('thermometer-hud').scrollIntoView({ block: 'nearest' });
+        } else if (page === this.page) this.close(true);
+        else this.open(page, button);
+      };
+    }
+    for (const tab of this.tabs) this.bindMode(tab);
+
+    // Consume the dismissing down event before OrbitControls or a brush can take it.
+    byId('viewport-container').addEventListener('pointerdown', event => {
+      if (!this.page) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.close();
+    }, { capture: true, signal });
+    window.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !this.page || document.querySelector('dialog[open]')) return;
+      if (event.target instanceof HTMLInputElement && event.target.closest('.pose-value')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      this.close(true);
+    }, { capture: true, signal });
+    this.body.addEventListener('click', event => {
+      const button = event.composedPath().find(node => node instanceof HTMLButtonElement);
+      if (!button) return;
+      if (button.id === 'reset-view-btn' ||
+          (this.root.classList.contains('quick') && button.matches('.prim-btn, [data-profile-id], [data-effect-id], [data-bp-id], [data-gadget]'))) {
+        this.close(true);
+      }
+    }, { signal });
+    this.updateTriggers();
+  }
+
+  private bindMode(tab: HTMLButtonElement): void {
+    const { editor } = this;
+    const { signal } = editor;
+    const mode = tab.dataset.mode as EditorMode;
+    tab.setAttribute('aria-describedby', 'mode-tip');
+    tab.title = titles[mode] + ' (' + (this.tabs.indexOf(tab) + 1) + ') · Réglages au second appui';
+    const activate = (direct: boolean) => {
+      if (editor.brush.mode === mode) {
+        if (!direct && this.page === mode) this.close(true);
+        else this.open(mode, tab);
+      } else {
+        editor.setMode(mode);
+        if (editor.brush.mode !== mode) return;
+        if (direct) this.open(mode, tab);
+      }
+    };
+    let timer = 0;
+    let held = false;
+    let pointer: number | null = null;
+    let startX = 0, startY = 0;
+    function cancel(): void {
+      clearTimeout(timer);
+      pointer = null;
+    }
+    tab.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || pointer !== null || tab.disabled) return;
+      held = false;
+      startX = event.clientX;
+      startY = event.clientY;
+      pointer = event.pointerId;
+      timer = window.setTimeout(() => {
+        held = true;
+        if (!tab.disabled) activate(true);
+      }, 420);
+    }, { signal });
+    tab.addEventListener('pointermove', event => {
+      if (event.pointerId === pointer && Math.hypot(event.clientX - startX, event.clientY - startY) > 8) {
+        held = true; // Suppress the synthetic click even if the drag ends over this button.
+        cancel();
+      }
+    }, { signal });
+    for (const name of ['pointerup', 'pointercancel', 'pointerleave', 'lostpointercapture']) {
+      tab.addEventListener(name, cancel, { signal });
+    }
+    window.addEventListener('blur', cancel, { signal });
+    signal.addEventListener('abort', cancel, { once: true });
+    tab.oncontextmenu = event => event.preventDefault();
+    tab.onclick = event => {
+      if (!held || !event.detail) activate(false);
+      held = false;
+    };
+  }
+
+  private updateTriggers(): void {
+    for (const trigger of [...this.tabs, ...this.triggers]) {
+      const page = trigger.dataset.sheet === 'tool' ? this.mode : trigger.dataset.mode ?? trigger.dataset.sheet;
+      trigger.setAttribute('aria-expanded', String(this.page === page));
+    }
+  }
+
+  private restoreSections(): void {
+    for (const [section, wasOpen] of this.savedDisclosure) {
+      section.open = wasOpen;
+      section.classList.remove('inline-section');
+    }
+    this.savedDisclosure.clear();
+  }
+
+  open(page: Page, opener: HTMLElement): void {
+    if (this.page && page !== this.page) this.onClose?.();
+    this.restoreSections();
+    const top = page === 'project' || page === 'settings';
+    const tool = page === this.editor.brush.mode;
+    this.opener = this.root.contains(opener) ? byId('mode-' + this.mode + '-btn') : opener;
+    this.page = page;
+    this.title.textContent = page === 'project' ? this.editor.projectName : titles[page];
+    this.root.dataset.page = page;
+    this.root.classList.toggle('top', top);
+    this.root.classList.toggle('quick', !top && !tool);
+    for (const section of this.sections) section.hidden = !section.dataset.pages!.split(' ').includes(page);
+    if (page === 'color' || page === 'coat') {
+      for (const id of page === 'color' ? ['section-pigment'] : inlineSections) {
+        const section = byId(id, 'details');
+        this.savedDisclosure.set(section, section.open);
+        section.classList.add('inline-section');
+        section.open = true;
+      }
+    }
+    this.root.hidden = false;
+    this.onOpen?.(page);
+    this.updateTriggers();
+    this.editor.refreshUi();
+    this.body.scrollTop = 0;
+    this.closeButton.focus({ preventScroll: true });
+  }
+
+  close(restoreFocus = false): void {
+    if (!this.page) return;
+    this.page = null;
+    this.root.hidden = true;
+    if (this.opener?.matches('[data-handle]')) this.editor.handles.sync();
+    this.onClose?.();
+    this.restoreSections();
+    this.updateTriggers();
+    if (restoreFocus) {
+      const origin = this.opener?.getClientRects().length ? this.opener : byId('mode-' + this.mode + '-btn');
+      origin.focus({ preventScroll: true });
+    }
+  }
+
+  render(): void {
+    const { brush, puppet, logic } = this.editor;
+    const grouping = !!this.editor.objects.selection;
+    if (brush.mode !== this.mode || puppet.isPossessed || (logic.testing && this.page === 'gadget') ||
+        this.page === 'parts' && !grouping || this.page === 'assembly' && grouping ||
+        this.page === 'transform' && (!this.editor.assembly.selectedCloneId || brush.assembly.subTool !== 'select')) this.close();
+    this.mode = brush.mode;
+    if (this.page === 'project') this.title.textContent = this.editor.projectName;
+    if (this.page === 'color' && this.mode === 'coat' && !brush.coatChannels.applyTint) this.close();
+    if (this.page === 'coat') {
+      const { applyTint, applyFinish, applyStyle } = brush.coatChannels;
+      byId('section-pigment').hidden = !applyTint;
+      byId('section-coat-material').hidden = !applyFinish;
+      byId('section-style-flecks').hidden = !applyStyle;
+    }
+    if (this.page === 'assembly') {
+      byId('section-pigment').hidden = brush.assembly.subTool === 'select' && !this.editor.assembly.selectedCloneId;
+    }
+    const palette = byId('palette');
+    byId('compact-tool').dataset.sheet = grouping ? 'parts' : 'tool';
+    for (const rail of Array.from(palette.querySelectorAll<HTMLElement>('[data-rail]'))) {
+      rail.hidden = rail.dataset.rail !== (grouping ? 'parts' : this.mode);
+    }
+    const noBrush = this.mode === 'logic' || this.mode === 'assembly';
+    palette.classList.toggle('actions-only', noBrush);
+    palette.setAttribute('aria-label', 'Palette · ' + titles[this.mode]);
+    byId('rail-brush').hidden = noBrush;
+    byId('color-btn').hidden = this.mode === 'effects' || this.mode === 'coat' && !brush.coatChannels.applyTint;
+  }
+}

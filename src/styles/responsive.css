@@ -1,112 +1,96 @@
-@media (max-width: 1480px) {
-  .mode-tab kbd {
-    display: none;
-  }
-
-  .mode-tab {
-    padding: 5px 7.5px;
-  }
-
-  .chip-btn {
-    padding: 0 6px;
-  }
-
-  #preset-select {
-    width: 160px;
+@media (max-width: 1023px), (max-height: 699px) {
+  :root {
+    --left: max(20px, env(safe-area-inset-left) + 8px);
+    --right: max(20px, env(safe-area-inset-right) + 8px);
+    --top: max(16px, env(safe-area-inset-top) + 8px);
+    --bottom: max(20px, env(safe-area-inset-bottom) + 8px);
   }
 }
-
-@media (max-width: 1140px) {
-  #controls-hint {
-    display: none;
+@media (max-width: 767px) {
+  :root {
+    --left: max(12px, env(safe-area-inset-left) + 8px);
+    --right: max(12px, env(safe-area-inset-right) + 8px);
+    --gap: 8px;
   }
-
-  #studio-topbar {
-    flex-wrap: wrap;
-    gap: 7px;
-  }
-
-  .mobile-only {
-    display: inline-flex;
-  }
-
-  #studio-sidebar.collapsed {
-    transform: translateX(calc(-100% - 20px));
-    opacity: 0;
-    pointer-events: none;
-    visibility: hidden;
-  }
+  .cluster, .cluster:last-child { gap: 8px; }
+  #project-btn { max-width: 30vw; }
+  #studio-sidebar:not(.top) { top: auto; margin: 0; }
+  #studio-message, #action-banner, #drop-hint { max-width: calc(100% - var(--left) - var(--right)); }
 }
-
-@media (max-width: 1290px) {
-  #studio-topbar {
-    flex-wrap: wrap;
-  }
-
-  #studio-topbar:has(#editor-mode-nav:not(.hidden)) {
-    row-gap: 5px;
-  }
-
-  #controls-hint {
-    display: none;
-  }
-
-  .play-keys {
-    display: none;
-  }
+@media (max-width: 630px) {
+  #studio-topbar #touch-mode { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); }
+  #app:has(#touch-mode:not([hidden])) #studio-sidebar:not(.top) { --sheet-top: calc(var(--top) + 100px); }
 }
-
-@media (max-width: 670px) {
-  #studio-topbar {
-    padding: 5px;
-    gap: 4px;
+@media (max-width: 559px) {
+  #studio-topbar #project-btn { width: 44px; height: 40px; }
+  #project-btn span, #project-btn svg:last-child { display: none; }
+  #possess-play-btn, #unpossess-btn { width: 84px; font-size: 14px; gap: 3px; }
+  #editor-mode-nav { width: min(100% - 14px, 492px); gap: 0; padding: 4px 2px; border-radius: 18px; }
+  .mode-tab { font-size: clamp(10px, 2.9vw, 13px); height: 55px; }
+  .mode-tab i { transform: scale(.67); margin-bottom: -7px; }
+  #sheet-body { padding: 10px; }
+  #sheet-body .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #sheet-body .segments button { padding: 5px; font-size: 13px; }
+  #action-banner { font-size: 12px; gap: 2px; }
+  #action-banner button { padding-inline: 9px; }
+  .play-info { gap: 4px; font-size: 13px; padding-left: 10px; }
+  .play-info button { padding-inline: 6px; }
+  #play-checkpoint {
+    position: absolute;
+    top: 51px;
+    background: var(--panel);
+    padding: 6px 14px;
+    border-radius: 18px;
   }
-
-  .mode-switcher,
-  .guides-cluster {
-    flex-shrink: 1;
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: thin;
-  }
-
-  .mode-tab {
-    padding: 5px 6px;
-  }
-
-  .brand-cluster {
-    max-width: 100%;
-    gap: 5px;
-  }
-
-  #preset-select {
-    min-width: 0;
-  }
-
-  #files-btn, .brand-cluster .icon-btn {
-    flex-shrink: 0;
-  }
-
-  #play-hud-banner {
-    max-width: calc(100% - 24px);
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px;
-  }
-
-  .brand-mark { display: none; }
-  .brand-titles h1 { font-size: 12px; }
-  .mode-tab { font-size: 11px; }
-  #preset-select { flex: 1; }
-  .brand-cluster { width: 100%; }
-  .mode-switcher, .guides-cluster { width: 100%; justify-content: space-between; }
-  #atmosphere-popover { max-height: calc(100dvh - var(--below-toolbar, 135px) - 12px); overflow-y: auto; }
+  #play-stick { width: 110px; height: 110px; }
 }
-
-@media (max-width: 385px) {
-  .mode-tab { padding-inline: 4px; }
-  .guides-cluster > .toolbar-divider, .edit-toolbar-sub .toolbar-divider { display: none; }
-  .possess-cta-btn, .edit-toolbar-sub .chip-btn { padding-inline: 5px; }
-  .edit-toolbar-sub { gap: 3px; }
-  .edit-toolbar-sub .icon-btn { width: 25px; }
+@media (max-width: 475px) {
+  #app:has(#touch-mode:not([hidden])) #capacity-warning { font-size: 0; padding-inline: 8px; gap: 0; }
+  #capacity-warning::before { content: attr(data-compact); font-size: 13px; }
+  #app:has(#touch-mode[hidden]) #capacity-warning::before { content: none; }
+}
+@media (max-width: 360px) {
+  .cluster, .cluster:last-child { gap: 4px; }
+  #swatch-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #possess-play-btn, #unpossess-btn { width: 76px; }
+  .mode-tab { font-size: 10px; letter-spacing: -.25px; }
+  #sheet-body .checks { flex-wrap: wrap; }
+  #sheet-body .checks button { min-width: 68px; }
+  #sheet-body .logic-palette { grid-template-columns: 1fr 1fr; }
+  #sheet-body #thermometer-hud > summary { gap: 3px; font-size: 12px; }
+}
+@media (max-height: 519px) {
+  :root {
+    --top: max(6px, env(safe-area-inset-top));
+    --bottom: max(8px, env(safe-area-inset-bottom));
+    --sheet-top: calc(var(--top) + 47px);
+    --sheet-bottom: calc(var(--bottom) + 65px);
+  }
+  .mode-tab { height: 50px; }
+  .mode-tab i { transform: scale(.64); margin: -9px 0 -7px; }
+  #rail-actions, #rail-brush { display: none; }
+  #palette #compact-tool { display: flex; }
+  #palette, #palette.actions-only { padding: 0; top: 47%; transform: translateY(-50%); }
+  #studio-sidebar:not(.top) { top: var(--sheet-top); margin: auto 0; }
+  #studio-message { padding: 6px 15px; }
+  #studio-sidebar > header { padding-block: 0; }
+}
+@media (max-width: 409px) and (max-height: 519px) {
+  #palette { display: none; }
+  #studio-sidebar:not(.top), .right-handed #studio-sidebar:not(.top) { --inset: 0px; left: var(--left); right: auto; }
+}
+@media (max-height: 379px) {
+  #studio-sidebar, #studio-sidebar.top, #studio-sidebar:not(.top) { --sheet-top: 6px; --sheet-bottom: 6px; }
+  #studio-sidebar:not(.top) { margin-block: auto; }
+}
+/* Keep the focused field and the way out together above the software keyboard. */
+[data-keyboard] #app #studio-sidebar,
+[data-keyboard] #app #action-banner ~ #studio-sidebar {
+  --sheet-top: calc(var(--keyboard-top) + 6px);
+  --sheet-bottom: calc(var(--keyboard-bottom) + 6px);
+}
+[data-keyboard] :is(#files-dialog, #decision-dialog) {
+  top: var(--keyboard-top);
+  bottom: var(--keyboard-bottom);
+  max-height: calc(100vh - var(--keyboard-bottom) - var(--keyboard-top) - 12px);
 }
