@@ -12,10 +12,18 @@ export function readGamepads(): PadList {
   }
 }
 
+export const DEAD_ZONE = .14;
+
+function inUse(pad: PadState): boolean {
+  return pad.buttons.some(button => button?.pressed) || pad.axes.some(value => Math.abs(value) > DEAD_ZONE);
+}
+
 /** On iPad, remotes and other accessories can sit in the first slot with an
- * unknown layout. A controller with the standard layout always goes first. */
+ * unknown layout. A controller with the standard layout always goes first.
+ * With several of them, follow the one in use rather than an idle first slot. */
 export function standardPad(pads: PadList): PadState | undefined {
-  return pads.find(pad => pad?.mapping === 'standard' && pad.connected !== false) ?? undefined;
+  const standard = pads.filter(pad => pad !== null && pad?.mapping === 'standard' && pad.connected !== false) as PadState[];
+  return standard.find(inUse) ?? standard[0];
 }
 
 export function playPad(pads: PadList): PadState | undefined {

@@ -108,6 +108,67 @@ test('a stroke in progress holds the camera still', async ({ page }) => {
   await expect(page.locator('#undo-btn')).toBeEnabled();
 });
 
+test('a stick held while entering the game does not shift the view restored afterwards', async ({ page }) => {
+  await frames(page);
+  await settled(page);
+  await axes(page, 0, 0, 1, 0);
+  await frames(page, 6);
+  await page.locator('#possess-play-btn').evaluate(el => el.click());
+  await axes(page, 0, 0, 0, 0);
+  await frames(page);
+  await page.locator('#unpossess-btn').click();
+  const first = await view(page);
+  await frames(page, 30);
+  expect(await view(page)).toEqual(first);
+});
+
+test('ending a free flight with the stick pushed does not slide the orbit', async ({ page }) => {
+  await frames(page);
+  await settled(page);
+  await page.keyboard.press('f');
+  await frames(page);
+  await axes(page, 0, -1, 0, 0);
+  await frames(page, 6);
+  await page.keyboard.press('f');
+  await frames(page);
+  const landed = await view(page);
+  await frames(page, 10);
+  expect(await view(page)).toEqual(landed);
+});
+
+test('a page left for another window ignores the gamepad, and buttons held in a pause do nothing on return', async ({ page }) => {
+  await frames(page);
+  const start = await settled(page);
+  const leave = away => page.evaluate(gone => {
+    document.hasFocus = () => !gone;
+    window.dispatchEvent(new Event(gone ? 'blur' : 'focus'));
+  }, away);
+  await leave(true);
+  await axes(page, 0, 0, 1, 0);
+  await frames(page, 10);
+  expect(await view(page)).toEqual(start);
+  await axes(page, 0, 0, 0, 0);
+  await leave(false);
+  await page.locator('#possess-play-btn').click();
+  await leave(true);
+  await expect(page.locator('#pause-menu')).toBeVisible();
+  await button(page, 9, 1);
+  await frames(page);
+  await expect(page.locator('#pause-menu')).toBeVisible();
+  await button(page, 9, 0);
+  await leave(false);
+  await button(page, 1, 1);
+  await frames(page);
+  await button(page, 9, 1);
+  await expect(page.locator('#pause-menu')).toBeHidden();
+  await frames(page, 6);
+  await expect(page.locator('#play-hud-banner')).toBeVisible();
+  await button(page, 1, 0);
+  await frames(page);
+  await button(page, 1, 1);
+  await expect(page.locator('#editor-mode-nav')).toBeVisible();
+});
+
 for (const profile of ['classic', 'tablet']) {
   test.describe('iPad, ' + profile + ' profile', () => {
     test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });

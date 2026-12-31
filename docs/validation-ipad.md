@@ -132,12 +132,13 @@ La médiane du scan dans Chrome est passée de 1 002 ms avec l’ancien encodage
 |---|---|---|
 | La manette reste invisible jusqu’au premier appui sur un bouton. | [Spécification Gamepad](https://w3c.github.io/gamepad/#dom-navigator-getgamepads) | La liste est relue à chaque image. L’aide demande d’appuyer sur un bouton. |
 | Depuis iOS 13, WebKit donne la disposition standard aux manettes complètes. Les autres accessoires gardent une disposition vide. | [WebKit 206033](https://bugs.webkit.org/show_bug.cgi?id=206033) | Une manette standard est choisie en premier, quel que soit son emplacement. |
+| iOS envoie la manette à la page qui a le focus. Depuis l’écran d’accueil, il faudrait toucher l’écran une fois. Observé sur iPhone par un autre projet, non vérifié sur iPad. | [Constat](https://github.com/NahuelGenchi/dreamports/issues/57), [WebKit et cordova-ios](https://github.com/apache/cordova-ios/issues/1397) | L’aide le précise. Une page ne peut pas prendre ce focus seule. |
 | Le bouton central ouvre une fonction du système, sauf dans les jeux déclarés auprès d’Apple. | [Assistance Apple](https://support.apple.com/en-us/ht210414) | Ce bouton n’est pas utilisé. |
 | Sur iOS 26, le bouton B pouvait retirer la manette à la page. Corrigé dans Safari 26.1. | [Notes de Safari 26.1](https://developer.apple.com/documentation/safari-release-notes/safari-26_1-release-notes) | B quitte le jeu. Mettre à jour iPadOS si B fait autre chose. |
 
 À faire quand une manette sera disponible, d’abord dans Safari puis depuis l’écran d’accueil :
 
-- [ ] Ouvrir le studio, manette déjà jumelée. Appuyer sur un bouton puis tourner la vue au stick droit, sans toucher l’écran.
+- [ ] Ouvrir le studio, manette déjà jumelée. Appuyer sur un bouton puis tourner la vue au stick droit. Noter s’il faut d’abord toucher l’écran.
 - [ ] En édition, vérifier les deux sticks, L2 et R2. Appuyer sur tous les autres boutons. La scène et **Annuler** ne doivent pas changer.
 - [ ] En **Vol libre**, avancer, regarder, monter et descendre.
 - [ ] Jouer, marcher, courir, sauter deux fois, mettre en pause et reprendre avec Options ou Menu, puis quitter avec B ou Rond.

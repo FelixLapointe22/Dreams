@@ -71,7 +71,7 @@ En jeu avec le profil **Tablette**, dirigez le personnage au manche gauche, glis
 
 En édition, la manette sert uniquement à la caméra. Le stick droit tourne autour du pivot, le stick gauche déplace la vue, **R2** rapproche et **L2** éloigne. En vol libre, le stick gauche avance ou va de côté, le stick droit oriente le regard, **R2** monte et **L2** descend. Aucun bouton de la manette ne crée ni ne modifie la scène.
 
-Sur iPad, jumelez la manette dans **Réglages → Bluetooth**, ouvrez le studio puis appuyez sur un bouton pour que Safari la détecte. Elle fonctionne avec les profils **Classique** et **Tablette**. Utilisez iPadOS 26.1 ou plus récent si vous êtes sur iPadOS 26 : le bouton B pouvait retirer la manette à la page dans la version 26.0. Voir les [essais à faire sur l’appareil](docs/validation-ipad.md#essayer-une-manette).
+Sur iPad, jumelez la manette dans **Réglages → Bluetooth**, ouvrez le studio puis appuyez sur un bouton pour que Safari la détecte. Si vous avez ouvert le studio depuis l’écran d’accueil, touchez d’abord l’écran une fois. Elle fonctionne avec les profils **Classique** et **Tablette**. Utilisez iPadOS 26.1 ou plus récent si vous êtes sur iPadOS 26 : le bouton B pouvait retirer la manette à la page dans la version 26.0. Voir les [essais à faire sur l’appareil](docs/validation-ipad.md#essayer-une-manette).
 
 ### Régler la forme et tordre un ruban
 

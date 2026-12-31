@@ -79,6 +79,7 @@ test('free flight uses both sticks and the triggers without moving the orbit piv
   const camera = new PerspectiveCamera();
   const flight = new FreeCamera(camera);
   const step = state => { view.update(DT, [state], controls, flight); flight.update(DT); };
+  step(pad());
   step(pad([0, -1, 0, 0]));
   assert.ok(camera.position.z < 0 && !camera.position.x);
   step(pad(undefined, { 7: 1 }));
@@ -90,5 +91,16 @@ test('free flight uses both sticks and the triggers without moving the orbit piv
   view.update(DT, [], controls, flight);
   flight.update(DT);
   assert.ok(camera.position.equals(last));
+  assert.equal(controls.target.length(), 0);
+});
+
+test('a worn stick that never centres does not lock the other controls', () => {
+  const { camera, controls, view, run } = studio();
+  view.suspend();
+  run(pad([.3, 0, 0, 0]));
+  assert.equal(controls.target.length(), 0);
+  const before = camera.position.clone();
+  run(pad([.3, 0, 1, 0]));
+  assert.ok(!camera.position.equals(before));
   assert.equal(controls.target.length(), 0);
 });

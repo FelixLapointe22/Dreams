@@ -7,7 +7,7 @@ import {
 } from '../types.ts';
 import { serializeScene, type LoadedScene, type SceneDocument } from '../io/sceneFile.ts';
 import type { ImportedScan } from '../io/splatImporter.ts';
-import { readGamepads } from './gamepads.ts';
+import { readGamepads, type PadList } from './gamepads.ts';
 import { bindEditorInput } from './editorInput.ts';
 import { LogicEditor } from './logicEditor.ts';
 import { EditorNavigation } from './navigation.ts';
@@ -30,6 +30,7 @@ export class DreamsEditorController {
   private readonly lifetime = new AbortController();
   private readonly timer = new THREE.Timer();
   private readonly padCamera = new PadCamera();
+  private away = false;
   private effectClock = 0;
   private strokePending = false;
   private pointerActive = false;
@@ -81,6 +82,8 @@ export class DreamsEditorController {
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.padCamera.suspend(this.navigation.flight);
     }, { signal: this.signal });
+    window.addEventListener('blur', () => { this.away = true; }, { signal: this.signal });
+    window.addEventListener('focus', () => { this.away = false; }, { signal: this.signal });
     this.puppet.onUnpossess(() => this.togglePlayPossess(false));
     bindEditorInput(this, this.viewport, this.strokes, this.signal);
     this.loadPreset(initial);
@@ -524,14 +527,14 @@ export class DreamsEditorController {
 
   /** Edit mode only. The game reads the gamepad itself, and a drawing hand
    * must never see the view move under its stroke. */
-  private updatePadCamera(dt: number): void {
+  private updatePadCamera(dt: number, pads: PadList): void {
     const { padCamera, navigation: { flight } } = this;
     if (this.puppet.isPossessed || this.drawing || this.objects.busy ||
         document.querySelector('dialog[open]')) {
       padCamera.suspend(flight);
       return;
     }
-    padCamera.update(dt, readGamepads(), this.controls, flight);
+    padCamera.update(dt, pads, this.controls, flight);
   }
 
   private animate = (time: number): void => {
@@ -546,8 +549,11 @@ export class DreamsEditorController {
     const { cursor, overlays } = this.viewport;
     overlays.sculpt.sync(this.sdf.getPrimitives(), this.projections.previewFrom);
     if (this.strokePending) this.syncAllStaticSplats();
-    this.puppet.pollPause();
-    this.updatePadCamera(dt);
+    // A visible page still receives the gamepad while another window is in use.
+    // Require a blur as well: focus alone is not reported alike everywhere.
+    const pads = this.away && !document.hasFocus() ? [] : readGamepads();
+    this.puppet.pollPause(pads);
+    this.updatePadCamera(dt, pads);
     if (this.navigation.flight) this.navigation.flight.update(dt);
     else if (!this.puppet.isPossessed) this.controls.update();
     if (!this.objects.draft) this.logic.update(dt, cursor.position, this.effectClock, cursor.inside);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { playPad, readGamepads } from './gamepads.ts';
+import { playPad, readGamepads, type PadList } from './gamepads.ts';
 import { writePuppetSplats } from '../splats/puppetSplats.ts';
 
 export type WorldDistanceFn = (x: number, y: number, z: number) => number;
@@ -74,7 +74,8 @@ export class PuppetController {
 
   public enterPossession(camera: THREE.Camera): void {
     this.isPossessed = true;
-    this.prevGamepadPause = true; // A button already held is not a press.
+    // A button already held is not a press.
+    this.prevGamepadJump = this.prevGamepadExit = this.prevGamepadPause = true;
     this.paused = false;
     this.releaseInput();
     this.respawn();
@@ -139,10 +140,19 @@ export class PuppetController {
 
   /** The simulation stops during a pause, so this runs once per frame. It lets
    * a controller resume after the iPad has left and reopened the page. */
-  public pollPause(): void {
+  public pollPause(pads: PadList): void {
     if (!this.isPossessed) return;
-    const pad = playPad(readGamepads());
-    const pressed = Boolean(pad?.buttons[9]?.pressed);
+    const pad = playPad(pads);
+    if (!pad) {
+      this.prevGamepadPause = true;
+      return;
+    }
+    if (this.paused) {
+      // Pressed during the pause, so neither a jump nor an exit on return.
+      this.prevGamepadJump = Boolean(pad.buttons[0]?.pressed);
+      this.prevGamepadExit = Boolean(pad.buttons[1]?.pressed);
+    }
+    const pressed = Boolean(pad.buttons[9]?.pressed);
     const edge = pressed && !this.prevGamepadPause;
     this.prevGamepadPause = pressed;
     if (edge) this.onPauseToggle?.();

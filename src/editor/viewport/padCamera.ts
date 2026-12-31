@@ -1,9 +1,7 @@
 import { Vector2 } from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { standardPad, type PadList } from '../gamepads.ts';
+import { DEAD_ZONE, standardPad, type PadList } from '../gamepads.ts';
 import type { FreeCamera } from './freeCamera.ts';
-
-const DEAD_ZONE = .14;
 
 /** Radial, so a diagonal starts as smoothly as a straight line. */
 function readStick(out: Vector2, x = 0, y = 0): void {
@@ -22,12 +20,14 @@ function readTrigger(button?: GamepadButton): number {
 export class PadCamera {
   private readonly move = new Vector2();
   private readonly look = new Vector2();
-  private armed = false;
+  private readonly ready = { move: false, look: false, zoom: false };
+  private flight?: FreeCamera;
 
-  /** A stick still held when the game or a dialog closes must return to rest
-   * first, so the restored view does not drift away. */
+  /** A stick still held when the game, a flight or a dialog closes must return
+   * to rest first, so the restored view does not drift away. Each control waits
+   * on its own: a worn stick that never centres cannot lock the others. */
   suspend(flight?: FreeCamera): void {
-    this.armed = false;
+    this.ready.move = this.ready.look = this.ready.zoom = false;
     flight?.pad.set(0, 0, 0);
   }
 
@@ -40,26 +40,35 @@ export class PadCamera {
       this.suspend(flight);
       return;
     }
-    const { move, look } = this;
+    // The same stick walks in flight and pans in orbit. Never carry it over.
+    if (flight !== this.flight) this.suspend(flight);
+    this.flight = flight;
+    const { move, look, ready } = this;
     readStick(move, pad.axes[0], pad.axes[1]);
     readStick(look, pad.axes[2], pad.axes[3]);
-    const triggers = readTrigger(pad.buttons[7]) - readTrigger(pad.buttons[6]);
-    const resting = !move.lengthSq() && !look.lengthSq() && !triggers;
-    if (!this.armed) {
-      this.armed = resting;
-      return;
+    let zoom = readTrigger(pad.buttons[7]) - readTrigger(pad.buttons[6]);
+    if (!ready.move) {
+      ready.move = !move.lengthSq();
+      move.set(0, 0);
+    }
+    if (!ready.look) {
+      ready.look = !look.lengthSq();
+      look.set(0, 0);
+    }
+    if (!ready.zoom) {
+      ready.zoom = !readTrigger(pad.buttons[7]) && !readTrigger(pad.buttons[6]);
+      zoom = 0;
     }
     const step = Math.min(.05, dt);
     if (flight) {
-      flight.pad.set(move.x, triggers, -move.y);
+      flight.pad.set(move.x, zoom, -move.y);
       if (look.lengthSq()) flight.turn(look.x * step * 500, look.y * step * 400);
       return;
     }
-    if (resting) return;
     // Same directions and speeds as the third-person camera in the game.
     if (look.x) controls.rotateLeft(look.x * step * 2.6);
     if (look.y) controls.rotateUp(look.y * step * 2);
-    if (triggers) controls.dollyIn(Math.exp(-triggers * step * 1.6));
+    if (zoom) controls.dollyIn(Math.exp(-zoom * step * 1.6));
     if (move.lengthSq()) {
       const pixels = (controls.domElement as HTMLElement).clientHeight * step * .8;
       controls.pan(-move.x * pixels, -move.y * pixels);
