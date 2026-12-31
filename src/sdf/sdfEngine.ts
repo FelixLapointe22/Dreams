@@ -4,7 +4,7 @@ import type { EdgeSettings, SurfaceEdits, SurfaceStroke } from '../quality.ts';
 import { EXTENT_MARGIN } from './bounds.ts';
 import { TILE_SIZE, type Projection } from './brickSampler.ts';
 import { SurfaceBrick } from './surfaceBrick.ts';
-import { edgeDetector, projectBricks, type BrickPatch } from './projection.ts';
+import { edgeDetector, inProjectionOrder, projectBricks, type BrickPatch } from './projection.ts';
 import type { ProjectionQueue, Undone } from './projectionQueue.ts';
 import { compilePrimitive, evaluateField, fieldStretch, primitiveDistance, type CompiledPrimitive } from './field.ts';
 import { SdfSurface } from './surface.ts';
@@ -551,9 +551,15 @@ export class SdfEngine extends SdfSurface {
       this.bricks.clear();
       this.changedMaterials.clear();
     }
+    let restored = false;
     for (const [key, projection] of patch) {
-      if (projection) this.bricks.set(key, this.makeBrick(key, projection));
-      else this.bricks.delete(key);
+      if (projection) {
+        if (!replace && this.renumbered !== Infinity && !this.bricks.has(key)) restored = true;
+        this.bricks.set(key, this.makeBrick(key, projection));
+      } else this.bricks.delete(key);
+    }
+    if (restored) {
+      this.bricks = inProjectionOrder(this.bricks, this.compiled, this.baseStep, !!(this.density.length || this.edges));
     }
     this.settle(shapes);
   };

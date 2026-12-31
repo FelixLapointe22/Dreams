@@ -7,6 +7,47 @@ import { fieldNormal, NORMAL_RADIUS } from './normal.ts';
 
 export type BrickPatch = Map<string, Projection | null>;
 
+function tilePadding(step: number, detailed: boolean): number {
+  return step * (detailed ? 4 : 2);
+}
+
+function visitBounds(bounds: CompiledPrimitive, padding: number,
+  visit: (x: number, y: number, z: number, bounds: CompiledPrimitive) => void): void {
+  const ix0 = Math.floor((bounds.minX - padding) / TILE_SIZE);
+  const iy0 = Math.floor((bounds.minY - padding) / TILE_SIZE);
+  const iz0 = Math.floor((bounds.minZ - padding) / TILE_SIZE);
+  const ix1 = Math.floor((bounds.maxX + padding) / TILE_SIZE);
+  const iy1 = Math.floor((bounds.maxY + padding) / TILE_SIZE);
+  const iz1 = Math.floor((bounds.maxZ + padding) / TILE_SIZE);
+  for (let ix = ix0; ix <= ix1; ix++) {
+    for (let iy = iy0; iy <= iy1; iy++) {
+      for (let iz = iz0; iz <= iz1; iz++) visit(ix, iy, iz, bounds);
+    }
+  }
+}
+
+/** A restored tile would otherwise move to the end of the export. Replay
+ * only the key traversal of a full projection, without sampling any points. */
+export function inProjectionOrder<T extends object>(
+  tiles: Map<string, T>, primitives: readonly CompiledPrimitive[], step: number, detailed: boolean,
+): Map<string, T> {
+  const ordered = new Map<string, T>();
+  const padding = tilePadding(step, detailed);
+  function visit(x: number, y: number, z: number) {
+    const key = `${x},${y},${z}`;
+    const tile = tiles.get(key);
+    if (tile) ordered.set(key, tile);
+  }
+  for (const p of primitives) {
+    if (ordered.size === tiles.size) break;
+    if (!p.isSub) visitBounds(p, padding, visit);
+  }
+  // A later dab can already be in flight. Ordering must not discard any
+  // visible tile before its replacement arrives.
+  if (ordered.size !== tiles.size) for (const [key, tile] of tiles) ordered.set(key, tile);
+  return ordered;
+}
+
 /** Each dirty brick is projected once, including for mirrored strokes. A null
  * projection removes geometry when the last solid in a brick was carved away. */
 export function projectBricks(
@@ -24,6 +65,7 @@ export function projectBricks(
   const coarse = density ? samplingGrid(grid.cellStep * 2) : grid;
   const extra = edges ? step * 2 : 0;
   const influence = extra + coarse.radius + coarse.probeRadius + coarse.captureBand + NORMAL_RADIUS;
+  const padding = tilePadding(step, !!(density || edges));
   const patch: BrickPatch = new Map();
   // An undone density stroke may leave no marks at all. Its old footprint
   // still has to return to the base lattice.
@@ -34,35 +76,17 @@ export function projectBricks(
   for (let i = from; i < primitives.length; i++) {
     const source = primitives[i];
     if (from === 0 && source.isSub) continue;
-    projectBounds(source);
+    visitBounds(source, padding, projectTile);
   }
   // A tip that changes thickness can leave its old sampling band. Refresh
   // both footprints, so thin, high-detail tiles never outlive the contact.
-  if (from) for (const source of replaced) projectBounds(source);
+  if (from) for (const source of replaced) visitBounds(source, padding, projectTile);
   // Lane zero reserves the original key order, including empty tiles
   // that remove a previous surface. Other lanes send only their samples.
   if (lane || (!from && lanes === 1)) {
     for (const [key, tile] of patch) if (!tile) patch.delete(key);
   }
   return patch;
-
-  function projectBounds(bounds: CompiledPrimitive): void {
-    const padding = density || edges ? step * 4 : step * 2;
-    const ix0 = Math.floor((bounds.minX - padding) / TILE_SIZE);
-    const iy0 = Math.floor((bounds.minY - padding) / TILE_SIZE);
-    const iz0 = Math.floor((bounds.minZ - padding) / TILE_SIZE);
-    const ix1 = Math.floor((bounds.maxX + padding) / TILE_SIZE);
-    const iy1 = Math.floor((bounds.maxY + padding) / TILE_SIZE);
-    const iz1 = Math.floor((bounds.maxZ + padding) / TILE_SIZE);
-
-    for (let ix = ix0; ix <= ix1; ix++) {
-      for (let iy = iy0; iy <= iy1; iy++) {
-        for (let iz = iz0; iz <= iz1; iz++) {
-          projectTile(ix, iy, iz, bounds);
-        }
-      }
-    }
-  }
 
   function projectTile(ix: number, iy: number, iz: number, bounds?: CompiledPrimitive): void {
     const key = `${ix},${iy},${iz}`;

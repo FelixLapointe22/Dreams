@@ -99,6 +99,23 @@ test('a chain of undos keeps the sculpture visible and projects only the removed
   }
 });
 
+test('undoing a cut that emptied whole tiles restores the original export order', async t => {
+  const solids = [shape('left', [-1, 0, 0]), shape('right', [1, 0, 0])];
+  const cut = shape('cut', [-1, 0, 0], { op: 'sub', scale: [.4, .4, .4] });
+  const reference = new SdfEngine();
+  reference.setPrimitives(solids);
+  const packed = sdf => Array.from(sdf.getBrickChunks(), brick => brick.data.slice(0, brick.count * SPLAT_STRIDE));
+  const { sdf, finish, sent } = await engine(t, 3, 'order');
+  sdf.setPrimitives([...solids, cut]);
+  finish();
+  const right = [...sdf.getBrickChunks()][0];
+  sdf.setPrimitives(solids);
+  finish();
+  assert.equal(sent.at(-1).from, solids.length);
+  assert.ok([...sdf.getBrickChunks()].includes(right), 'the untouched solid was reused');
+  assert.deepEqual(packed(sdf), packed(reference));
+});
+
 test('undoing local density returns its tiles to the base lattice without a rebuild', async t => {
   const { sdf, sent, finish } = await engine(t, 1, 'density');
   sdf.setPrimitives([body]);

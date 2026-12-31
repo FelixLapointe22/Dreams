@@ -42,7 +42,9 @@ Exécutez un test ciblé avec `node --experimental-strip-types --test tests/edit
 
 ### Visée
 
-Après une modification de géométrie, [la première visée](../src/sdf/surface.ts) parcourt directement les formes. À partir de 128 formes, les rayons suivants remplissent des [listes locales](../src/sdf/rayField.ts) dans les cellules traversées. Chaque liste conserve les formes qui peuvent influencer la distance et la normale dans son voisinage. La limite du rayon tient compte de la fusion et de l’étirement des formes. Un trait en cours partage les listes de sa surface de départ. Le moteur appelle `reshaped()` après chaque ajout, remplacement ou restauration de géométrie. Les changements de matière, les déplacements et les animations d’un exemplaire préservent les listes dans le repère local du modèle.
+Après une modification de géométrie, [la première visée](../src/sdf/surface.ts) parcourt directement les formes. À partir de 128 formes, les rayons suivants remplissent des [listes locales](../src/sdf/rayField.ts) dans les cellules traversées. Chaque liste conserve les formes qui peuvent influencer la distance et la normale dans son voisinage. Si les empreintes se chevauchent au point que le filtrage écarte moins d’une forme sur huit, le moteur reprend temporairement le parcours direct. La limite du rayon tient compte de la fusion et de l’étirement des formes.
+
+Un trait en cours partage les listes de sa surface de départ. Le moteur appelle `reshaped()` après chaque ajout, remplacement ou restauration de géométrie. Les changements de matière, les déplacements et les animations d’un exemplaire préservent les listes dans le repère local du modèle.
 
 ## Modèles personnels et copies liées
 
@@ -102,7 +104,7 @@ Chaque brique se divise en petites zones sur la grille d’origine. Dans les zon
 
 La projection et le mélange de matières utilisent la même liste locale. Les indices des matériaux restent ceux de la liste complète. L’éditeur applique les couleurs et les effets courants au retour du calcul. Un remplacement de géométrie ou un changement de précision annule les réponses périmées. Le catalogue et les outils sans navigateur utilisent le même calcul en mode synchrone.
 
-**Annuler** et **Rétablir** comparent les formes et les traits de densité à ceux de la surface affichée, même si un autre calcul est en cours. À précision et réglages d’arêtes constants, le moteur conserve cette surface et recalcule les zones touchées par les différences. Si la fusion d’un tampon très aplati peut déborder de ces zones, il reconstruit la surface en arrière-plan. Un changement de précision, de réglage des arêtes ou une scène sans début commun demande une reconstruction complète en l’absence de surface en cache.
+**Annuler** et **Rétablir** comparent les formes et les traits de densité à ceux de la surface affichée, même si un autre calcul est en cours. À précision et réglages d’arêtes constants, le moteur conserve cette surface et recalcule les zones touchées par les différences. Quand une zone vide retrouve des points, le moteur rétablit l’ordre des zones à l’export en parcourant les limites des formes, sans rééchantillonner la sculpture. Si la fusion d’un tampon très aplati peut déborder de ces zones, il reconstruit la surface en arrière-plan. Un changement de précision, de réglage des arêtes ou une scène sans début commun demande une reconstruction complète en l’absence de surface en cache.
 
 À 1 ×, [le moteur de sculpture](../src/sdf/sdfEngine.ts) divise une brique de 1,6 unité en 32 cellules par axe. Le pas cible est de 0,05 unité divisé par le multiplicateur du projet. Les deux corrections successives divisent la valeur du champ par la norme de son gradient. Ce calcul évite de laisser des points flottants sur les côtés des formes aplaties. Chaque déplacement reste dans la bande de capture qui sert à sélectionner les formes voisines. Les objets réutilisables du catalogue ont leur propre grille de 16 cellules par axe.
 
