@@ -76,6 +76,30 @@ try {
       results.contacts.push({lift,near:reduce(.52),far:reduce(1.52),bytes,passes,
         changedAfterReset:restored.reduce((n,v,i)=>n+(v!==off[i]),0)});
     }
+    // The same prize moves from behind a wall to the front. The native
+    // marker pass must still see the wall after grading, even without fog.
+    const prize={id:'amber',kind:'prize',position:[0,1,-1.4],radius:.25,combine:'overwrite'};
+    await load({...BLANK_STUDIO,spawnPoint:[-4,0,-1],atmosphere:sky,
+      logic:{gadgets:[prize],wires:[]},
+      sculptEdits:[shape('Wall','box',[0,1,0],[1,1,.14],'#354360',{blend:0})]},
+      {...pose,position:[0,1,3],target:[0,1,0]});
+    editor.setInterfaceHidden(false);
+    editor.togglePlayPossess(true);
+    viewport.recall({...pose,position:[0,1,3],target:[0,1,0]},false);
+    camera.updateMatrixWorld();
+    if (!editor.puppet.isPossessed) throw Error('Unable to check marker depth');
+    const marker=editor.logic.markers.root.children[0];
+    const effect={grade:{exposure:.22,temperature:0,contrast:1,saturation:1,highlights:0}};
+    editor.logic.root.visible=true;
+    marker.visible=false;
+    const wall=render(effect);
+    const difference=pixels=>pixels.reduce((n,v,i)=>n+(Math.abs(v-wall[i])>1),0);
+    marker.visible=true;
+    marker.position.set(...prize.position);
+    results.prizeHidden=difference(render(effect));
+    marker.position.z=1.4;
+    results.prizeVisible=difference(render(effect));
+    editor.togglePlayPossess(false);
     const lose=gl.getExtension('WEBGL_lose_context');
     if (lose) {
       await load({...BLANK_STUDIO,spawnPoint:[-4,0,-1],atmosphere:sky,
@@ -155,6 +179,17 @@ try {
       return [profile(.05,-1.5),profile(1.5,1.5)];
     };
     results.shadow=[shadow(0),shadow(.6),shadow(0)];
+    // A live reflection receiver uses the sign of opacity as a flag. The
+    // occluding coverage of a profiled brush must not change with that sign.
+    const caster={id:'object-caster',name:'Plaque',sculptureDetail:1,paintStrokes:[],
+      sculptEdits:[{...plates[1],profile:8}]};
+    results.receiverShadow=[];
+    for (const reflections of [false,true]) {
+      const copy={...BLANK_STUDIO.clones[0],id:'copy',blueprintId:caster.id,reflections};
+      await load({...BLANK_STUDIO,atmosphere:sunlight,objects:[caster],spawnPoint:[4,0,0],
+        clones:[...BLANK_STUDIO.clones,copy]},{position:[0,6,.1],target:[0,0,0],far:160});
+      results.receiverShadow.push(shadow(0)[1]);
+    }
     // Compare the alpha contour with ray/box intersections at pixel centres.
     // Count missing interior pixels too, so shrinking brushes alone cannot pass.
     const boxes=[];
@@ -454,6 +489,8 @@ try {
   },process.argv.includes('--timings'));
   console.log(JSON.stringify({browser:browser.version(),...result},null,2));
   assert.deepEqual(errors,[]);
+  assert.equal(result.prizeHidden,0);
+  assert.ok(result.prizeVisible>1000);
   if (result.restore!==undefined) assert.equal(result.restore,0);
   assert.deepEqual(result.neutral,{passes:0,bytes:0});
   assert.ok(result.contacts.every(c=>!c.changedAfterReset&&Math.abs(c.far)<.02));
@@ -468,6 +505,8 @@ try {
   assert.ok(result.cycles.every(c=>c.active>0 && c.after===0 && c.tracked===result.cycles[0].tracked));
   const [hard,soft,restored]=result.shadow;
   assert.deepEqual(restored,hard);
+  assert.ok(result.receiverShadow[0].range>.04);
+  assert.deepEqual(result.receiverShadow[1],result.receiverShadow[0]);
   assert.ok(soft[1].width>soft[0].width && soft[1].width>hard[1].width);
   const [wide,refined]=result.steps;
   assert.ok(refined.p95<=.75*wide.p95 && refined.points<wide.points*1.2);

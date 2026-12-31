@@ -229,12 +229,15 @@ test('a touch placement stays provisional, and successive linked copies have dis
   await create(page, 'Pierre');
   await finish(page);
   const original = await exportProject(page);
-  await page.locator('#catalog-btn').tap();
-  await page.locator('#my-objects-btn').tap();
-  await page.getByRole('button', { name: 'Placer Pierre' }).tap();
-  // The model loads from IndexedDB. A tap while the shelf is open only dismisses it.
-  await expect(page.locator('#asm-tool-stamp')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#studio-sidebar')).toBeHidden();
+  const placePierre = async () => {
+    await page.locator('#catalog-btn').tap();
+    await page.locator('#my-objects-btn').tap();
+    await page.getByRole('button', { name: 'Placer Pierre' }).tap();
+    // The model loads from IndexedDB. A tap while the shelf is open only dismisses it.
+    await expect(page.locator('#asm-tool-stamp')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#studio-sidebar')).toBeHidden();
+  };
+  await placePierre();
   await page.touchscreen.tap(705, 416);
   await page.keyboard.press('h');
   await expect(page.locator('#action-confirm')).toHaveText('Poser');
@@ -242,9 +245,7 @@ test('a touch placement stays provisional, and successive linked copies have dis
   await expect(page.locator('#object-dock')).toBeHidden();
   await page.locator('#action-cancel').tap();
   expect(await exportProject(page)).toEqual(original);
-  await page.locator('#catalog-btn').tap();
-  await page.locator('#my-objects-btn').tap();
-  await page.getByRole('button', { name: 'Placer Pierre' }).tap();
+  await placePierre();
   await page.touchscreen.tap(705, 416);
   await page.locator('#action-confirm').tap();
   const placed = await exportProject(page);

@@ -12,6 +12,7 @@ import { newGenealogy, remix, parseScene, serializeScene } from '../src/io/scene
 import { AssemblySystem } from '../src/editor/assemblySystem.ts';
 import { PuppetController } from '../src/editor/puppetController.ts';
 import { SCENE_PRESETS } from '../src/editor/presets.ts';
+import { requiredCapabilities } from '../src/io/visualSchema.ts';
 
 const options = { budget: 5000, fit: false, decimate: false };
 const close = (a, b, tolerance = 1e-6) => assert.ok(Math.abs(a - b) < tolerance, a + ' ≠ ' + b);
@@ -292,8 +293,16 @@ test('v4 stores one copy per scan, rebuilds collisions and preserves the graph a
   assert.deepEqual(result.clones, doc.clones);
 });
 
-test('legacy JSON and all demo scenes open, invalid objects and broken links are rejected', () => {
+test('the catalog keeps the pyramid first and the blank studio last', () => {
+  assert.deepEqual(SCENE_PRESETS.map(s => s.id), ['pyramide-du-soleil', 'foret-des-veilleuses', 'scene-vierge']);
+});
+
+test('legacy JSON migrates without inventing modern capabilities, invalid objects and broken links are rejected', () => {
   for (const preset of SCENE_PRESETS) {
+    if (requiredCapabilities(preset).length) {
+      assert.throws(() => parseScene(JSON.stringify({ ...preset, version: 3 })), /capacités/);
+      continue;
+    }
     const original = { ...preset, version: 3, logic: undefined, name: undefined };
     const migrated = parseScene(JSON.stringify(original));
     assert.equal(migrated.version, 4);

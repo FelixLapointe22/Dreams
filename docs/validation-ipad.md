@@ -1,8 +1,42 @@
 # Tester SplatShaper sur iPad
 
-**Version d’essai du 30 décembre 2026** · [Utiliser l’éditeur](../README.md#créer-sur-ipad) · [Critères des étapes 6A à 6H](./plan-ipad-apple-pencil.md)
+**Version d’essai 0.1.14** · [Utiliser l’éditeur](../README.md#créer-sur-ipad) · [Critères des étapes 6A à 6H](./plan-ipad-apple-pencil.md)
 
 Le profil **Tablette** se choisit dans **Réglages rapides → Tous les réglages → Profil de cet appareil**. Dans Safari, **Classique** reste sélectionné par défaut. [L’app installée avec Xcode](./installation-ipad.md) démarre en profil **Tablette**. Pour comparer les deux environnements, utilisez le même projet JSON et conservez les mesures séparément. Les mesures de fluidité, de pression et de rejet de la paume demandent un iPad et un Pencil physiques.
+
+<a id="foret-014"></a>
+### Version 0.1.14 · La forêt des veilleuses
+
+La [promenade](foret-des-veilleuses/README.md) est accessible depuis **Galerie → Démos** dans l’app hors ligne. La scène utilise 569 121 points, six lampes, quatre volumes de brume et des reflets sur l’eau. Le fichier JSON v5 garde les modèles liés, les plans, les touches de peinture et le circuit d’envol.
+
+#### Cadence en jeu
+
+Le pantin se tient sous le premier chapeau, sur la rive entre les deux ponts puis sur le disque face au lotus. La caméra balaie un angle de ±16° en 150 images à chaque arrêt. Le jeu reste actif avec les trois orbes et la lampe du papillon au dernier arrêt. Le son est coupé. Les mesures commencent après 60 images de préparation et 28 images de stabilisation par lieu, portées à 84 pour l’envol. Les trois passages se font dans le même ordre.
+
+Chaque case donne la médiane des trois cadences en images/s, puis la médiane des trois P95 de durée d’image en millisecondes. Les durées sont les intervalles entre deux fins de rendu signalées par le studio. Les lectures de pixels et les captures sont hors mesure.
+
+| Environnement | Porche | Rive | Étang |
+| --- | ---: | ---: | ---: |
+| iPad Pro 11 pouces M5, iPadOS 27.4, app instrumentée | 27,92 · 37 | 33,27 · 32 | 36,76 · 28 |
+| Mac M1 Max, WebKit 26.5 | 57,96 · 20 | 59,98 · 18 | 61,86 · 32 |
+| Mac M1 Max, Chrome 159 | 56,13 · 19,5 | 59,89 · 17,7 | 59,95 · 17,6 |
+
+- **iPad physique.** Mesure avec l’interface complète dans une copie de test du build 16 en configuration Release. La vue WebKit utilisait un stockage temporaire. Les dimensions relevées étaient de 1 408 × 970 points à 2×, avec un tampon de 1 855 × 1 278 pixels et des effets en 1 746 × 1 203. Le tri prend 2, 2 et 1 ms en médiane. Aucune erreur ni perte WebGL sur les neuf passages. Cette première série précède le recul du talus ouest et la correction des obstacles peints.
+- **Mac.** Exécuter séparément `npm run test:forest` et `PLAYWRIGHT_CHANNEL=chrome npm run test:forest`. La page de mesure instancie le contrôleur du jeu à 1 180 × 820 points à 2×. Le tampon fait 1 847 × 1 283 pixels et les effets 1 739 × 1 208. Ces valeurs couvrent les ajustements de la caméra. Les dimensions et les charges des deux environnements diffèrent.
+
+#### Visibilité et remixes
+
+- Après les mesures, le test balaie 32 orientations à chacun des 13 arrêts avec un tampon de 580 × 400 et un champ vertical de 46°. Il sonde la profondeur devant la tête, le torse et les jambes. Dans chaque navigateur, les 416 vues donnent 1 213 sondes exploitables. Aucun obstacle ne passe à plus de 22 cm en avant de l’axe du pantin sur ces sondes. Les pieds peuvent sortir du cadre quand la paroi de la souche impose un gros plan.
+- `npm run test:visibility` compare 36 vues de la forêt avec et sans filtrage, dont ses douze plans. Dans chaque navigateur, le test GPU confirme qu’aucune des 11 729 090 touches écartées ne produit de fragment. Un second contrôle vérifie que le tri conserve l’ordre des autres touches. Sur plus de 73 millions de pixels, 21 diffèrent dans Chrome et 20 dans WebKit, d’au plus 2 niveaux sur 255 par canal. Les trois scènes témoins restent identiques au pixel près.
+- `npm run test:quality` vérifie qu’un mur cache encore l’orbe après étalonnage et que le relief peint projette la même ombre quand il reçoit les reflets. Le test tactile de la forêt contrôle aussi la recherche sans accents, les douze plans en portrait, la collecte et le retour en édition, puis la retouche d’un modèle lié sur les trois chapeaux. Le circuit et les groupes sont conservés après annulation, rétablissement et réimport.
+- Les 255 tests de `npm run check`, les 162 tests de navigateur sur Chrome et les 135 tests sur WebKit ont réussi avec les sources du build 17.
+- Sur le simulateur iPad Pro 11 pouces sous iPadOS 27.3, la Galerie affiche les deux vignettes hors ligne après une installation vierge du build 16 et après mise à jour vers le build 17.
+
+**À essayer à la main sur l’iPad**
+
+- [ ] Marcher jusqu’à l’étang en coupant le son, repartir par les deux troncs, traverser la souche et revenir avec les trois orbes. Faire un tour de caméra sur la rive et devant le grand lotus.
+- [ ] Dans un remix, peindre au Pencil sur les trois chapeaux liés, annuler et rétablir avec l’autre main sur la palette. Exporter dans Fichiers puis réimporter. Vérifier le score et les lumières au retour du jeu.
+- [ ] Refaire les trajets en portrait, après mise en veille et avec une manette. Contrôler la reprise de l’audio, la température et la tenue sur quinze minutes.
 
 ### Qualité visuelle · vérification sur appareil
 
@@ -128,7 +162,7 @@ Les essais interrompus par une mise en arrière-plan ou par le délai du banc on
 
 ### Version 0.1.8 (build 10) sur iPad Pro 11 pouces M5
 
-Dans **Galerie → Le port des nuages · 1 M → Jouer**, les quatre fichiers du [Port](../src/catalog/scenes/cloudPort.ts) et le scénario de jeu sont identiques à ceux de la 0.1.7. Les deux aéronefs se déplacent pendant chaque mesure, y compris lorsque le pantin reste immobile. Les deux versions utilisent la même définition de rendu de 1 399 × 964 pixels dans la vue WebKit en paysage sous iPadOS 27.4.
+Dans **Galerie → Le port des nuages · 1 M → Jouer**, les quatre fichiers du Port et le scénario de jeu sont identiques à ceux de la 0.1.7. Les deux aéronefs se déplacent pendant chaque mesure, y compris lorsque le pantin reste immobile. Les deux versions utilisent la même définition de rendu de 1 399 × 964 pixels dans la vue WebKit en paysage sous iPadOS 27.4.
 
 | Séquence | 0.1.7 · ips | 0.1.8 · ips | 0.1.7 · p95 | 0.1.8 · p95 |
 |---|---:|---:|---:|---:|
@@ -147,7 +181,7 @@ Le build 9 intermédiaire donnait environ 53,3 ips sur deux parcours comparables
 
 **Transferts.** À l’arrêt, les poses du dirigeable et du biplan provoquaient en moyenne 35,054 Mo d’envois de texture par image. Les deux matrices de mouvement suffisent désormais à animer leurs 398 000 points. Les transferts de cette texture tombent à 0 Mo par image à la précision de la mesure. Le tri, l’envoi des indices visibles et les effets temporaires du pantin ont toujours un coût. En vue large, la passe principale du build 10 soumet en moyenne 997 645 points au rendu. Les points entièrement hors champ restent disponibles dans la scène.
 
-Pour contrôler le rendu sur Mac, lancez `IPAD_PORT=1 PLAYWRIGHT_CHANNEL=chrome npm run test:performance -- --project=2x --grep @port`. Le [test du Port](../tests/performance/port.spec.mjs) utilise les commandes de l’interface pour tourner, sauter deux fois et prendre du recul. Il contrôle les deux poses, la quantité de données transférées par image, les erreurs WebGL et le retour au million de points dans l’éditeur. Les [tests des transformations](../tests/instanceMotion.test.mjs) comparent les positions, les axes, les ombres et le tri avec le chemin de référence.
+Le Port a quitté la Galerie en 0.1.12. La scène et son test restent consultables dans la révision `b32de3c`, sous `src/catalog/scenes/cloudPort.ts` et `tests/performance/port.spec.mjs`. Pour contrôler le rendu sur Mac dans cette révision, lancez `IPAD_PORT=1 PLAYWRIGHT_CHANNEL=chrome npm run test:performance -- --project=2x --grep @port`. Le test du Port utilise les commandes de l’interface pour tourner, sauter deux fois et prendre du recul. Il contrôle les deux poses, la quantité de données transférées par image, les erreurs WebGL et le retour au million de points dans l’éditeur. Les [tests des transformations](../tests/instanceMotion.test.mjs) comparent les positions, les axes, les ombres et le tri avec le chemin de référence.
 
 **Distribution.** L’archive Xcode autonome a été décompressée puis compilée en Release pour iPad sans signature. Les fichiers de l’éditeur embarqué sont identiques à ceux de l’app signée. Les quatre modèles livrés dans les versions 0.1.7 et 0.1.8 sont identiques octet par octet.
 
@@ -200,13 +234,13 @@ Chaque série de la version 0.1.1 a un 95ᵉ percentile de 18 ms. Sur les quatre
 
 ## Préparer une session sans toucher à la galerie
 
-Pour comparer la même scène dans Safari et dans l’app, générer un exemplaire autonome de **La pyramide du Soleil.json** puis le transférer sur l’iPad. La commande refuse d’écraser un fichier existant.
+Pour comparer la même scène dans Safari et dans l’app, générer **La forêt des veilleuses.json** et **La pyramide du Soleil.json** puis les transférer sur l’iPad. La commande refuse d’écraser un fichier existant.
 
 ```sh
 npm run scenes:ipad -- "$HOME/Documents/Essais-SplatShaper"
 ```
 
-Ouvrir le document par **Importer** dans chaque environnement. Utiliser **Nouveau projet** pour tester séparément le retrait du disque de sol, **Annuler**, **Rétablir** et la réouverture après sauvegarde.
+Ajouter `foret-des-veilleuses` ou `pyramide-du-soleil` après le chemin pour limiter l’export à une seule scène. Ouvrir le document par **Importer** dans chaque environnement. Utiliser **Nouveau projet** pour tester séparément le retrait du disque de sol, **Annuler**, **Rétablir** et la réouverture après sauvegarde.
 
 ### Ouvrir le studio dans Safari
 

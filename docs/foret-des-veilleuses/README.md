@@ -1,10 +1,83 @@
 # La forêt des veilleuses
 
-[Atlas interactif](../demos.html) · [Les quatre démos](../demos.md) · [Vue générale](images/ensemble.png) · [Plan coté](images/plan.svg) · [Profil](images/profil.svg) · [Trois points de vue](images/parcours.png) · [Objets](images/objets.png)
+[SplatShaper sur iPad](../installation-ipad.md) · [Atlas interactif](../demos.html) · [Plan du sentier](images/plan.svg) · [Validation](#validation) · [Carnet de conception](#carnet-de-conception)
 
-**Promenade nocturne · 24 × 32 m · 20 à 40 s en ligne directe · 1 à 2 min avec les détours**
+**Démo jouable · 24 × 32 m · 20 à 40 s en ligne directe · 1 à 2 min avec les détours**
 
-Identifiant proposé `foret-des-veilleuses` · Plan de réalisation
+![Sous les veilleuses, vue d’ouverture dans SplatShaper. Une arche de champignons rouge framboise, une allée de pierres et des crosses turquoise cadrent la pleine lune.](images/porche.webp)
+
+Dans **Galerie → Démos**, ouvrez **La forêt des veilleuses**, puis touchez **Jouer**. Sur le serveur du studio, le chemin `/?scene=foret-des-veilleuses` mène directement à l’éditeur. Dans l’[atlas hors ligne](../demos.html), le bouton **Voir les cinq vues dans le moteur** permet de feuilleter les captures de cette page.
+
+## Promenade
+
+Depuis le porche, suivez les dalles. Le premier champignon éclaire le chemin. Avancez sous son chapeau pour allumer le suivant. Si vous vous arrêtez, le carillon vous laisse écouter la forêt. Sur le disque aux croissants, accordez un instant à la brume pour se lever.
+
+Sur iPad, marchez avec le manche gauche et glissez à droite pour regarder. Vous pouvez tout parcourir sans sauter. Les trois orbes sont facultatifs. Leur reflet se retrouve dans les perles suspendues à l’arche du départ.
+
+| Le détour de la souche | Le pont du retour |
+| --- | --- |
+| ![Des pousses roses étagées autour du puits de lumière de la souche.](images/souche.webp) | ![Le tronc moussu qui ramène vers le porche depuis la rive ouest.](images/tronc.webp) |
+| Au premier chapeau, tournez à droite vers les petites pousses roses. Dans la souche, regardez à travers l’œil-de-bœuf avant de ressortir par le fond. | Devant l’étang, partez à gauche vers la cascade. Traversez le premier tronc, longez la rive puis repassez sur le second tronc pour retrouver l’arche. |
+
+![Le belvédère serti de quatre croissants, la lune entre les branches, la cascade et ses reflets sur l’étang.](images/lune.webp)
+
+<details>
+<summary>Où trouver les trois orbes et comment réveiller la Fileuse de lune</summary>
+
+1. Ramassez le premier orbe sur le sentier, à droite du pied du premier champignon. Le deuxième se trouve au centre de la souche, juste sous le puits de lumière.
+2. Au sortir de la souche, tournez à gauche et rejoignez la clairière. Levez les yeux vers la lune, puis prenez le pont près de la cascade. Le fanion sur la berge marque le relais. Le dernier orbe se trouve sur la rive entre les deux ponts.
+3. Revenez sur le disque. Vous pouvez faire demi-tour ou terminer la boucle par l’arche et remonter l’allée. Regardez le grand lotus à droite du reflet. La Fileuse de lune se déploie, s’élève et entrouvre la fleur dans sa lumière bleue.
+
+![La Fileuse en vol au-dessus du lotus. Deux ailes turquoise et lilas bordées d’or portent quatre ocelles en croissant de lune.](images/fileuse.webp)
+
+Les six ordres de collecte fonctionnent. Le bouton de relais conserve les orbes. Quittez la clairière puis revenez pour revoir l’envol. Pour recommencer la collecte, touchez **Éditer**, puis **Jouer**.
+
+</details>
+
+## Atelier
+
+- **Retoucher les trois chapeaux.** Créez un remix depuis le menu du projet. Dans **Objets → Plusieurs → Liste → Veilleuses → A · Le porche**, sélectionnez le chapeau, puis **Modifier → Les 3 exemplaires**. Peignez une spirale crème sur le bord et terminez. Les trois exemplaires reprennent la spirale. Une seule annulation l’efface et préserve le circuit.
+- **Visiter la maquette.** Dans **Tous les réglages → Caméra et gestes → Plans**, essayez **La vallée entière**, **Le miel des lamelles**, **Œil-de-bœuf** ou **La porte des trois orbes**. Deux des douze plans ont une mise au point rapprochée. **Rosée sur les crosses** isole la fougère et **Les ailes de la Fileuse** montre le papillon au repos.
+- **Examiner l’envol.** Dans la même liste, ouvrez **Clairière → Étang de lune → La fileuse de lune**. Les ailes partagent un modèle. Dans **Logique**, retrouvez les deux horloges près de l’eau. L’une rythme les battements, l’autre fait planer le corps et les ailes ensemble. La lampe suit le corps. La fleur réagit au passage du papillon grâce à son étiquette.
+- **Emporter la nuit.** Dans un autre projet, choisissez **Tous les réglages → Ciel et lumière → Ambiances → Nuit des veilleuses**. Le vent est facultatif. Les lampes, les brumes locales, les plans et le circuit de votre projet restent en place.
+
+### Fabrication
+
+La [scène](../../src/catalog/scenes/forest.ts) utilise **569 121 points** sur un objectif de 570 000. Ses 37 modèles alimentent 795 exemplaires répartis en 93 groupes. Le projet JSON v5 contient les formes, les touches, les effets et les connexions nécessaires pour le modifier hors ligne.
+
+| Dans la scène | Comment la refaire |
+| --- | --- |
+| [Veilleuses](../../src/catalog/forest/lanterns.ts) et [fougères](../../src/catalog/forest/ferns.ts) | Sous chaque chapeau creusé, seize lamelles peintes en éventail captent la lumière. Le peigne oriente la matière du pied. Le vent agit sur les jeunes crosses et les spores montent sous les lamelles. |
+| [Souche](../../src/catalog/forest/nursery.ts) et [bois](../../src/catalog/forest/woods.ts) | Les soustractions ouvrent deux portes, une fenêtre et un puits de lumière. Quatre étagères et le chemin d’approche se partagent les pousses roses. La roche se prolonge sous le plateau, dans une nappe de brume. |
+| [Étang](../../src/catalog/forest/water.ts), [lune](../../src/catalog/forest/moon.ts) et [ruisseau](../../src/catalog/forest/stream.ts) | Une lune sphérique domine sept lotus. L’eau combine des reflets calculés sur le bassin, des touches mobiles et un ruban peint qui reste lisible quand la lune sort du cadre. Les joncs et les éclats viennent de la collection de rive. |
+| [Air et lumière](../../src/catalog/forest/night.ts) | Six lampes, des ombres douces, un projecteur à motif de feuilles, quatre volumes de brume, le contact, le rebond, le halo et l’étalonnage composent la nuit. En édition, les lampes actives sont visibles à pleine puissance. En jeu, le circuit prend le relais. |
+| [Papillon](../../src/catalog/forest/moth.ts) et [circuit](../../src/catalog/forest/lights.ts) | Les 38 gadgets de la forêt couvrent les huit types disponibles dans le studio. Le circuit compte 28 fils. Le signal **Tous les orbes** et la progression de la clairière commandent ensemble l’envol. Le dernier orbe peut ainsi se trouver loin de l’étang. |
+
+## Validation
+
+Les [essais du parcours](../../tests/forest.test.mjs) emploient le contrôleur du pantin, la caméra et le moteur de logique. Ils couvrent les trois chemins dans les deux sens, au pas et en courant, une promenade continue avec deux visites du disque et une sortie du ruisseau. Les [essais tactiles](../../tests/browser/forest.spec.mjs) ouvrent la démo depuis la Galerie, rappellent les plans, peignent le chapeau, annulent, rétablissent et réimportent le remix.
+
+Le [contrôle du rendu](../../scripts/check-forest.mjs) mesure une oscillation de la caméra à trois endroits. Il vérifie ensuite 32 orientations dans chacun des 13 lieux. Les touches de peinture devant le pantin s’estompent en jeu quand elles masquent sa silhouette. Les murs solides limitent toujours le recul de la caméra.
+
+Les commandes s’exécutent à la racine du dépôt. Le dernier argument de l’export limite les fichiers à la forêt.
+
+```sh
+npm run check
+npm run test:browser -- forest.spec.mjs
+npm run test:tablet -- forest.spec.mjs
+npm run test:quality
+npm run test:visibility
+npm run test:forest
+npm run scenes:ipad -- ./mes-scenes foret-des-veilleuses
+```
+
+Les mesures sur Mac et les gestes à confirmer sur appareil sont distingués dans le [carnet de validation iPad](../validation-ipad.md#foret-014).
+
+## Carnet de conception
+
+[Vue générale](images/ensemble.png) · [Plan coté](images/plan.svg) · [Profil](images/profil.svg) · [Trois points de vue](images/parcours.png) · [Objets](images/objets.png)
+
+Les illustrations et les mesures qui suivent sont celles du projet initial. Elles aident à reconstruire la scène. Les captures ci-dessus et les fichiers du catalogue décrivent la version jouable.
 
 Une arche de racines marque l’entrée de la vallée. Trois champignons éclairent tour à tour le chemin qui mène à l’étang. Le plus petit des champignons se découvre en quittant le sentier, dans une souche creuse où poussent les prochaines veilleuses.
 
@@ -110,18 +183,18 @@ Les deux poses des lamelles sont réversibles, avec **Transition douce**. Les so
 
 **Budget de la vallée.** Viser **570 000 points**. Répartir 400 000 points entre les veilleuses (140 000), le sol et les pierres (100 000), la végétation (130 000) et les effets peints (30 000). Consacrer les 170 000 autres à la souche et aux pousses (65 000), à la cascade et au bassin (60 000), aux troncs et aux rives (45 000). Mesurer depuis A puis sur la rive 8 avec le sentier entier dans le champ. Alléger d’abord les troncs du fond et les couches de mousse superposées.
 
-**Exercice dans l’éditeur.** Créer un remix. Entrer dans **Veilleuses → A**, sélectionner le chapeau et choisir **Modifier → Les exemplaires liés**. Peindre une spirale crème sur le bord, toucher **Terminer** puis vérifier B et C. Annuler une fois doit retirer la spirale des trois chapeaux en conservant le circuit.
+**Exercice dans l’éditeur.** Créer un remix. Entrer dans **Veilleuses → A**, sélectionner le chapeau et choisir **Modifier → Les 3 exemplaires**. Peindre une spirale crème sur le bord, toucher **Terminer** puis vérifier B et C. Annuler une fois doit retirer la spirale des trois chapeaux en conservant le circuit.
 
-**Critères de fin**
+**Critères de fin vérifiés dans le studio et les essais automatisés**
 
-- [ ] Au départ, seule A éclaire le chemin. B s’allume avant le virage et C avant la disparition de B.
-- [ ] À l’arrêt sous un chapeau, le carillon ne se répète pas. En sortant complètement puis en revenant, il se déclenche à nouveau.
-- [ ] La clairière reste lisible avec le son coupé. Une marche arrière rend le ciel à son état initial.
-- [ ] Le pantin et la caméra passent entre les pieds en marchant et en courant. Aucune dalle ne nécessite de double saut.
-- [ ] Le modèle de chapeau, ses trois exemplaires et les lampes sont faciles à retrouver dans l’éditeur.
-- [ ] Au retour de la pépinière, la lampe de la souche s’éteint et C devient visible au raccord, sans repasser par le centre du virage.
-- [ ] La caméra passe sous l’arche, cadre l’étang depuis la dalle et retrouve son recul à la sortie de la souche.
-- [ ] Les deux ponts se franchissent dans les deux sens sans saut. Une sortie par la berge ramène au chemin sans réinitialiser la partie.
+- [x] Au départ, seule A éclaire le chemin. B s’allume avant le virage et C avant la disparition de B.
+- [x] À l’arrêt sous un chapeau, le carillon ne se répète pas. En sortant complètement puis en revenant, il se déclenche à nouveau.
+- [x] La clairière reste lisible avec le son coupé. Une marche arrière rend le ciel à son état initial.
+- [x] Le pantin et la caméra passent entre les pieds en marchant et en courant. Aucune dalle ne nécessite de double saut.
+- [x] Le modèle de chapeau, ses trois exemplaires et les lampes sont faciles à retrouver dans l’éditeur.
+- [x] Au retour de la pépinière, la lampe de la souche s’éteint et C devient visible au raccord, sans repasser par le centre du virage.
+- [x] La caméra passe sous l’arche, cadre l’étang depuis la dalle et retrouve son recul à la sortie de la souche.
+- [x] Les deux ponts se franchissent dans les deux sens sans saut. Une sortie par la berge ramène au chemin sans réinitialiser la partie.
 
 **Repères de réalisation.** [Peinture et distribution des points](../../src/catalog/marks.ts) · [Lumière et traits animés des braseros](../../src/catalog/pyramid/fire.ts) · [Transition du ciel dans la galerie de la pyramide](../../src/catalog/pyramid/gallery.ts)
 

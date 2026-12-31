@@ -55,6 +55,16 @@ export class WoodenPuppet {
           vec4 local = sampleLights(vWorld, n, v, pigment, finish, uSunDir);
           vec3 color = litFinish(pigment, n, v, finish, local);
           float rim = 1.0 - max(dot(n,v), 0.0);
+          // Let dim sky light catch the joints of a backlit puppet.
+          // The lift follows the sky colour and vanishes in a blackout.
+          if (!uBounceOnly && uStudioLighting < .5) {
+            const vec3 weights = vec3(.213, .715, .072);
+            float night = 1. - smoothstep(.04, .18, dot(uSkyColor, weights));
+            float shade = 1. - smoothstep(.018, .22, dot(color, weights));
+            vec3 sky = uSkyColor / max(.065, length(uSkyColor));
+            vec3 fill = mix(vec3(length(sky)), sky, .5);
+            color += pigment * fill * night * shade * (.085 + .048 * n.y + .16 * rim * rim);
+          }
           float seam = 1.0 - .10 * rim * rim;
           gl_FragColor = vec4(color * vSurface.y * seam, 1.0);
           #include <colorspace_fragment>
