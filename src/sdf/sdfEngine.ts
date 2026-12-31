@@ -166,6 +166,7 @@ export class SdfEngine extends SdfSurface {
       this.primitives[from + i] = structuredClone(p);
       this.compiled[from + i] = compilePrimitive(p);
     }
+    this.reshaped();
     this.project(from, false, replaced);
   }
 
