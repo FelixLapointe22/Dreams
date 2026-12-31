@@ -50,6 +50,7 @@ Ce scénario donne trois priorités à la refonte.
 | L’ordre des travaux et les dépendances | [05 · Intégration et livraison](05-integration.md) | Deux états du code, responsabilités, historique, performances et déploiement progressif |
 | La validation sur du matériel réel | [06 · Plan de recette](06-recette.md) | Scénarios reproductibles, mesures, critères d’acceptation et risques |
 | La conservation des commandes existantes | [07 · Correspondance des commandes](07-correspondance.md) | Identifiants HTML, commandes dynamiques, accès de remplacement et cas à tester |
+| La distinction entre rayon et pression | [08 · Story des curseurs verticaux](08-curseurs-verticaux.md) | Travail à réaliser, références Figma au repos et au toucher, critères d’acceptation |
 
 La [planche commentée](reperes.html) conserve la vue d’origine avec ses six repères A à F et les cotes de référence. Le lien **Essayer les six modes** ouvre l’atelier interactif.
 
