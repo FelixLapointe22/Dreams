@@ -80,9 +80,10 @@ export class RayField {
     this.skipped += this.shapes.length - list.length;
     if (++this.probes === SAMPLE_WINDOW) {
       // Flat, overlapping dabs can leave almost every shape in every cell.
-      // If fewer than 1 in 8 are culled, march directly for eight windows,
-      // then try again in case the pointer has moved to a sparser area.
-      this.probes = this.skipped < this.shapes.length * SAMPLE_WINDOW / 8 ? -8 * SAMPLE_WINDOW : 0;
+      // Retry less often if the index barely shortens the lists at all.
+      // A geometry edit resets these counters along with the index.
+      const fraction = this.skipped / (this.shapes.length * SAMPLE_WINDOW);
+      this.probes = fraction < 1 / 32 ? -64 * SAMPLE_WINDOW : fraction < 1 / 8 ? -8 * SAMPLE_WINDOW : 0;
       this.skipped = 0;
     }
     return list;

@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { AssemblySystem } from '../src/editor/assemblySystem.ts';
 import { SdfEngine } from '../src/sdf/sdfEngine.ts';
 import { SdfSurface } from '../src/sdf/surface.ts';
-import { compilePrimitive, evaluateField } from '../src/sdf/field.ts';
+import { compilePrimitive, evaluateField, primitiveDistance } from '../src/sdf/field.ts';
 import { fieldNormal, NORMAL_STEP } from '../src/sdf/normal.ts';
 
 const TYPES = ['sphere', 'box', 'cylinder', 'capsule', 'torus', 'cone', 'pyramid'];
@@ -79,6 +79,19 @@ function check(surface, list, random, size, center, rays = 40) {
   }
   return hits;
 }
+
+test('an aligned brush and the same brush turned with its probe give identical distances', () => {
+  const [source] = shapes(randomizer(32), 1);
+  for (const type of TYPES) {
+    const tip = { ...source, type, position: [0, 0, 0], fineAxes: true, scale: [.19, .016, .09] };
+    const aligned = compilePrimitive({ ...tip, quaternion: [0, 0, 0, -1] });
+    // A third of a turn around (1, 1, 1) cycles the axes exactly.
+    const turned = compilePrimitive({ ...tip, quaternion: [.5, .5, .5, .5] });
+    for (const [x, y, z] of [[.02, -.004, .05], [-.5, .2, .09], [0, 0, 0]]) {
+      assert.equal(primitiveDistance(aligned, x, y, z), primitiveDistance(turned, z, x, y));
+    }
+  }
+});
 
 test('aiming lands on exactly the same point and normal, from tiny details to very large shapes', () => {
   const random = randomizer(41);

@@ -44,6 +44,8 @@ Exécutez un test ciblé avec `node --experimental-strip-types --test tests/edit
 
 Après une modification de géométrie, [la première visée](../src/sdf/surface.ts) parcourt directement les formes. À partir de 128 formes, les rayons suivants remplissent des [listes locales](../src/sdf/rayField.ts) dans les cellules traversées. Chaque liste conserve les formes qui peuvent influencer la distance et la normale dans son voisinage. Si les empreintes se chevauchent au point que le filtrage écarte moins d’une forme sur huit, le moteur reprend temporairement le parcours direct. La limite du rayon tient compte de la fusion et de l’étirement des formes.
 
+Lors de la [compilation des formes](../src/sdf/field.ts), le moteur repère les sphères de rayon uniforme et les empreintes sans rotation. Il évite ainsi de refaire ces vérifications à chaque calcul de distance.
+
 Un trait en cours partage les listes de sa surface de départ. Le moteur appelle `reshaped()` après chaque ajout, remplacement ou restauration de géométrie. Les changements de matière, les déplacements et les animations d’un exemplaire préservent les listes dans le repère local du modèle.
 
 ## Modèles personnels et copies liées

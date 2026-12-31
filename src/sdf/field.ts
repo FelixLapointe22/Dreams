@@ -43,6 +43,8 @@ export interface CompiledPrimitive extends Material, Bounds {
   px: number;
   py: number;
   pz: number;
+  roundSphere: boolean;
+  unrotated: boolean;
   m00: number;
   m01: number;
   m02: number;
@@ -90,6 +92,8 @@ export function compilePrimitive(p: SculptPrimitive): CompiledPrimitive {
     px: p.position[0],
     py: p.position[1],
     pz: p.position[2],
+    roundSphere: p.type === 'sphere' && sx === sy && sy === sz,
+    unrotated: x === 0 && y === 0 && z === 0,
     m00: 1 - 2 * (y * y + z * z),
     m01: 2 * (x * y - w * z),
     m02: 2 * (x * z + w * y),
@@ -142,13 +146,20 @@ export function primitiveDistance(c: CompiledPrimitive, wx: number, wy: number, 
 
   // Brush spheres use uniform scales. Rotation and a round trip through
   // normalized coordinates are unnecessary for this very common case.
-  if (c.typeCode === TYPE_TO_CODE.sphere && c.sx === c.sy && c.sx === c.sz) {
+  if (c.roundSphere) {
     return Math.sqrt(dx * dx + dy * dy + dz * dz) - c.sx;
   }
 
-  const lx = (c.m00 * dx + c.m01 * dy + c.m02 * dz) / c.sx;
-  const ly = (c.m10 * dx + c.m11 * dy + c.m12 * dz) / c.sy;
-  const lz = (c.m20 * dx + c.m21 * dy + c.m22 * dz) / c.sz;
+  // A stretched tip can still be aligned with the world axes.
+  let lx = dx, ly = dy, lz = dz;
+  if (!c.unrotated) {
+    lx = c.m00 * dx + c.m01 * dy + c.m02 * dz;
+    ly = c.m10 * dx + c.m11 * dy + c.m12 * dz;
+    lz = c.m20 * dx + c.m21 * dy + c.m22 * dz;
+  }
+  lx /= c.sx;
+  ly /= c.sy;
+  lz /= c.sz;
 
   let dLocal = 0;
   switch (c.typeCode) {
@@ -328,8 +339,7 @@ export function sampleMaterial(
  * by an upper bound on their sum. This avoids retaining a long, distant
  * prefix for every sample while keeping the same smooth minimum. */
 function replacesSphere(a: CompiledPrimitive, b: CompiledPrimitive, previous: number, next: number, radius: number): boolean {
-  if (a.typeCode !== 0 || b.typeCode !== 0 || a.isSub || b.isSub ||
-      a.sx !== b.sx || a.sx !== a.sy || a.sy !== a.sz || b.sx !== b.sy || b.sy !== b.sz) return false;
+  if (!a.roundSphere || !b.roundSphere || a.isSub || b.isSub || a.sx !== b.sx) return false;
   const sum = previous + next + 2 * a.sx;
   const span = Math.sqrt((a.px - b.px) ** 2 + (a.py - b.py) ** 2 + (a.pz - b.pz) ** 2);
   return (previous - next) * sum - 2 * radius * span > b.blend * (sum + 2 * radius);
