@@ -10,7 +10,9 @@ const count = async page => Number((await page.locator('#stat-splats').textConte
 test('local density edits survive JSON, undo and reset with an unchanged volume', async ({ page }, info) => {
   await page.goto('/?scene=scene-vierge');
   await loadSculptedStudio(page);
-  await expect.poll(() => count(page)).toBeGreaterThan(0);
+  // The empty project's 2,048-point floor can still be on screen while
+  // the imported sculpture is being projected. Wait for sculpted points.
+  await expect(page.locator('#stat-splat-split')).toHaveText(/^[1-9][\d\s]* de sculpture/);
   const initial = await count(page);
   const original = await exportProject(page);
   await tap(page, '#detail-brush');

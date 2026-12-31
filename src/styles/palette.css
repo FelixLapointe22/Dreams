@@ -76,21 +76,165 @@
   .tablet #palette:not(.folded) #fold-palette { position: absolute; left: 100%; top: 48%; background: var(--panel); }
   .tablet.right-handed #palette:not(.folded) #fold-palette { left: auto; right: 100%; }
 }
-#rail-brush { padding-top: 1px; position: relative; }
-#rail-brush::before { content: ""; height: 1px; position: absolute; top: 0; left: 12px; right: 12px; background: #ffffff30; }
-.track { height: 79px; display: grid; place-items: center; }
-#rail-radius, #rail-pressure { position: absolute; top: 18px; width: 80px; max-width: none; transform: rotate(-90deg); left: -13px; }
-#radius-btn, #pressure-level { font-size: 13px; font-variant-numeric: tabular-nums; }
-#pressure-control { position: relative; padding-top: 1px; }
-#rail-pressure, #slider-pressure { --peach: #84e0d2; }
-#palette #pressure-btn { flex-direction: column; font-size: 10.5px; gap: 0; }
-#pressure-level { font-weight: 600; color: #9de7dc; }
+#rail-brush { padding-top: 4px; }
+#slider-pressure { --peach: #84e0d2; }
+.brush-control {
+  --rail-color: var(--peach);
+  --guide: url('../assets/brush/radius-guide.svg');
+  --bubble: url('../assets/brush/radius-bubble.svg');
+  --start: 27px;
+  --end: 75px;
+}
+#pressure-control {
+  --rail-color: #9de7dc;
+  --guide: url('../assets/brush/pressure-guide.svg');
+  --bubble: url('../assets/brush/pressure-bubble.svg');
+  --start: 16px;
+  --end: 70px;
+}
+
+/* Separate the two native targets. The well is decoration and never
+   intercepts the 44px value button, even near the bottom stop. */
+.track {
+  position: relative;
+  display: block;
+  height: 78px;
+}
+#rail-radius, #rail-pressure {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  padding: calc(var(--start) - 3px) 0 calc(75px - var(--end));
+  opacity: 0;
+  cursor: ns-resize;
+}
+/* Center the native thumb under the drawn grip. In WebKit a wider
+   runnable track anchors the thumb at the left edge, even with auto margins. */
+.track input::-webkit-slider-runnable-track { width: 26px; height: 100%; }
+.track input::-webkit-slider-thumb { width: 26px; height: 6px; margin: 0; }
+.track input::-moz-range-track { width: 26px; height: 100%; }
+.track input::-moz-range-thumb { width: 26px; height: 6px; }
+.rail-well, .rail-grip {
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+}
+.rail-well {
+  width: 36px;
+  height: 92px;
+  top: 5px;
+  left: 9px;
+  border-radius: 9px;
+  background: var(--guide) center / 12px 72px no-repeat, linear-gradient(#0e1523, #111927);
+  box-shadow: inset 0 1px 2.2px #0408158c, inset 0 0 0 .5px #0a0e18cc, 0 .75px .5px #becde621;
+}
+.rail-grip {
+  width: 26px;
+  height: 6px;
+  left: 14px;
+  top: calc(var(--end) - 3px - (var(--end) - var(--start)) * var(--fraction));
+  border-radius: 2.4px;
+  background: linear-gradient(#f8f9fc, #e9edf3);
+  box-shadow: 0 1px 2px #03081361, inset 0 .5px .3px #fff4;
+}
+.track input:focus-visible + .rail-well { outline: 2px solid white; outline-offset: 1px; }
+.track input[data-adjusting] + .rail-well::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--rail-color);
+  opacity: .63;
+}
+.track input[data-adjusting] ~ .rail-grip { background: var(--rail-color); }
+#palette:has(.track input[data-adjusting]) { z-index: 5; }
+
+#palette .brush-control button {
+  padding-top: 18px;
+  gap: 3px;
+  color: var(--rail-color);
+  font-size: 11.5px;
+  line-height: 14px;
+  font-weight: 500;
+  letter-spacing: -.1px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#palette #pressure-btn { gap: 2px; letter-spacing: -.22px; word-spacing: -1px; }
+.brush-control button img { width: 14px; height: 14px; }
+#radius-level { width: 25px; }
+#pressure-level { width: 32px; }
+#pressure-level small { font-size: 10px; }
+#palette .brush-control button[aria-expanded=true]::after { background: var(--rail-color); }
+
+.rail-bubble {
+  visibility: hidden;
+  opacity: 0;
+  position: absolute;
+  left: calc(50% + 39px);
+  width: 142px;
+  height: 106px;
+  top: calc(50% - 53px);
+  padding: 13px 14px;
+  isolation: isolate;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -.12px;
+  line-height: 20px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.track input[data-adjusting] ~ .rail-grip .rail-bubble {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity 80ms ease-out;
+}
+.rail-bubble::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -8px;
+  top: 0;
+  height: 100%;
+  width: 150px;
+  background: var(--bubble) center / 100% 100% no-repeat;
+  filter: drop-shadow(0 5px 11px #0c14282e) drop-shadow(0 1px 3px #0d162621);
+}
+.right-handed .rail-bubble { right: calc(50% + 39px); left: auto; }
+.right-handed .rail-bubble::before { transform: scaleX(-1); left: 0; }
+.rail-heading { display: flex; justify-content: space-between; }
+.rail-heading strong { font-size: 15px; font-weight: 590; color: var(--rail-color); letter-spacing: -.2px; }
+.rail-sphere {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 54px;
+  margin-top: 6px;
+}
+.rail-sphere img { width: calc(58px * var(--size)); height: auto; margin-top: 2px; }
+#palette .rail-sphere canvas { width: calc(52px * var(--size)); height: auto; }
+#pressure-feedback { height: 60px; top: calc(50% - 18px); }
+.rail-gauge { display: flex; gap: 2px; height: 4px; margin-top: 10px; }
+.rail-gauge i {
+  --fill: 100%;
+  flex: 1;
+  border-radius: 1.25px;
+  background: linear-gradient(to right, #84e0d2 var(--fill), #445463 var(--fill));
+}
+@media (prefers-reduced-motion: reduce) {
+  .track input[data-adjusting] ~ .rail-grip .rail-bubble { transition: none; }
+}
 @media (max-height: 699px) {
   /* The percentage still opens the full-width slider in a short window. */
   #pressure-control .track { display: none; }
+  #palette #pressure-btn { padding-top: 0; }
 }
 @media (max-height: 748px) {
   #palette:has(#twist-grip:not([hidden])) #pressure-control .track { display: none; }
+  #palette:has(#twist-grip:not([hidden])) #pressure-btn { padding-top: 0; }
 }
 @media (max-height: 655px) {
   #palette:has(#twist-grip:not([hidden])) #application-btn { display: none; }
@@ -104,24 +248,6 @@
 @media (hover: hover) {
   #palette button:hover:not(:disabled) { background-color: #3a455c; }
 }
-#radius-feedback, #pressure-feedback {
-  display: none;
-  position: absolute;
-  left: calc(100% + 9px);
-  white-space: nowrap;
-  transform: translateY(-50%);
-  border-radius: 16px;
-  font-variant-numeric: tabular-nums;
-  background: var(--ink);
-  color: var(--accent);
-  box-shadow: var(--shadow-panel);
-  padding: 5px 10px;
-  pointer-events: none;
-}
-.right-handed :is(#radius-feedback, #pressure-feedback) { right: calc(100% + 9px); left: auto; }
-#pressure-feedback { color: #9de7dc; }
-#rail-radius:active + #radius-feedback, #rail-pressure:active + #pressure-feedback { display: block; }
-
 .touch-aim {
   position: absolute;
   left: 0;

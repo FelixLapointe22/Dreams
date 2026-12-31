@@ -2,11 +2,11 @@
 
 # 08 · Distinguer le rayon et la pression dans la palette
 
-**Story à réaliser · Atelier iPad · Modeler**
+**Intégrée dans l’éditeur · 0.1.13 (15) · Atelier iPad · Modeler**
 
 > Quand je sculpte au Pencil, je veux reconnaître et régler au pouce le rayon et la pression sans ouvrir une fiche, pour modifier le relief sans changer la largeur du trait par erreur.
 
-## Travail à réaliser
+## Comportement
 
 Remplacer les deux glissières à boutons ronds par des pistes verticales sombres à poignées plates, inspirées de Procreate. Sous chaque piste, garder **une icône et la valeur courante toujours visibles**. Au toucher, afficher un aperçu du réglage du côté du canevas.
 
@@ -41,19 +41,23 @@ Le [prototype Figma](https://www.figma.com/proto/4XSna3AQsaHrER6CTw5cqY/Untitled
 
 ## Critères d’acceptation
 
-Ouvrir `/?scene=jardin-des-orbes`, activer le profil **Tablette** et sélectionner **Modeler**. Comparer avec la [vue de référence](assets/curseurs/atelier-ipad.png).
+Ouvrir **La pyramide du Soleil** (`/?scene=pyramide-du-soleil`) ou un atelier vide (`/?scene=scene-vierge`), activer le profil **Tablette** et sélectionner **Modeler**. La [vue de référence](assets/curseurs/atelier-ipad.png) conserve le Jardin des orbes de la maquette. Cette ancienne démo ne fait plus partie de la Galerie.
 
-- [ ] À 1 194 × 834, la palette dépliée occupe **54 × 556**, bouton de repli compris. Les deux réglages se distinguent sans couleur. Les valeurs extrêmes restent lisibles.
-- [ ] Glisser sur une piste ne change que le réglage visé. Aucun dépôt, déplacement de caméra ou ajout à l’historique. Toucher une valeur ouvre la bonne fiche. La saisie, la remise à zéro et la palette restent synchronisées.
-- [ ] À la sensibilité par défaut, avec un maximum de 80 % et une pression Pencil simulée de 50 %, le texte indique 40 % pendant le trait puis revient à 80 %. La poignée reste sur le maximum choisi.
-- [ ] Au zoom, aucun raccord n’est visible entre la pointe et la bulle. La sphère reste nette. Les icônes restent en place quand les chiffres changent.
-- [ ] À droite comme à gauche, la bulle s’ouvre vers l’intérieur sans être coupée. En portrait et en fenêtre courte, les accès de repli existants restent utilisables.
-- [ ] Les cibles tactiles restent distinctes et mesurent au moins 44 × 44. Vérifier la limite entre piste et valeur. Au clavier et avec VoiceOver, chaque réglage expose son nom et sa valeur.
+Les coches indiquent les vérifications réalisées sur Mac avec Chrome et WebKit. Les essais sur appareil figurent dans la [fiche de validation iPad](../validation-ipad.md#curseurs-013).
+
+- [x] À 1 194 × 834, la palette dépliée occupe **54 × 556**, bouton de repli compris. Les deux réglages se distinguent sans couleur. Les valeurs extrêmes restent lisibles.
+- [x] Glisser sur une piste ne change que le réglage visé. Aucun dépôt, déplacement de caméra ou ajout à l’historique. Toucher une valeur ouvre la bonne fiche. La saisie, la remise à zéro et la palette restent synchronisées.
+- [x] À la sensibilité par défaut, avec un maximum de 80 % et une pression Pencil simulée de 50 %, le texte indique 40 % pendant le trait puis revient à 80 %. La poignée reste sur le maximum choisi.
+- [x] Au zoom, aucun raccord n’est visible entre la pointe et la bulle. La sphère reste nette. Les icônes restent en place quand les chiffres changent.
+- [x] À droite comme à gauche, la bulle s’ouvre vers l’intérieur sans être coupée. En portrait et en fenêtre courte, les accès de repli existants restent utilisables.
+- [x] Les cibles tactiles restent distinctes et mesurent au moins 44 × 44. Les tests contrôlent la limite entre piste et valeur, les touches de réglage, le nom accessible et la valeur annoncée par chaque curseur.
+- [ ] Confirmer sur l’iPad le réglage au pouce pendant un trait au Pencil et écouter les annonces de VoiceOver.
 
 ![Atelier avec la palette cible à gauche dans Jardin des orbes, en paysage](assets/curseurs/atelier-ipad.png)
 
-## Repères pour l’intégration
+## Repères dans le code
 
-- Dans [index.html](../../index.html) et [palette.css](../../src/styles/palette.css), cibler `#rail-radius` et `#rail-pressure`. Conserver les curseurs natifs et les règles de repli. Les curseurs horizontaux des fiches gardent leur présentation.
-- Dans [brushPanel.ts](../../src/ui/brushPanel.ts), isoler le texte mis à jour pour préserver les icônes. Recalculer l’ancrage des bulles selon la course réelle des poignées. Reprendre les dégradés de [thumbnails.ts](../../src/ui/thumbnails.ts) pour dessiner la sphère à la résolution de l’écran.
-- Vérifier les cotes dans [atelier.spec.mjs](../../tests/browser/atelier.spec.mjs), la précision dans [fineBrush.spec.mjs](../../tests/browser/fineBrush.spec.mjs) et la pression dans [tablet.spec.mjs](../../tests/browser/tablet.spec.mjs). Compléter la couverture des états au repos, à l’appui et au relâchement, puis valider le geste au Pencil sur iPad.
+- [Structure](../../index.html) et [styles](../../src/styles/palette.css). Chaque bloc de 122 px réserve 78 px au curseur natif et 44 px au bouton de lecture. Les deux occupent toute la largeur de 54 px. La piste dessinée de 92 px laisse passer les événements vers ces deux cibles. Seul le fond de bulle est retourné à droite.
+- [Réglages et gestes](../../src/ui/brushPanel.ts). Les butées de chaque piste déterminent la position de la poignée et de la bulle. Le pourcentage sous la piste suit la force pendant le trait. Le curseur et la fiche conservent le maximum.
+- [Illustrations](../../src/assets/brush) et [sphère colorée](../../src/ui/thumbnails.ts). Le modèle en terre cuite et les repères sont vectoriels. Une autre couleur utilise les dégradés des miniatures, à la densité de l’écran.
+- [Tests des curseurs](../../tests/browser/rails.spec.mjs), [dimensions de l’atelier](../../tests/browser/atelier.spec.mjs), [rayons fins](../../tests/browser/fineBrush.spec.mjs) et [pression du Pencil](../../tests/browser/tablet.spec.mjs).

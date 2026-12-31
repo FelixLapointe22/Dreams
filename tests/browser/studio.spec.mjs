@@ -171,6 +171,9 @@ test('tint and animation change the surface without consuming extra scene space'
   await page.locator('#settings-btn').click();
   await page.locator('#thermometer-hud summary').click();
   const count = page.locator('#stat-splats');
+  // Wait for the actual fixture. The previous empty studio also has a
+  // valid point count while the first projection runs in the worker.
+  await expect(page.locator('#stat-splat-split')).toHaveText(/^[1-9][\d\s]* de sculpture · [1-9][\d\s]* de peinture$/);
   await expect(count).toHaveText(/^[\d\s]+ splats$/);
   const before = await count.textContent();
   for (const [mode, tool] of [['coat', '#swatch-btn-5'], ['effects', '#effect-flow-btn']]) {

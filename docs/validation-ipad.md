@@ -4,6 +4,17 @@
 
 Le profil **Tablette** se choisit dans **Réglages → Profil de cet appareil**. Le crayon de la barre supérieure offre un accès direct sur écran tactile. Dans Safari, **Classique** reste sélectionné par défaut. [L’app installée avec Xcode](./installation-ipad.md) démarre en profil **Tablette**. Pour comparer les deux environnements, utilisez le même projet JSON et conservez les mesures séparément. Les mesures de fluidité, de pression et de rejet de la paume demandent un iPad et un Pencil physiques.
 
+<a id="curseurs-013"></a>
+### Version 0.1.13 (build 15) · Rayon et pression
+
+La [story 08](./UI-v2/08-curseurs-verticaux.md) concerne la palette de **Modeler**. Les essais sur Mac couvrent le profil Tablette à 1 194 × 834, le portrait, le repli en fenêtre courte, la palette de chaque côté et les gestes interrompus. La version embarquée a aussi été chargée hors ligne dans une vue WebKit isolée.
+
+À confirmer sur l’iPad après installation
+
+- [ ] Dans un atelier vide, régler le maximum à **80 %**. Appuyer progressivement avec le Pencil sur le disque. Le chiffre sous la pointe de stylet suit la pression, puis revient à **80 %**. La poignée reste sur le plafond.
+- [ ] Garder le Pencil sur le disque et ajuster le rayon avec le pouce. Relâcher le pouce, puis le Pencil. Un seul **Annuler** doit retirer le trait entier. En inversant la palette, vérifier que les bulles restent lisibles côté scène.
+- [ ] Avec VoiceOver, parcourir les deux curseurs et leurs boutons. Vérifier le nom et la valeur, ajuster chaque curseur, puis ouvrir la fiche correspondante et revenir à la palette.
+
 ### Version 0.1.12 (build 14) · La pyramide du Soleil
 
 La Galerie propose une seule démo. L’atelier vide reste accessible par **Nouveau projet**. La pyramide réunit 51 modèles de scène, un disque de sol, 426 objets placés, 98 groupes et cinq lumières locales. Le compteur indique **665 280 points** sans alerte de densité.

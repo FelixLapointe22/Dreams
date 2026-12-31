@@ -1,0 +1,22 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="150" height="60" viewBox="0 0 150 60" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="Fond continu de la bulle">
+<g id="Contour et pointe">
+<use xlink:href="#stroke0_0_7" fill="url(#paint0_linear_0_7)"/>
+<mask id="stroke1_0_7" fill="white">
+<use xlink:href="#stroke0_0_7"/>
+</mask>
+<path d="M21 0H137C145.8 0 150 4.2 150 13V47C150 55.8 145.8 60 137 60H21C12.2 60 8 55.8 8 47V26C8 22.3 1.2 20.8 1.2 18C1.2 15.2 8 13.7 8 10C8 4.4 12.2 0 21 0Z" stroke-width="1.2" stroke="url(#paint1_linear_0_7)" mask="url(#stroke1_0_7)"/>
+</g>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_7" x1="75.6" y1="0" x2="75.6" y2="60" gradientUnits="userSpaceOnUse">
+<stop stop-color="#222C40"/>
+<stop offset="1" stop-color="#192235"/>
+</linearGradient>
+<linearGradient id="paint1_linear_0_7" x1="75.6" y1="0" x2="75.6" y2="60" gradientUnits="userSpaceOnUse">
+<stop stop-color="white" stop-opacity="0.12"/>
+<stop offset="1" stop-color="white" stop-opacity="0.03"/>
+</linearGradient>
+<path id="stroke0_0_7" d="M21 0H137C145.8 0 150 4.2 150 13V47C150 55.8 145.8 60 137 60H21C12.2 60 8 55.8 8 47V26C8 22.3 1.2 20.8 1.2 18C1.2 15.2 8 13.7 8 10C8 4.4 12.2 0 21 0Z"/>
+</defs>
+</svg>

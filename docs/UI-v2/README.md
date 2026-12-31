@@ -50,7 +50,7 @@ Ce scénario donne trois priorités à la refonte.
 | L’ordre des travaux et les dépendances | [05 · Intégration et livraison](05-integration.md) | Deux états du code, responsabilités, historique, performances et déploiement progressif |
 | La validation sur du matériel réel | [06 · Plan de recette](06-recette.md) | Scénarios reproductibles, mesures, critères d’acceptation et risques |
 | La conservation des commandes existantes | [07 · Correspondance des commandes](07-correspondance.md) | Identifiants HTML, commandes dynamiques, accès de remplacement et cas à tester |
-| La distinction entre rayon et pression | [08 · Story des curseurs verticaux](08-curseurs-verticaux.md) | Travail à réaliser, références Figma au repos et au toucher, critères d’acceptation |
+| La distinction entre rayon et pression | [08 · Story des curseurs verticaux](08-curseurs-verticaux.md) | Intégration 0.1.13, références Figma au repos et au toucher, tests et validation sur iPad |
 | La sélection dans la scène et dans la liste | [09 · Story du mode Objets](09-objets-arborescence.md) | Sélection directe, arborescence à la demande, groupes, déplacement et recette sur le sarcophage |
 | La barre supérieure de l’atelier | [10 · Story de la barre supérieure](10-barre-superieure.md) | Menu des fichiers, historique, gestes au doigt, réglages rapides et accès au jeu |
 | Observer la scène sans les outils | [11 · Masquer et réafficher l’interface](11-masquer-interface.md) | Réglages rapides, navigation dans la scène, languette de retour en haut à droite et raccourci H |

@@ -1,0 +1,14 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="12" height="72" viewBox="0 0 12 72" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="&#195;&#137;chelle graduelle" clip-path="url(#clip0_0_13)">
+<path id="Du plus fort au plus fin" opacity="0.94" d="M2.17011 0H9.82989C11.2484 0 11.9009 0.730435 11.7874 2.1913L7.10641 70.9826C7.04967 71.6609 6.68087 72 6 72C5.31913 72 4.95033 71.6609 4.89359 70.9826L0.212609 2.1913C0.0991304 0.730435 0.75163 0 2.17011 0Z" fill="url(#paint0_linear_0_13)"/>
+</g>
+<defs>
+<linearGradient id="paint0_linear_0_13" x1="6" y1="0" x2="6" y2="72" gradientUnits="userSpaceOnUse">
+<stop stop-color="#3D3E48"/>
+<stop offset="1" stop-color="#2B303B"/>
+</linearGradient>
+<clipPath id="clip0_0_13">
+<rect width="12" height="72" fill="white"/>
+</clipPath>
+</defs>
+</svg>

@@ -27,7 +27,7 @@ test('iPad shell matches the planche and reflows without clipping or collisions'
     ['#project-btn', 32, 29, 200, 36], ['#history', 244, 29, 88, 36],
     ['#settings-btn', 998, 27, 44, 40], ['#possess-play-btn', 1058, 29, 104, 36],
     ['#editor-mode-nav', 341, 729, 512, 68], ['#palette', 34, 136, 54, 512],
-    ['#detail-brush', 34, 312, 54, 44], ['#rail-radius', 39, 356, 44, 80], ['#rail-pressure', 39, 480, 44, 80],
+    ['#detail-brush', 34, 312, 54, 44], ['#rail-radius', 34, 360, 54, 78], ['#rail-pressure', 34, 482, 54, 78],
   ];
   for (const [id, x, y, width, height] of targets) {
     const box = await page.locator(id).boundingBox();

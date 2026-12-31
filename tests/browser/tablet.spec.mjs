@@ -451,7 +451,13 @@ test('a Pencil modulates pressure in a single stroke and a stationary press does
     slider.value = '.8';
     slider.dispatchEvent(new Event('input', { bubbles: true }));
   });
+  const grip = page.locator('#pressure-control .rail-grip');
+  const initialGrip = await grip.boundingBox();
   await pen('Pressed', 590, 0);
+  await pen('Moved', 590, .5);
+  await expect(page.locator('#pressure-level')).toHaveText('40 %');
+  await expect(rail).toHaveAttribute('aria-valuetext', '80 %');
+  expect(await grip.boundingBox()).toEqual(initialGrip);
   await pen('Moved', 590, .25);
   await expect(page.locator('#pressure-level')).toHaveText('20 %');
   await pen('Moved', 590, .75);
