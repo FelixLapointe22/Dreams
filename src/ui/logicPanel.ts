@@ -143,7 +143,7 @@ export class LogicPanel {
     if (testing) {
       this.root.append(hint(tablet ? (fingerMode === 'view'
         ? 'Posez la sonde au Pencil. Levez la pointe pour la laisser en place et tournez la vue au doigt.'
-        : 'Posez la sonde au Pencil ou au doigt. Passez en Vue pour tourner autour sans la déplacer.')
+        : 'Posez la sonde au Pencil ou au doigt. Passez en Naviguer pour tourner autour sans la déplacer.')
         : 'Touchez ou survolez le décor pour déplacer la sonde. Espace met le test en pause.'));
       for (const g of graph.gadgets) {
         const meter = el('meter');
@@ -371,8 +371,8 @@ export class LogicPanel {
     const logic = this.editor.logic;
     const c = logic.recording!.clone;
     this.root.append(hint(c
-      ? 'Déplacez l’objet, ajustez sa pose ou ouvrez Réglages → Ciel et lumière pour modifier la lumière.'
-      : 'Ouvrez Réglages → Ciel et lumière et modifiez la lumière, le brouillard ou le vent.'));
+      ? 'Déplacez l’objet, ajustez sa pose ou ouvrez Tous les réglages → Ciel et lumière pour modifier la lumière.'
+      : 'Ouvrez Tous les réglages → Ciel et lumière et modifiez la lumière, le brouillard ou le vent.'));
     if (c) {
       this.root.append(this.movementPlane());
       const preview = () => logic.previewRecording();

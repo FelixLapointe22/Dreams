@@ -32,6 +32,7 @@ export class DreamsEditorController {
   private readonly timer = new THREE.Timer();
   private readonly padCamera = new PadCamera();
   private away = false;
+  private observing = false;
   private effectClock = 0;
   private strokePending = false;
   private pointerActive = false;
@@ -394,8 +395,26 @@ export class DreamsEditorController {
   }
 
   private get editingLocked(): boolean {
-    return this.puppet.isPossessed || this.pointerActive || this.strokes.active || !!this.logic.recording ||
+    return this.observing || this.puppet.isPossessed || this.pointerActive || this.strokes.active || !!this.logic.recording ||
       !!this.objects.selection || this.objects.busy || this.navigation.active;
+  }
+
+  get interfaceHidden(): boolean { return this.observing; }
+
+  get canHideInterface(): boolean {
+    const { logic } = this;
+    return !this.editingLocked && !this.pendingPlacement && !this.cloneDraft && !this.selectionPreview &&
+      !logic.engine && !logic.aiming && !logic.placing && !logic.wiring && !logic.choosingSource && !logic.overlaps.length;
+  }
+
+  setInterfaceHidden(hidden: boolean): void {
+    if (hidden === this.observing || hidden && (!this.canHideInterface || document.querySelector('dialog[open], [data-adjusting]'))) return;
+    this.releasePointers?.();
+    this.viewport.stopOrbit();
+    this.observing = hidden;
+    this.viewport.overlays.root.visible = !hidden;
+    if (this.brush.mode === 'assembly' && this.assembly.selection.ids.size) this.scheduleStrokePreview();
+    this.refreshUi();
   }
 
   get drawing(): boolean { return this.pointerActive; }
@@ -406,6 +425,7 @@ export class DreamsEditorController {
   loadPreset(preset: ScenePreset | LoadedScene, view?: GalleryView): void {
     if (this.navigation.active || this.strokes.active || this.drawing || this.objects.draft || this.objects.selection || this.objects.busy) return;
     if (this.puppet.isPossessed) this.togglePlayPossess(false);
+    this.setInterfaceHidden(false);
     this.project.load(preset);
     this.logic.load(preset.logic);
     this.project.markSaved(this.logic);
@@ -507,7 +527,7 @@ export class DreamsEditorController {
   togglePlayPossess(forceState?: boolean): void {
     if (this.objects.draft || this.objects.selection || this.objects.busy || this.navigation.spawn) return;
     const playing = forceState ?? !this.puppet.isPossessed;
-    if (playing === this.puppet.isPossessed || this.drawing || this.strokes.active || this.logic.recording) return;
+    if (this.observing || playing === this.puppet.isPossessed || this.drawing || this.strokes.active || this.logic.recording) return;
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     this.releasePointers?.();
 
@@ -542,7 +562,7 @@ export class DreamsEditorController {
       this.sdf.getBrickChunks(), this.project.paintStrokes, this.strokes.paintPreview,
       (buf, start, max, retained) => this.assembly.writeCloneSplatsToBuffer(
         buf, start, max, this.strokes.clonePreview, false,
-        selecting, retained, draft,
+        selecting && !this.observing, retained, draft,
       ),
       this.assembly.totalSplatCost(this.strokes.clonePreview),
       this.assembly.motion?.runs,

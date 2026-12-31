@@ -2,7 +2,7 @@
 
 # 09 · Sélectionner un objet dans la scène ou dans la liste
 
-**Story à réaliser · Atelier iPad · Objets**
+**Intégrée dans l’éditeur · Validation sur iPad physique à faire · Atelier iPad · Objets**
 
 > Quand je travaille sur un assemblage, je veux toucher ce que je vois et retrouver les pièces difficiles à viser dans une liste, pour modifier la bonne pièce sans déplacer tout le groupe.
 
@@ -74,7 +74,7 @@ Un déplacement collectif conserve les écarts entre les pièces. Garder les poi
 
 ## Critères d’acceptation
 
-Ouvrir `/?scene=pyramide-du-soleil` en profil **Tablette**. Exécuter le parcours au doigt en **Créer**, puis au Pencil avec les doigts réservés à la caméra en **Vue**.
+Ouvrir `/?scene=pyramide-du-soleil` en profil **Tablette**. Exécuter le parcours au doigt en **Créer**, puis au Pencil avec les doigts réservés à la caméra en **Naviguer**.
 
 - [ ] **Accès direct.** À 1 180 × 820, un appui sur **Objets** suffit pour pouvoir toucher une cible ou ouvrir **Liste**. Aucun choix préalable de mode, aucune grille de réglages et aucune seconde palette.
 - [ ] **Même cible.** Reproduire les deux maquettes. Ouvrir et refermer **Liste** deux fois conserve le masque, ses quatre membres, le cadrage et les piles **Annuler / Rétablir**. Un seul retour **Sarcophage** est visible.

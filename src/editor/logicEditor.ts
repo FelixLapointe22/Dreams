@@ -472,7 +472,7 @@ export class LogicEditor {
       splats.applyAtmosphere(engine.sky);
       this.onSignals?.();
     }
-    const show = brush.mode === 'logic' && !puppet.isPossessed && !this.recording;
+    const show = brush.mode === 'logic' && !this.editor.interfaceHidden && !puppet.isPossessed && !this.recording;
     this.markers.root.visible = !splats.isolated;
     if (this.markers.root.visible) this.markers.update(time, this.engine);
     this.wires?.update(camera, renderer.domElement.clientHeight, time, this.engine, show,

@@ -6,6 +6,62 @@ import { ToolSheet } from './toolSheet';
 import { bindLights } from './lights';
 import { bindObjectPanel } from './objectPanel';
 
+/** The edge tab owns the whole press, even over a control that will reappear. */
+function bindInterfaceVisibility(editor: DreamsEditorController, app: HTMLElement) {
+  const hide = byId('quick-hide', 'button');
+  const restore = byId('restore-interface', 'button');
+  const { signal } = editor;
+  let fromMenu = false;
+  let pointer: number | undefined;
+  const cancel = () => { pointer = undefined; };
+  hide.onclick = () => {
+    fromMenu = true;
+    editor.setInterfaceHidden(true);
+    if (!editor.interfaceHidden) fromMenu = false;
+  };
+  restore.onpointerdown = event => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    pointer = event.pointerId;
+    restore.setPointerCapture(event.pointerId);
+  };
+  restore.onpointerup = event => {
+    if (event.pointerId !== pointer) return;
+    const rect = restore.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientY < rect.top ||
+        event.clientX >= rect.right || event.clientY >= rect.bottom) return cancel();
+    // Touch clicks are hit-tested again after pointerup. Keep the tab in
+    // place through that click so it cannot hit Play underneath. Some pens
+    // send no compatibility click, so finish those on the following frame.
+    if (event.pointerType === 'pen') requestAnimationFrame(() => {
+      if (!signal.aborted && pointer === event.pointerId) editor.setInterfaceHidden(false);
+    });
+  };
+  restore.onpointercancel = cancel;
+  window.addEventListener('blur', cancel, { signal });
+  window.addEventListener('resize', cancel, { signal });
+  document.addEventListener('visibilitychange', cancel, { signal });
+  restore.onclick = event => {
+    if (!event.detail || pointer !== undefined) editor.setInterfaceHidden(false);
+  };
+
+  return () => {
+    hide.disabled = !editor.canHideInterface;
+    const hidden = editor.interfaceHidden;
+    if (app.classList.contains('observing') === hidden) return;
+    cancel();
+    app.classList.toggle('observing', hidden);
+    restore.hidden = !hidden;
+    if (hidden) {
+      byId('studio-message').classList.add('hidden');
+      restore.focus({ preventScroll: true });
+    } else {
+      const target = fromMenu ? byId('settings-btn') : editor.renderer.domElement;
+      target.focus({ preventScroll: true });
+      fromMenu = false;
+    }
+  };
+}
+
 export function bindToolbar(editor: DreamsEditorController) {
   const sheet = new ToolSheet(editor);
   const files = new FilePanel(editor, () => sheet.close(true));
@@ -27,6 +83,7 @@ export function bindToolbar(editor: DreamsEditorController) {
   };
 
   const app = byId('app');
+  const syncVisibility = bindInterfaceVisibility(editor, app);
   const play = byId('possess-play-btn', 'button');
   const playBanner = byId('play-hud-banner');
   const leave = byId('unpossess-btn');
@@ -109,6 +166,7 @@ export function bindToolbar(editor: DreamsEditorController) {
     const playing = editor.puppet.isPossessed;
     syncActions();
     sheet.render();
+    syncVisibility();
     name.textContent = editor.projectName;
     if (playing && !app.classList.contains('playing')) byId('studio-message').classList.add('hidden');
     app.classList.toggle('playing', playing);

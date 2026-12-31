@@ -57,6 +57,9 @@
         </div>
       </main>
 
+      <button id="restore-interface" aria-label="Afficher l’interface" aria-keyshortcuts="H" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+      </button>
       <header id="studio-topbar" aria-label="Commandes de l’atelier">
         <div class="floating" id="project-actions">
           <button id="project-btn" data-sheet="project" aria-expanded="false" aria-controls="studio-sidebar" aria-label="Projet · Atelier vide">
@@ -329,6 +332,7 @@
           </div>
           <div data-pages="quickSettings" class="command-menu">
             <button id="quick-reset"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg>Recentrer la vue</button>
+            <button id="quick-hide" aria-keyshortcuts="H"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M8 4h11a2 2 0 0 1 2 2v10M3 8v10a2 2 0 0 0 2 2h11M11 8h10M3 8h1"/></svg>Masquer l’interface<kbd aria-hidden="true">H</kbd></button>
             <button id="fly-btn" data-nav="flight" aria-keyshortcuts="F"><svg aria-hidden="true"><use href="#vol"/></svg>Vol libre<kbd aria-hidden="true">F</kbd></button>
             <button id="spawn-btn" data-nav="spawn" aria-keyshortcuts="P"><svg aria-hidden="true"><use href="#placer"/></svg>Point de départ<kbd aria-hidden="true">P</kbd></button>
             <hr />
@@ -494,14 +498,15 @@
                 <p>Logique · Choisissez Horizontal ou Vue pour glisser un gadget. En mode Tester, posez la sonde au Pencil et levez la pointe pour la laisser sur place.</p>
                 <p>Jouer · Dirigez le manche d’une main et glissez de l’autre pour regarder. Touchez Sauter deux fois pour le double saut. Pause permet d’inverser les commandes. À la manette, stick gauche pour avancer, stick droit pour regarder, A ou Croix pour sauter, R1 ou R2 pour courir, Options ou Menu pour mettre en pause ou reprendre, B ou Rond pour revenir à l’édition.</p>
                 <p>Souris · Clic droit ou Alt pour tourner, bouton du milieu pour déplacer, molette pour zoomer. Maj et molette ajustent le rayon.</p>
+                <p>Réglages rapides → Masquer l’interface · Observez la scène sans la modifier. Touchez le chevron en haut à droite pour revenir. H masque ou affiche les outils.</p>
                 <p>Manette en édition · Stick droit pour tourner, stick gauche pour déplacer la vue, R2 pour rapprocher et L2 pour éloigner. En vol libre, le stick gauche avance, R2 monte et L2 descend. Sur iPad, touchez la scène puis appuyez sur un bouton. Relâchez les sticks en changeant de mode.</p>
                 <p>P · Placez le personnage sur une surface ou dans les airs, puis validez le départ. En jeu, R revient au départ ou au dernier relais.</p>
                 <p>F · En vol libre, glissez pour regarder et utilisez le manche, les flèches ou ZQSD / WASD pour avancer. E et C changent l’altitude. Maj accélère. F ou Échap garde le cadrage.</p>
                 <p>Objets → Sélection multiple · Touchez une pièce pour l’ajouter ou la retirer, puis glissez une pièce cochée pour déplacer la sélection. Maj + clic modifie la sélection. ⌘ ou Ctrl + A sélectionne tous les objets.</p>
-                <p>Glissez les poignées pour tourner ou redimensionner la sélection. Touchez une poignée pour les valeurs précises. Dans un groupe, Entrer permet de modifier les pièces. Sortir revient au groupe entier.</p>
+                <p>Glissez les poignées pour tourner ou redimensionner la sélection. Touchez une poignée pour les valeurs précises. Utilisez Modifier les pièces pour entrer dans un groupe, puis la flèche de retour pour le sélectionner en entier.</p>
                 <p>Objets · ⌘ ou Ctrl avec D pour dupliquer, G pour grouper, Maj et G pour dissocier.</p>
                 <p>1 à 6 · Outils<br />X · Ajouter ou creuser<br />T · Tampon ou en continu<br />R ou Maj + R · Tordre un ruban en continu<br />M · Miroir &nbsp; K · Rosace<br />S · Surface &nbsp; G · Grille &nbsp; A · Aimanter<br />C · Cadrer la sélection<br />Maj + C · Vue précédente<br />Espace · Pause<br />Maj et glisser · Plan de vue</p>
-                <p>⌘ ou Ctrl et Z · Annuler<br />Avec Maj · Rétablir<br />⌘ ou Ctrl et S · Fichiers<br />Échap · Fermer ou interrompre</p>
+                <p>⌘ ou Ctrl et Z · Annuler<br />Avec Maj · Rétablir<br />⌘ ou Ctrl et S · Enregistrer<br />⌘ ou Ctrl et O · Galerie<br />Échap · Fermer ou interrompre</p>
                 <label class="check"><input id="tab-play" type="checkbox" /> Tab pour jouer depuis la scène</label>
               </div>
             </details>

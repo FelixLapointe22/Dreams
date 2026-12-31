@@ -155,3 +155,34 @@
   .mode-tab:hover i { transform: translateY(-2px) scale(.82); }
   #history button:hover:not(:disabled) { background-color: #3a455c; }
 }
+
+/* Keep the canvas mounted and the only remaining control in the safe area. */
+#app.observing > :not(#viewport-container, #restore-interface, dialog),
+#app.observing #viewport-container > :not(canvas) { display: none !important; }
+#app.observing #viewport-container canvas { cursor: grab; }
+#app.observing #viewport-container canvas:active { cursor: grabbing; }
+#restore-interface {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top) + 6px);
+  right: env(safe-area-inset-right);
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  padding-left: 16px;
+  border-radius: 22px 0 0 22px;
+  color: #ffd29d;
+  touch-action: none;
+}
+#restore-interface::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * env(safe-area-inset-right)) 0 16px;
+  border-radius: inherit;
+  background: #11274745;
+  box-shadow: 0 2px 9px #12244116;
+}
+#restore-interface svg { position: relative; width: 20px; height: 20px; stroke-width: 2.5; }
+#restore-interface:is(:focus-visible, :active)::before { background: #132039d9; }
+@media (hover: hover) {
+  #restore-interface:hover::before { background: #132039aa; }
+}

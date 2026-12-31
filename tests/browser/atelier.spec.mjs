@@ -40,6 +40,7 @@ test('iPad shell matches the planche and reflows without clipping or collisions'
   await page.screenshot({ path: info.outputPath('atelier-paysage.png'), animations: 'disabled' });
   await openSettings(page);
   await page.locator('[data-side=right]').tap();
+  await expect(rail).toBeHidden();
   await closeSheet(page);
   await expect(rail).toHaveCSS('right', '34px');
   for (const [width, height] of [[1024,768],[834,1194],[768,1024],[600,800],[480,744],[390,844],[320,568],[844,390]]) {
@@ -739,6 +740,8 @@ test('every inspector and picker fits a narrow window without sideways scrolling
   for (const control of ['project', 'settings', 'radius', 'color']) {
     await page.locator('#' + control + '-btn').tap();
     if (control === 'settings') {
+      await inspect('quickSettings');
+      await openSettings(page);
       for (const id of ['camera-settings', 'guide-menu', 'controls-hint', 'thermometer-hud']) {
         await page.locator('#' + id + ' summary').tap();
       }
@@ -751,6 +754,10 @@ test('every inspector and picker fits a narrow window without sideways scrolling
     await mode(page, name).tap();
     if (name === 'logic') await page.locator('#logic-selection').selectOption({ index: 1 });
     await inspect(name);
+    if (name === 'assembly') {
+      await page.locator('#multi-list-btn').tap();
+      await inspect('tree');
+    }
     if (picker) {
       await page.locator('#' + picker + '-btn').tap();
       await inspect(picker);
@@ -942,9 +949,12 @@ test('top menus switch in one tap, dismiss without painting, and restore keyboar
   ]);
   await page.keyboard.press('Tab');
   await expect(page.locator('#files-btn')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('#project-new')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(project).toBeFocused();
   await project.tap();
+  await expect(page.locator('#palette')).toBeHidden();
   await page.screenshot({ path: info.outputPath('menu-projet.png'), animations: 'disabled' });
   await settings.tap();
   await expect(project).toHaveAttribute('aria-expanded', 'false');

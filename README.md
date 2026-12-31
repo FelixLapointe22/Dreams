@@ -6,38 +6,39 @@ Modelez un paysage, peignez les surfaces et explorez votre création en 3D dans 
 
 [Installer l’app iPad par câble avec Xcode](./docs/installation-ipad.md). L’app s’ouvre sur la **Galerie** en profil **Tablette** et fonctionne hors ligne. Touchez une vignette de **Mes créations** ou de **Démos**, ou choisissez **Nouveau projet** pour ouvrir un atelier vide.
 
-Dans Safari, le profil initial reste **Classique**. Touchez le crayon **Tablette** en haut de l’écran tactile ou ouvrez **Réglages → Profil de cet appareil → Tablette**. Chaque environnement conserve ses propres réglages. Vous pouvez changer de profil entre deux gestes sans rouvrir la scène.
+Dans Safari, le profil initial reste **Classique**. Touchez les curseurs près de **Jouer** pour ouvrir **Réglages rapides**. Dans **Tous les réglages → Profil de cet appareil**, choisissez **Tablette**. Chaque environnement conserve ses propres réglages. Vous pouvez changer de profil entre deux gestes sans rouvrir la scène.
 
 Choisissez l’un des six modes dans la barre du bas. La palette à gauche donne accès à ses commandes principales. Un deuxième appui sur le mode actif ou un appui long sur son icône ouvre tous ses réglages. Touchez la croix ou le décor pour fermer la fiche. Le toucher de fermeture laisse la scène intacte.
 
-- **Au Pencil**, posez la pointe pour créer. **Vue** réserve les doigts à la caméra. Glissez un doigt pour tourner, pincez à deux pour zoomer et déplacez les deux doigts ensemble pour recadrer. Tant que la pointe touche l’écran, la caméra reste fixe. Levez les doigts avant de reprendre la navigation.
+- **Au Pencil**, posez la pointe pour créer. **Au doigt → Naviguer** réserve les doigts à la caméra. Glissez un doigt pour tourner, pincez à deux pour zoomer et déplacez les deux doigts ensemble pour recadrer. Tant que la pointe touche l’écran, la caméra reste fixe. Levez les doigts avant de reprendre la navigation.
 - **Sans stylet**, choisissez **Créer** pour appliquer l’outil avec le doigt. Le deuxième doigt abandonne le geste en cours et passe à la caméra. Relâchez les deux doigts pour recommencer à dessiner. Les commandes Annuler et Rétablir restent disponibles en haut.
 - Dans **Modeler**, le cercle indique le **rayon** et la pointe de stylet la **pression**. Glissez vers le haut pour augmenter la valeur. La bulle montre la taille du pinceau dans la couleur choisie ou la pression sur dix segments. Touchez le nombre sous une piste pour ouvrir sa fiche.
 - La **pression** règle le relief ajouté avec **+** ou la profondeur du creux avec **−**, de **10 à 100 %**. À la souris ou au doigt, la valeur choisie s’applique directement. Au Pencil, elle fixe le maximum. Sur une surface, appuyez progressivement pour faire monter le relief en gardant la même largeur. Dans le vide, le rayon varie sur les trois axes pour préserver les proportions du volume. Le pourcentage suit la force pendant le trait. Touchez-le pour ouvrir la fiche et revenir à **100 %**.
 - Touchez la **pastille de couleur → Matière** et faites tourner la sphère pour juger les reflets. Essayez une cire à **38 %** de rugosité, une argile mate à **98 %** et un métal poli à **6 %**. Pour changer seulement le fini d’une surface, dans **Teinter** activez **Matière** et désactivez la couleur et la texture.
-- Dans **Réglages → Caméra et gestes → Réponse du Pencil**, choisissez **Pression** pour régler la sensibilité ou **Fixe** pour conserver la valeur de la palette, y compris avec le Pencil USB‑C. Dans **Peindre**, **Teinter** et **Animer**, la pression varie le rayon. Touchez le nombre dans la palette pour saisir le rayon entre **0,01 et 2,20**. Le premier quart du curseur couvre **0,01 à 0,08**. Le milieu correspond à **0,46**. La main libre peut régler le rayon ou la pression pendant le trait.
+- Dans **Tous les réglages → Caméra et gestes → Réponse du Pencil**, choisissez **Pression** pour régler la sensibilité ou **Fixe** pour conserver la valeur de la palette, y compris avec le Pencil USB‑C. Dans **Peindre**, **Teinter** et **Animer**, la pression varie le rayon. Touchez le nombre dans la palette pour saisir le rayon entre **0,01 et 2,20**. Le premier quart du curseur couvre **0,01 à 0,08**. Le milieu correspond à **0,46**. La main libre peut régler le rayon ou la pression pendant le trait.
 - **Tampon et Objets** gardent un aperçu au lever du doigt. Ajustez-le, puis choisissez **Poser**, **Creuser** ou **Annuler**. Pour une série, choisissez **Deux points** et touchez ses deux extrémités.
-- La flèche au pied de la palette la replie. La cible de recentrage et le dossier près de **Vue** restent accessibles. **Réglages → Côté de la palette** déplace celle-ci à droite ou à gauche.
+- La flèche au pied de la palette la replie. Retrouvez **Recentrer la vue** dans **Réglages rapides** et **Côté de la palette** dans **Tous les réglages**.
 - Le **dossier** ouvre la Galerie. Touchez le **nom du projet** pour accéder aussi à l’enregistrement, à l’import, à l’export et à la liste des scènes de départ. Les flèches à sa droite annulent et rétablissent les changements.
 
 ## La pyramide du Soleil
 
 Dans la **Galerie**, ouvrez **La pyramide du Soleil**. Touchez **Jouer** ou appuyez sur **Tab**. Le pantin regarde vers l’entrée. Vous pouvez traverser l’allée, contourner la pyramide par les dunes ou explorer l’oasis et les ruines. À l’intérieur, quatre braseros éclairent la galerie et la salle du pharaon. La porte se lève à votre approche et reste ouverte jusqu’à la fin de la partie.
 
-Revenez à l’édition avec **Éditer** ou **Tab**, puis choisissez **Logique** et **Tester**. En profil **Tablette**, posez la pointe pour placer la sonde qui simule le personnage. Levez le Pencil et tournez la caméra au doigt en **Vue**. La sonde reste sur sa cible. En **Créer**, le doigt place aussi la sonde. À la souris, survolez le décor. Touchez à nouveau **Logique** pour consulter les signaux. **Arrêter** met fin au test.
+Revenez à l’édition avec **Éditer** ou **Tab**, puis choisissez **Logique** et **Tester**. En profil **Tablette**, posez la pointe pour placer la sonde qui simule le personnage. Levez le Pencil et tournez la caméra au doigt en **Naviguer**. La sonde reste sur sa cible. En **Créer**, le doigt place aussi la sonde. À la souris, survolez le décor. Touchez à nouveau **Logique** pour consulter les signaux. **Arrêter** met fin au test.
 
 ## Placer le personnage et explorer la scène
 
-Ouvrez **Départ** ou **Vol libre** en haut de l’atelier. Sur petit écran, ces deux commandes se trouvent dans **Réglages**.
+Touchez les curseurs à côté de **Jouer** pour ouvrir **Réglages rapides**.
 
-- **Départ (P)** affiche le personnage à sa position initiale. En mode **Surface**, touchez une sculpture ou un objet solide pour y poser ses pieds. En mode **Libre**, glissez dans le plan de la vue, même dans les airs. Passez à **Vue** pour tourner la caméra, puis à **Libre** pour ajuster la profondeur. Vous pouvez aussi saisir **X**, **Y** (hauteur) et **Z**. **Centrer** retrouve le personnage.
+- **Masquer l’interface (H)** garde la scène à l’écran. Glissez un doigt pour tourner ou déplacer la caméra, pincez pour zoomer. Même en **Créer**, ces gestes et le Pencil laissent la création intacte. Touchez le chevron translucide en haut à droite ou appuyez sur **H** pour retrouver les outils et la sélection avec le nouveau cadrage.
+- **Point de départ (P)** affiche le personnage à sa position initiale. En mode **Surface**, touchez une sculpture ou un objet solide pour y poser ses pieds. En mode **Libre**, glissez dans le plan de la vue, même dans les airs. Passez à **Vue** pour tourner la caméra, puis à **Libre** pour ajuster la profondeur. Vous pouvez aussi saisir **X**, **Y** (hauteur) et **Z**. **Centrer** retrouve le personnage.
 - **Valider** enregistre ce départ dans la scène. **Annuler** ou **Échap** abandonne le placement. Un placement validé se défait en une fois. Au prochain **Jouer**, le personnage part de cet endroit et la gravité s’applique. **R** le ramène au départ ou au dernier relais de la partie.
 - **Vol libre (F)** laisse la caméra traverser le décor. Glissez pour regarder autour de vous. Au doigt, utilisez le manche pour avancer ou aller de côté et les deux flèches pour monter ou descendre. Au clavier, utilisez **ZQSD**, **WASD** ou les flèches, **E** ou **Espace** pour monter, **C** pour descendre et **Maj** pour accélérer. La molette avance ou recule.
 - **Terminer**, **F** ou **Échap** reprend l’édition avec le cadrage choisi. Le vol libre laisse l’historique et le point de départ intacts.
 
 ## Construction de la pyramide
 
-Dans **Objets → Plusieurs → Liste**, touchez le chevron à droite d’un groupe pour en voir le contenu. L’œil masque les autres objets. Fermez le panneau et touchez **Cadrer** pour voir le groupe de près. La flèche près du nom remonte d’un niveau. Vous pouvez aussi cocher un groupe pour le déplacer en entier.
+Dans **Objets → Liste**, dépliez **Pyramide → Salle du pharaon** avec les chevrons. Touchez **Sarcophage**, puis **Modifier les pièces**. Touchez à nouveau **Objets** pour masquer le décor avec l’œil et cadrer la sélection. Touchez le masque dans la scène ou sa vignette dans **Liste**. Choisir **Cobra royal** permet de modifier uniquement cette pièce. La flèche près du nom remonte d’un niveau.
 
 | Groupe | Construction |
 |---|---|
@@ -53,7 +54,7 @@ Chaque brasero réunit sa coupe et sa flamme animée. Si vous le déplacez, dép
 
 ## Utiliser les fichiers et la galerie
 
-La Galerie s’ouvre au lancement de l’app et du studio web. En édition, touchez le dossier en haut ou choisissez **Nom du projet → Ouvrir la galerie**. Au clavier, utilisez **Ctrl + O** ou **⌘ + O**.
+La Galerie s’ouvre au lancement de l’app et du studio web. En édition, touchez le nom du projet en haut à gauche, puis **Ouvrir la galerie**. Ce menu permet aussi de créer un projet, d’enregistrer, de créer un remix, d’importer ou d’exporter. Au clavier, utilisez **Ctrl + O** ou **⌘ + O**.
 
 - **Mes créations** montre les projets locaux du plus récent au plus ancien. Touchez **Plus récentes** pour trier par nom. La recherche porte sur les noms et les auteurs, même sans accents. La démo reste accessible sur la même page.
 - Touchez une vignette pour ouvrir le projet. La flèche de retour et la carte **Ouvert** reprennent la session courante avec son historique. Le menu **…** donne accès à la copie enregistrée, à son export JSON et à la suppression avec confirmation.
@@ -75,9 +76,9 @@ La Galerie s’ouvre au lancement de l’app et du studio web. En édition, touc
 | 5 | Objets | Créez un modèle, réunissez des formes ou placez des exemplaires du catalogue et de **Mes objets**. |
 | 6 | Logique | Placez les gadgets, reliez-les et testez le résultat. |
 
-Dans **Réglages**, **Grille, guides et animation** regroupe le miroir (**M**), la rosace (**K**), le suivi de surface (**S**), la grille (**G**) et l’aimantation (**A**). Ouvrez **Ciel et lumière** pour régler le soleil, la brume et le vent. La molette zoome et **Maj + molette** ajuste le pinceau. Utilisez **Ctrl/⌘ + Z** pour annuler.
+Dans **Tous les réglages**, **Grille, guides et animation** regroupe le miroir (**M**), la rosace (**K**), le suivi de surface (**S**), la grille (**G**) et l’aimantation (**A**). Ouvrez **Ciel et lumière** pour régler le soleil, la brume et le vent. La molette zoome et **Maj + molette** ajuste le pinceau. Utilisez **Ctrl/⌘ + Z** pour annuler.
 
-Dans **Réglages → Aide et raccourcis**, décochez **Tab pour jouer depuis la scène** pour réserver cette touche à la navigation. **Échap** ferme la fiche active ou interrompt l’action en cours.
+Dans **Tous les réglages → Aide et raccourcis**, décochez **Tab pour jouer depuis la scène** pour réserver cette touche à la navigation. **Échap** ferme la fiche active ou interrompt l’action en cours.
 
 En jeu avec le profil **Tablette**, dirigez le personnage au manche gauche, glissez à droite pour regarder et réglez la distance avec − et +. Activez **Courir** pour accélérer. Touchez **Sauter** une seconde fois en l’air pour le double saut. Le bouton de relais ramène au dernier point activé. **Pause** permet d’inverser les commandes. Touchez **Éditer** pour retrouver la scène et son cadrage. Au clavier, déplacez-vous avec les flèches, ZQSD ou WASD. **Espace** permet de sauter deux fois et **Maj** de courir. À la manette, utilisez le stick gauche pour avancer et le stick droit pour regarder. **A** ou **Croix** fait sauter, **R1** ou **R2** fait courir, **Options** ou **Menu** met en pause et reprend la partie. **B** ou **Rond** ramène à l’édition.
 
@@ -97,27 +98,27 @@ La scène conserve chaque empreinte avec sa taille et son orientation finales. U
 
 ### Créer et réutiliser un objet
 
-1. Ouvrez **Objets → Nouvel objet**. Touchez le nom en haut à gauche pour le changer. Sur le plateau, vous pouvez **Modeler**, **Peindre**, **Teinter** et **Animer**. Pour commencer uniquement avec de la peinture, choisissez **Air**.
+1. Ouvrez **Objets → Ajouter → Nouvel objet**. Touchez le nom en haut à gauche pour le changer. Sur le plateau, vous pouvez **Modeler**, **Peindre**, **Teinter** et **Animer**. Pour commencer uniquement avec de la peinture, choisissez **Air**.
 2. Touchez **Terminer**. Le modèle rejoint **Mes objets** et un premier exemplaire apparaît au centre de la vue. Faites-le glisser pour le déplacer.
-3. Touchez **Dupliquer** pour créer une copie liée. **Modifier** propose de changer **cet objet seulement**, ce qui crée une variante indépendante, ou **les exemplaires liés** de cette scène. Chaque exemplaire garde ses réglages et ses connexions aux gadgets. **Réglages → Capacité** estime le coût des copies pendant la modification.
+3. Touchez **Dupliquer** pour créer une copie liée. **Modifier le modèle** propose de changer **cet objet seulement**, ce qui crée une variante indépendante, ou **les exemplaires liés** de cette scène. Chaque exemplaire garde ses réglages et ses connexions aux gadgets. **Tous les réglages → Capacité** estime le coût des copies pendant la modification.
 
-Pour réunir des formes déjà dessinées, ouvrez **Objets → Grouper**. Si un exemplaire est sélectionné, touchez **Placer** ou ouvrez **Ajuster → Grouper des formes**. Touchez les formes dans la vue, ou ouvrez **Formes** pour cocher les volumes, les creux et les traits de peinture. Les nouveaux tracés continus se sélectionnent en un seul geste, même si la peinture s’interrompt entre deux surfaces. Incluez les creux et la peinture qui doivent suivre le volume. **Grouper** ouvre le plateau. **Terminer** remplace la sélection à son emplacement d’origine. Les objets déjà placés, les scans et les gadgets restent dans la scène.
+Pour réunir des formes déjà dessinées, ouvrez **Objets → Ajouter → Grouper des formes**. Touchez les formes dans la vue, ou ouvrez **Formes** pour cocher les volumes, les creux et les traits de peinture. Les nouveaux tracés continus se sélectionnent en un seul geste, même si la peinture s’interrompt entre deux surfaces. Incluez les creux et la peinture qui doivent suivre le volume. **Grouper** ouvre le plateau. **Terminer** remplace la sélection à son emplacement d’origine. Les objets déjà placés, les scans et les gadgets restent dans la scène.
 
-Pour voir les objets voisins pendant la modification, ouvrez **Réglages → Décor de l’atelier**. Choisissez **Visible**, **Atténué** (par défaut) ou **Masqué**. Cet aperçu allégé sert de repère. Vos gestes agissent uniquement sur le modèle. Le réglage apparaît quand il existe un décor autour du modèle.
+Pour voir les objets voisins pendant la modification, ouvrez **Tous les réglages → Décor de l’atelier**. Choisissez **Visible**, **Atténué** (par défaut) ou **Masqué**. Cet aperçu allégé sert de repère. Vos gestes agissent uniquement sur le modèle. Le réglage apparaît quand il existe un décor autour du modèle.
 
 L’atelier a son propre historique. La croix revient à la scène sans appliquer les changements. Une fois revenu dans la scène, **Annuler** défait toute l’opération en une fois. La bibliothèque reste indépendante de cet historique.
 
 ### Modifier un modèle dans Mes objets
 
-Ouvrez **Objets → Mes objets** et touchez **Modifier** sous la vignette. L’atelier ouvre le modèle même s’il n’est pas dans la scène. Si des copies liées sont présentes, la première sert de repère pour le décor. Touchez **Terminer** pour revenir à la bibliothèque. Si la scène contient des exemplaires liés, choisissez de les mettre à jour avec le modèle ou d’**enregistrer une variante**. La variante laisse les exemplaires en place et conserve le modèle d’origine. Les autres projets enregistrés gardent leur version.
+Ouvrez **Objets → Ajouter → Mes objets** et touchez **Modifier** sous la vignette. L’atelier ouvre le modèle même s’il n’est pas dans la scène. Si des copies liées sont présentes, la première sert de repère pour le décor. Touchez **Terminer** pour revenir à la bibliothèque. Si la scène contient des exemplaires liés, choisissez de les mettre à jour avec le modèle ou d’**enregistrer une variante**. La variante laisse les exemplaires en place et conserve le modèle d’origine. Les autres projets enregistrés gardent leur version.
 
-Pour ajouter un exemplaire, touchez **Placer** sous la vignette, puis touchez la scène et confirmez **Poser**. L’exemplaire est alors sélectionné. Pour en poser plusieurs à la suite, activez **Placer** dans la palette de gauche. **Série** règle le nombre et la courbure des copies.
+Pour ajouter un exemplaire, touchez **Placer** sous la vignette, puis touchez la scène et confirmez **Poser**. L’exemplaire est alors sélectionné. Pour en poser plusieurs à la suite, choisissez **Ajouter → Pose en série**. **Série** règle le nombre et la courbure des copies.
 
 La bibliothèque est locale à ce navigateur et à cette adresse. Retirer une vignette conserve les exemplaires présents dans les scènes. Un projet JSON contient les modèles qu’il utilise. Après ouverture sur un autre appareil, choisissez **Mes objets → Dans cette scène uniquement → Garder** pour les ajouter à sa bibliothèque.
 
 ### Aligner les pièces et cadrer la vue
 
-Dans **Objets**, ouvrez la fiche avec le dernier bouton de la palette ou touchez à nouveau **Objets**. **Afficher la grille** (**G**) montre les lignes au sol. **Aimanter** (**A**) active le placement par pas de **0,10 m**, **0,25 m**, **0,50 m** ou **1 m**, même si les lignes sont masquées. Les deux options sont désactivées au démarrage. Un point orange indique la position retenue avant la validation.
+Dans **Objets**, touchez une pièce puis **Déplacer**. **Afficher la grille** (**G**) montre les lignes au sol. **Aimanter** (**A**) active le placement par pas de **0,10 m**, **0,25 m**, **0,50 m** ou **1 m**, même si les lignes sont masquées. Les deux options sont désactivées au démarrage. Un point orange indique la position retenue avant la validation.
 
 | Déplacement | Effet de l’aimantation |
 | --- | --- |
@@ -128,18 +129,18 @@ Dans **Objets**, ouvrez la fiche avec le dernier bouton de la palette ou touchez
 
 Pour raccorder deux ponts, sélectionnez le second, choisissez **Surface**, **Aimanter** et **0,50 m**. Glissez une planche jusqu’au raccord. Le pivot commun s’aligne, la courbure et les écarts entre planches restent intacts. Désactivez **Aimanter** pour affiner la pose. Les champs numériques permettent toujours une position libre.
 
-En **Placer**, la grille agit sur les extrémités d’une série. Les pièces intermédiaires suivent la courbe. **Modeler → Tampon** utilise le même pas. Les traits continus de modelage et de peinture restent libres.
+En **Pose en série**, la grille agit sur les extrémités d’une série. Les pièces intermédiaires suivent la courbe. **Modeler → Tampon** utilise le même pas. Les traits continus de modelage et de peinture restent libres.
 
-Touchez **Cadrer** (**C**) pour faire tourner la caméra autour du centre de la sélection. Après inspection, **Vue précédente** (**Maj + C**) retrouve la position et le pivot d’origine. Ces commandes sont aussi dans **Réglages**. Elles gardent l’historique **Annuler** disponible pour les modifications de la scène. **F** reste réservé au vol libre.
+Touchez **Cadrer** (**C**) pour faire tourner la caméra autour du centre de la sélection. Après inspection, **Vue précédente** (**Maj + C**) retrouve la position et le pivot d’origine. Ces commandes sont aussi dans **Tous les réglages**. Elles gardent l’historique **Annuler** disponible pour les modifications de la scène. **F** reste réservé au vol libre.
 
 ### Déplacer plusieurs objets
 
-Dans **Objets → Plusieurs**, touchez les pièces à déplacer. Une coche marque chaque pièce choisie. Touchez une pièce à nouveau pour la retirer. Le bouton **Liste** au-dessus des six modes affiche le nombre de pièces sélectionnées dès le premier choix. Il ouvre aussi les groupes et les pièces masquées. **Tout** et **Aucun** agissent sur le niveau ouvert, y compris les scans, les groupes et les copies liées. Les formes de **Modeler** et les gadgets gardent leurs propres outils.
+Dans **Objets → Sélection multiple**, touchez les pièces à déplacer. Une coche marque chaque pièce choisie. Touchez une pièce à nouveau pour la retirer. Le compteur indique le nombre d’éléments choisis. **Liste** affiche les groupes et les pièces masquées. Fermer la liste conserve les coches. **Tout** et **Aucun** agissent sur le niveau ouvert, y compris les scans, les groupes et les copies liées. Les formes de **Modeler** et les gadgets gardent leurs propres outils.
 
-- Glissez une pièce cochée pour déplacer la sélection en conservant les écarts. Dans **Liste**, choisissez **Sol**, **Surface**, **Hauteur** ou **Vue**. Un deuxième doigt ou **Échap** interrompt le déplacement. **Annuler** et **Rétablir** agissent sur tout le geste.
-- Après une pose en **Série**, les exemplaires créés sont sélectionnés ensemble. Si **Placer** reste actif pour enchaîner les poses, touchez **Sélectionner la série** pour reprendre la dernière.
+- Glissez une pièce cochée pour déplacer la sélection en conservant les écarts. Dans **Déplacer**, choisissez **Sol**, **Surface**, **Hauteur** ou **Vue**. Un deuxième doigt ou **Échap** interrompt le déplacement. **Annuler** et **Rétablir** agissent sur tout le geste.
+- Après une pose en **Série**, les exemplaires créés sont sélectionnés ensemble. Si la **Pose en série** reste active pour enchaîner les poses, touchez **Sélectionner la série** pour reprendre la dernière.
 - À la souris, utilisez **Maj + clic** pour ajouter ou retirer une pièce, **Ctrl/⌘ + A** pour tout sélectionner et **Maj + glisser** pour déplacer dans le plan de vue.
-- **Sélect.** ou la croix de la barre revient à la sélection simple. S’il reste une seule pièce ou un seul groupe, il reste sélectionné. La sélection elle-même est temporaire.
+- Touchez à nouveau **Sélection multiple** ou la croix de la fiche pour revenir à la sélection simple. S’il reste une seule pièce ou un seul groupe, il reste sélectionné. La sélection elle-même est temporaire.
 
 ### Transformer et dupliquer ensemble
 
@@ -148,20 +149,20 @@ Avec plusieurs objets cochés ou un groupe sélectionné, tirez la **flèche ora
 - Touchez une poignée pour ouvrir **Transformer ensemble**. Les angles X, Y et Z et le facteur de taille partent de la pose actuelle. La position X, Y et Z indique le centre dans la scène. Pour éviter de déformer l’ensemble, la taille s’arrête dès qu’un exemplaire atteint sa limite.
 - Vérifiez l’aperçu. **Réinitialiser** revient à la pose initiale, **Appliquer** valide tous les réglages en une fois et fermer la fiche abandonne l’aperçu.
 - **Dupliquer** sélectionne les copies à côté des originaux. Elles gardent les mêmes modèles, teintes, proportions et sous-groupes. Les gadgets restent reliés aux originaux. Si la scène manque de place, la copie entière est refusée.
-- Touchez le compteur puis **Supprimer la sélection** pour retirer les pièces après confirmation. **Annuler** rétablit les objets, leurs groupes et les connexions.
+- Touchez à nouveau **Objets** puis **Supprimer la sélection** pour retirer les pièces après confirmation. **Annuler** rétablit les objets, leurs groupes et les connexions.
 
 ### Groupes de la scène
 
-Dans **Objets → Plusieurs**, choisissez au moins deux éléments et touchez **Grouper**. Touchez le nom du groupe au-dessus des six modes pour le renommer. **Sélect.** permet ensuite de récupérer tout le groupe en touchant une de ses pièces. Le groupe figure dans les sauvegardes locales et les projets JSON.
+Dans **Objets → Sélection multiple**, choisissez au moins deux éléments et touchez **Grouper**. Touchez à nouveau **Objets** pour renommer le groupe. En sélection simple, touchez une de ses pièces pour choisir le groupe entier. Le groupe figure dans les sauvegardes locales et les projets JSON.
 
-- **Entrer** permet de choisir une pièce, de la déplacer, de modifier son modèle ou d’étirer un de ses axes. Le ciel et les éléments extérieurs au groupe s’assombrissent et perdent leur couleur. Le groupe actif garde ses teintes. Dans l’atelier d’un modèle, le décor sert de repère estompé. **Jouer** restitue les couleurs du projet. Les nouvelles pièces rejoignent le groupe ouvert. **Sortir** remonte d’un niveau en sélectionnant le groupe. Les groupes peuvent contenir des sous-groupes.
-- Sélectionnez un groupe et des pièces voisines dans **Plusieurs**, puis **Ajouter au groupe**. Pour en sortir une pièce, entrez dans le groupe, choisissez la pièce, puis **Ajuster → Retirer du groupe**. Si une seule pièce reste, elle revient automatiquement au niveau supérieur.
+- **Modifier les pièces** permet de choisir une pièce, de la déplacer, de modifier son modèle ou d’étirer un de ses axes. Le ciel et les éléments extérieurs au groupe s’assombrissent et perdent leur couleur. Le groupe actif garde ses teintes. Dans l’atelier d’un modèle, le décor sert de repère estompé. **Jouer** restitue les couleurs du projet. Les nouvelles pièces rejoignent le groupe ouvert. La flèche de retour remonte d’un niveau en sélectionnant le groupe. Les groupes peuvent contenir des sous-groupes.
+- Sélectionnez un groupe et des pièces voisines dans **Sélection multiple**, puis **Ajouter au groupe**. Pour en sortir une pièce, entrez dans le groupe, choisissez la pièce, puis **Objets → Retirer du groupe**. Si une seule pièce reste, elle revient automatiquement au niveau supérieur.
 - **Dissocier** libère les membres sur place, en gardant leurs éventuels sous-groupes. Pour réunir des volumes et de la peinture dans un nouveau modèle de **Mes objets**, utilisez **Grouper des formes**.
 - Au clavier dans **Objets**, utilisez **Ctrl/⌘ + G** pour grouper, **Ctrl/⌘ + Maj + G** pour dissocier et **Ctrl/⌘ + D** pour dupliquer. **Échap** ferme d’abord la fiche ou quitte la sélection multiple, puis permet de sortir d’un groupe.
 
 ### Transformer un exemplaire
 
-Dans **Objets**, touchez un exemplaire dans la scène. Si vous êtes en train de placer une série, repassez par **Sélect.**. Vous pouvez aussi choisir un objet masqué par un autre dans **Ajuster → Objets de la scène**.
+Dans **Objets**, touchez un exemplaire dans la scène. Si vous êtes en train de placer une série, touchez la croix pour quitter la pose. **Liste** permet de choisir un objet masqué par un autre.
 
 - Faites glisser l’objet pour le déplacer. Tirez la **flèche orange** dans la direction de votre choix pour tourner l’objet comme une boule sous le doigt. Changez de direction pendant le geste pour combiner les rotations.
 - Tirez la **double flèche verte** pour agrandir ou réduire l’exemplaire en conservant ses proportions. Touchez-la sans la déplacer pour ouvrir **Transformer**. Sous **Taille**, chaque curseur et sa valeur agissent sur une seule ligne. **Tout** règle la taille globale. **X**, **Y** et **Z** sont des multiplicateurs le long des axes locaux de l’objet. Avec **Tout** à 0,50 × et **Y** à 2,00 ×, un arbre retrouve sa hauteur d’origine tout en gardant la moitié de sa largeur et de sa profondeur.
@@ -181,15 +182,15 @@ Les projets enregistrés conservent leur multiplicateur. La grille plus fine peu
 
 ### Points et performances
 
-**Réglages → Points** indique le nombre de points de sculpture, de peinture et d’objets, la cadence et le temps de tri. **Afficher dans la scène** garde le compteur visible en jeu. L’indicateur affiche **Scène dense** à partir de 800 000 points, puis **Au-delà de 1 M** si vous dépassez le million. Ces avertissements laissent continuer la création et l’ouverture des projets existants. La mémoire disponible et les dimensions de texture du GPU restent des contraintes physiques. Les points du personnage et les repères d’édition sont exclus du compteur.
+**Tous les réglages → Points** indique le nombre de points de sculpture, de peinture et d’objets, la cadence et le temps de tri. **Afficher dans la scène** garde le compteur visible en jeu. L’indicateur affiche **Scène dense** à partir de 800 000 points, puis **Au-delà de 1 M** si vous dépassez le million. Ces avertissements laissent continuer la création et l’ouverture des projets existants. La mémoire disponible et les dimensions de texture du GPU restent des contraintes physiques. Les points du personnage et les repères d’édition sont exclus du compteur.
 
 **La pyramide du Soleil** compte environ 665 000 points, dont 2 048 pour le sol. Les objets répétés partagent leurs modèles, mais chaque exemplaire visible ajoute des points à dessiner.
 
-Le **Disque de sol** de l’atelier vide utilise 2 048 points, même si vous l’agrandissez. Il se déplace, se colore et se retire comme un objet. Pour en poser un autre, ouvrez le catalogue dans **Objets**. Les projets déjà enregistrés gardent leur sol d’origine.
+Le **Disque de sol** de l’atelier vide utilise 2 048 points, même si vous l’agrandissez. Il se déplace, se colore et se retire comme un objet. Pour en poser un autre, ouvrez **Objets → Ajouter**. Les projets déjà enregistrés gardent leur sol d’origine.
 
 En mode **Jouer**, le moteur évite de dessiner les blocs hors champ, ceux que le disque de sol masque entièrement et les touches qui tournent le dos à la caméra. Le compteur indique toujours le total du projet. Les points masqués restent disponibles pour les ombres, les collisions, les retouches et l’export.
 
-Pour éclairer une création, ouvrez **Réglages → Ciel et lumière → Lumières**. Le [guide des lumières](./docs/lumieres.md) décrit les sources, les ombres, les motifs et les signaux.
+Pour éclairer une création, ouvrez **Tous les réglages → Ciel et lumière → Lumières**. Le [guide des lumières](./docs/lumieres.md) décrit les sources, les ombres, les motifs et les signaux.
 
 Chaque point d’un trait libre ajoute un splat par copie de symétrie. Changer la couleur ou le mouvement conserve le nombre de splats. La précision de la sculpture et la densité d’une texture peuvent le modifier. Pour garder les gestes fluides, le studio adapte la résolution de la vue 3D au nombre de splats et à leur superposition à l’écran. Les gros plans très denses peuvent donc paraître plus doux. Ce réglage conserve tous les points de la scène et ne modifie ni le projet ni les exports 3D.
 

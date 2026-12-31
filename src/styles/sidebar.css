@@ -96,6 +96,13 @@
   #sheet-body .segments button:not([aria-pressed=true]):hover { background: #ffffff18; }
 }
 
+/* Keep an open menu from covering controls on the same edge. */
+#app:not(.right-handed) #palette:has(~ #studio-sidebar[data-page=project]:not([hidden])),
+#app.right-handed #palette:has(~ #studio-sidebar.top:not([hidden], [data-page=project])) { display: none; }
+@media (max-width: 420px), (max-height: 519px) {
+  #app :is(#palette, #object-dock):has(~ #studio-sidebar.top:not([hidden])) { display: none; }
+}
+
 /* The project and quick commands share the sheet's scrolling and dismissal. */
 #studio-sidebar.top:is([data-page=project], [data-page=quickSettings]) {
   --width: 276px;
@@ -117,7 +124,7 @@
   max-height: 24vh;
   overflow-y: auto;
 }
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   #studio-sidebar[data-page=project]:not(.truncated) > header { display: none; }
   #studio-sidebar.top[data-page=project] #sheet-body { padding-top: 10px; }
 }

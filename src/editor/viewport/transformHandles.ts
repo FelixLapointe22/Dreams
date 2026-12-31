@@ -199,6 +199,7 @@ export class TransformHandles {
 
   sync(): void {
     const { editor, root, drag } = this;
+    if (editor.interfaceHidden) return;
     const { brush, objects, assembly, camera } = editor;
     if (this.scaleLock && (assembly.selectedCloneId !== this.scaleLock.id || brush.assembly.subTool !== 'select')) {
       this.scaleLock = undefined;

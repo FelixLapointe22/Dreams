@@ -11,6 +11,7 @@ const titles = {
   transform: 'Transformer', collective: 'Transformer ensemble',
 };
 type Page = keyof typeof titles;
+const menuActions = '.command-menu:not([hidden]) button:enabled:not([hidden])';
 const inlineSections = ['section-pigment', 'section-coat-material', 'section-style-flecks'];
 
 /** Only one sheet is ever mounted. Quick pickers and full tools can share
@@ -45,7 +46,7 @@ export class ToolSheet {
         else {
           this.open(page, button);
           if (event.detail === 0 && (page === 'project' || page === 'quickSettings')) {
-            this.body.querySelector<HTMLButtonElement>('.command-menu:not([hidden]) button:enabled:not([hidden])')?.focus();
+            this.body.querySelector<HTMLButtonElement>(menuActions)?.focus();
           }
         }
       };
@@ -67,6 +68,17 @@ export class ToolSheet {
       event.stopImmediatePropagation();
       this.close(true);
     }, { capture: true, signal });
+    // WebKit can skip buttons during Tab navigation. Step through the
+    // open command list, leaving its boundaries to the normal focus order.
+    this.body.addEventListener('keydown', event => {
+      if (event.key !== 'Tab' || event.altKey || event.metaKey || event.ctrlKey ||
+          !(event.target instanceof HTMLButtonElement) || !event.target.matches(menuActions)) return;
+      const actions = Array.from(this.body.querySelectorAll<HTMLButtonElement>(menuActions));
+      const next = actions[actions.indexOf(event.target) + (event.shiftKey ? -1 : 1)];
+      if (!next) return;
+      event.preventDefault();
+      next.focus();
+    }, { signal });
     this.body.addEventListener('click', event => {
       const button = event.composedPath().find(node => node instanceof HTMLButtonElement);
       if (!button) return;
@@ -162,7 +174,7 @@ export class ToolSheet {
     this.title.textContent = page === 'project' ? this.editor.projectName : titles[page];
     if (page === 'project') {
       const name = opener.querySelector('span')!;
-      this.root.classList.toggle('truncated', name.scrollWidth > name.clientWidth);
+      this.root.classList.toggle('truncated', !name.clientWidth || name.scrollWidth > name.clientWidth);
     }
     this.root.dataset.page = page;
     this.root.classList.toggle('top', top);
@@ -210,7 +222,7 @@ export class ToolSheet {
   render(): void {
     const { brush, puppet, logic } = this.editor;
     const grouping = !!this.editor.objects.selection;
-    if (brush.mode !== this.mode || puppet.isPossessed || this.editor.navigation.active || (logic.testing && (this.page === 'gadget' || this.page === 'lights')) ||
+    if (brush.mode !== this.mode || this.editor.interfaceHidden || puppet.isPossessed || this.editor.navigation.active || (logic.testing && (this.page === 'gadget' || this.page === 'lights')) ||
         this.page === 'parts' && !grouping || this.page === 'assembly' && grouping ||
         this.page === 'collective' && (this.editor.handles.adjustment?.selection !== this.editor.assembly.selection ||
           brush.assembly.subTool !== 'select') ||

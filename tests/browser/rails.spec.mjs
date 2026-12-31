@@ -79,7 +79,7 @@ test('brush rails keep separate targets, stable icons and the exact keyboard and
   await expect(page.locator('#studio-sidebar')).toBeHidden();
 });
 
-test('brush rails follow the grip in both layouts and never move the camera or sculpt', async ({ page }) => {
+test('brush rails follow the grip in both layouts and never move the camera or sculpt', async ({ page }, info) => {
   const initial = await viewReady(page);
   const radius = control(page, 'radius');
   const pressure = control(page, 'pressure');
@@ -102,6 +102,7 @@ test('brush rails follow the grip in both layouts and never move the camera or s
       await expect(bubble).toBeVisible();
       await expect(grip).toHaveCSS('background-color', color);
       await expect(other.bubble).toBeHidden();
+      if (!right) await page.screenshot({ path: info.outputPath(rail === radius ? 'rayon.png' : 'pression.png'), animations: 'disabled' });
       let last = -1;
       for (const y of [track.height - 1, 55, 40, 2]) {
         await page.mouse.move(track.x + track.width / 2, track.y + y, { steps: 3 });

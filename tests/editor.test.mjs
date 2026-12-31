@@ -233,6 +233,8 @@ test('stamping creates one primitive per symmetry and blocks extra dabs during a
 test('assembly gestures clamp previews to the available budget and never commit a hidden clone', () => {
   const { scene, tools, begin, step } = setup();
   scene.brush.mode = 'assembly';
+  assert.equal(scene.brush.assembly.subTool, 'select');
+  scene.brush.assembly.subTool = 'stamp';
   const cost = scene.assembly.splatCost(scene.brush.assembly.blueprintId);
   assert.equal(begin(point(), cost - 1), 'overBudget');
   assert.ok(!tools.active && !scene.canUndo);
@@ -254,7 +256,7 @@ function placeBridge() {
   scene.brush.mode = 'assembly';
   scene.interaction.selectAfterPlacement = true;
   Object.assign(scene.brush.assembly, {
-    multiCloneCount: 6, cloneArcHeight: .8, instanceStretch: { scaleY: 1.5 }, instanceRotationX: 10,
+    subTool: 'stamp', multiCloneCount: 6, cloneArcHeight: .8, instanceStretch: { scaleY: 1.5 }, instanceRotationX: 10,
   });
   begin(point());
   tools.move(point(10), 1);
@@ -427,6 +429,7 @@ test('an object preview can be re-aimed, limited and cancelled independently of 
   const { scene, tools, begin, logic, step } = setup();
   const { assembly, brush } = scene;
   brush.mode = 'assembly';
+  brush.assembly.subTool = 'stamp';
   const cost = assembly.splatCost(brush.assembly.blueprintId);
   begin(point(), cost * 2);
   tools.park();

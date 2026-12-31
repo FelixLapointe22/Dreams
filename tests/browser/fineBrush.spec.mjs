@@ -49,6 +49,7 @@ test('the fine end of the rail, sheet and shortcuts reach the same radius and st
 test('a fast 0.01 line survives projection and undo. Air painting also keeps its fine samples', { tag: '@cdp' }, async ({ page }) => {
   const before = await exportProject(page);
   await page.locator('#rail-radius').press('Home');
+  await expect(page.locator('#radius-btn')).toHaveText('0,01');
   const device = await page.context().newCDPSession(page);
   const draw = async y => {
     for (const [type, x, buttons] of [['mousePressed', 535, 1], ['mouseReleased', 650, 0]]) {

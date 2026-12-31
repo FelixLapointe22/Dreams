@@ -59,6 +59,8 @@ export class ObjectEditor {
     this.project = project;
     this.view = view;
     view.overlays.root.add(this.stage);
+    // Observation hides the pedestal and guides but keeps the chosen scenery.
+    view.scene.add(this.stage.backdrop);
     editor.signal.addEventListener('abort', () => this.stage.dispose(), { once: true });
   }
 

@@ -2,7 +2,7 @@
 
 **Version d’essai du 30 décembre 2026** · [Utiliser l’éditeur](../README.md#créer-sur-ipad) · [Critères des étapes 6A à 6H](./plan-ipad-apple-pencil.md)
 
-Le profil **Tablette** se choisit dans **Réglages → Profil de cet appareil**. Le crayon de la barre supérieure offre un accès direct sur écran tactile. Dans Safari, **Classique** reste sélectionné par défaut. [L’app installée avec Xcode](./installation-ipad.md) démarre en profil **Tablette**. Pour comparer les deux environnements, utilisez le même projet JSON et conservez les mesures séparément. Les mesures de fluidité, de pression et de rejet de la paume demandent un iPad et un Pencil physiques.
+Le profil **Tablette** se choisit dans **Réglages rapides → Tous les réglages → Profil de cet appareil**. Dans Safari, **Classique** reste sélectionné par défaut. [L’app installée avec Xcode](./installation-ipad.md) démarre en profil **Tablette**. Pour comparer les deux environnements, utilisez le même projet JSON et conservez les mesures séparément. Les mesures de fluidité, de pression et de rejet de la paume demandent un iPad et un Pencil physiques.
 
 <a id="curseurs-013"></a>
 ### Version 0.1.13 (build 15) · Rayon et pression
@@ -26,7 +26,7 @@ Les copies JSON des sept anciennes démos ont été rouvertes et réexportées �
 L’installation et le lancement ont été vérifiés sur l’iPad Pro 11 pouces M5. Les contrôles tactiles et les mesures de cadence sur l’appareil restent à faire.
 
 - [ ] Depuis la Galerie, ouvrir la démo en paysage puis en portrait. Vérifier le cadrage et l’ouverture d’un nouveau projet.
-- [ ] Dans **Objets → Plusieurs → Liste**, ouvrir **Pyramide → Salle du pharaon → Sarcophage → Masque funéraire**. Masquer le décor et cadrer le masque. Remonter à la racine sans modifier l’historique.
+- [ ] Dans **Objets → Liste**, ouvrir **Pyramide → Salle du pharaon → Sarcophage → Masque funéraire**. Masquer le décor et cadrer le masque. Remonter à la racine sans modifier l’historique.
 - [ ] Dans **Jouer**, entrer à pied, faire pivoter la caméra dans la galerie et ressortir. Recommencer en courant. Vérifier que la porte laisse le passage, que la salle s’assombrit et que le soleil retrouve son intensité à la sortie.
 - [ ] Modifier une copie du projet, la sauvegarder et l’ouvrir après redémarrage. Comparer le nombre de points, les liens, les groupes et les lumières au JSON exporté.
 

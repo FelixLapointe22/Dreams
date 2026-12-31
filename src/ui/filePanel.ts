@@ -103,7 +103,9 @@ export class FilePanel {
       if (this.dialog.open) return;
       this.gallery.clear();
       this.editor.setGalleryVisible(false);
-      if (!this.editor.signal.aborted) {
+      // The close event is queued. Keep focus if the next gesture already
+      // reached a control, such as a brush slider or the observation tab.
+      if (!this.editor.signal.aborted && document.activeElement === document.body) {
         byId('project-btn').focus({ preventScroll: true });
       }
     };
@@ -125,6 +127,10 @@ export class FilePanel {
     };
     window.addEventListener('keydown', e => {
       if (!e.metaKey && !e.ctrlKey) return;
+      if (editor.interfaceHidden) {
+        if (e.code === 'KeyO' || e.code === 'KeyS') e.preventDefault();
+        return;
+      }
       if (e.code === 'KeyO' && !document.querySelector('dialog[open]')) {
         e.preventDefault();
         this.open();

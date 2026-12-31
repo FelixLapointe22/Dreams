@@ -236,7 +236,9 @@ test('a touch placement stays provisional, and successive linked copies have dis
   await expect(page.locator('#asm-tool-stamp')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#studio-sidebar')).toBeHidden();
   await page.touchscreen.tap(705, 416);
+  await page.keyboard.press('h');
   await expect(page.locator('#action-confirm')).toHaveText('Poser');
+  await expect(page.locator('#action-confirm')).toBeVisible();
   await expect(page.locator('#object-dock')).toBeHidden();
   await page.locator('#action-cancel').tap();
   expect(await exportProject(page)).toEqual(original);

@@ -62,6 +62,10 @@ test('in the editor the gamepad moves the camera and no button edits the scene',
   await move(() => axes(page, 0, 0, 1, 0), rest);
   await move(() => axes(page, -1, 0, 0, 0), rest);
   await move(() => button(page, 7, 1), () => button(page, 7, 0));
+  await page.keyboard.press('h');
+  await expect(page.locator('#restore-interface')).toBeVisible();
+  await move(() => axes(page, 0, 0, -1, 0), rest);
+  await page.keyboard.press('h');
   await expect(page.locator('#undo-btn')).toBeDisabled();
   expect(await exportProject(page)).toEqual(original);
 });

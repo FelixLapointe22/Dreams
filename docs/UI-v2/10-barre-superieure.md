@@ -2,7 +2,7 @@
 
 # 10 · Simplifier la barre supérieure de l’atelier
 
-**Story à réaliser · Atelier iPad et web · Projet, gestes et réglages rapides**
+**Intégrée dans l’éditeur · Validation sur iPad physique à faire · Atelier iPad et web · Projet, gestes et réglages rapides**
 
 > Quand je crée une scène, je veux retrouver mes fichiers sous le nom du projet, savoir ce que fera mon doigt et lancer un essai en un geste. Je veux pouvoir explorer la scène ou déplacer le départ du personnage quand j’en ai besoin.
 
