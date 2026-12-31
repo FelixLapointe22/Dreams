@@ -7,12 +7,13 @@ import type { ProjectionRequest } from './projectionQueue.ts';
 const primitives: CompiledPrimitive[] = [];
 
 self.onmessage = ({ data }: MessageEvent<ProjectionRequest>) => {
-  const replaced = data.offset && data.offset < primitives.length ? primitives.slice(data.offset) : [];
+  let replaced = data.offset && data.offset < primitives.length ? primitives.slice(data.offset) : [];
   primitives.length = data.offset;
   for (const edit of data.edits) primitives.push(compilePrimitive(edit));
   if ('prepare' in data) return;
+  if (data.undone) replaced = data.undone.shapes.map(compilePrimitive);
   const patch = projectBricks(primitives, data.step, data.from, replaced, data.lane, data.lanes,
-    data.detail, data.retile ? data.detail?.at(-1) : undefined);
+    data.detail, data.undone?.strokes ?? (data.retile ? data.detail?.slice(-1) : undefined));
   const transfer: Transferable[] = [];
   for (const p of patch.values()) {
     if (!p) continue;
