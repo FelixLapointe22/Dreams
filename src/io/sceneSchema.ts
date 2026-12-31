@@ -230,6 +230,8 @@ function validateClones(scans: Fields[], clones: Fields[], models: unknown): Set
       (c.rotationX === undefined || number(c.rotationX)) && (c.rotationZ === undefined || number(c.rotationZ)) &&
       (c.decorated === undefined || typeof c.decorated === 'boolean') &&
       (c.castShadow === undefined || typeof c.castShadow === 'boolean') &&
+      (c.reflections === undefined || typeof c.reflections === 'boolean') &&
+      (c.reflectionIntensity === undefined || number(c.reflectionIntensity) && c.reflectionIntensity >= 0 && c.reflectionIntensity <= 1) &&
       hex(c.tintHex) && (c.tag === undefined || text(c.tag)), 'clone');
     placed.add(c.id);
   }

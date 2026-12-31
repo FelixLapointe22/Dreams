@@ -17,6 +17,12 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
   const tree = bindObjectTree(editor, selectionChanged);
   const castShadow = byId('clone-cast-shadow');
   castShadow.onclick = () => editor.updateSelectedCloneProps({ castShadow: selected()?.castShadow === false ? undefined : false });
+  const reflections = byId('clone-reflections', 'input');
+  const reflectionField = byId('clone-reflection-intensity-field');
+  reflections.onchange = () => {
+    editor.updateSelectedCloneProps({ reflections: reflections.checked || undefined });
+    if (reflections.checked) reflectionField.scrollIntoView({ block: 'nearest' });
+  };
   const tag = byId('clone-tag', 'input');
   const axes = Array.from(document.querySelectorAll<HTMLInputElement>('[data-axis]'));
   const actions = buttons('[data-assembly]');
@@ -230,6 +236,9 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
         const clone = selected();
         return { tintHex: clone?.tintAmount ? clone.tintHex : editor.brush.colorHex, tintAmount };
       }, value => { tool.tintAmount = value; }),
+    bindSlider('clone-reflection-intensity', () => selected()?.reflectionIntensity ?? 1,
+      reflectionIntensity => editor.updateSelectedCloneProps({ reflectionIntensity }), percent, 'change',
+      (reflectionIntensity, cancelled) => editor.previewSelectedClone(cancelled ? undefined : { reflectionIntensity })),
   ];
 
   function syncSelection(): void {
@@ -248,6 +257,8 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
     reset.disabled = !clone || clone.scale === 1 && SCALE_AXES.every(axis => (clone[axis] ?? 1) === 1) &&
       ROTATION_FIELDS.every(axis => angleDegrees(clone[axis] ?? 0) === 0);
     pressed(castShadow, clone?.castShadow !== false);
+    reflections.checked = !!clone?.reflections;
+    reflectionField.hidden = !reflections.checked;
     byId('selected-clone-bar').hidden = !clone;
     byId('transform-options').hidden = !clone && tool.subTool === 'select';
     const name = clone ? objectLabel(assembly, clone) : 'Prochain objet';

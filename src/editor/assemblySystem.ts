@@ -13,6 +13,7 @@ import { SdfEngine } from '../sdf/sdfEngine.ts';
 import { SdfSurface } from '../sdf/surface.ts';
 import { sampleGrid, type ScanAsset } from '../io/scanCollision.ts';
 import {
+  reflectionStrength,
   SPLAT_STRIDE,
   ROTATION_FIELDS,
   SCALE_AXES,
@@ -52,7 +53,7 @@ interface PackedClone {
 function matchesPose(previous: PlacedCloneInstance, next: PlacedCloneInstance): boolean {
   return previous.decorated === next.decorated && sameScale(previous, next) && sameRotation(previous, next) &&
     previous.tintHex === next.tintHex && previous.tintAmount === next.tintAmount &&
-    previous.position.every((value, i) => value === next.position[i]);
+    reflectionStrength(previous) === reflectionStrength(next) && previous.position.every((value, i) => value === next.position[i]);
 }
 
 /** Instances share source splats and a local distance field. Animation overrides
@@ -819,7 +820,10 @@ export class AssemblySystem {
         const tg = tintColor.g;
         const tb = tintColor.b;
 
-        const opacityFactor = isPreview ? 0.62 : 1.0;
+        // Only marked receivers store intensity in the fractional part of
+        // the integer effect ID. Rounding still gives the original animation.
+        const intensity = retained && !isPreview ? reflectionStrength(inst) : 0;
+        const opacityFactor = isPreview ? 0.62 : intensity > 0 ? -1 : 1;
 
         for (let i = 0; i < count; i++) {
           if (cursor >= maxSplats) return;
@@ -869,7 +873,8 @@ export class AssemblySystem {
           targetBuffer[dOff + Field.thickness] = src[sOff + Field.thickness];
           targetBuffer[dOff + Field.waxMetal] = src[sOff + Field.waxMetal];
           targetBuffer[dOff + Field.hueCycle] = src[sOff + Field.hueCycle];
-          targetBuffer[dOff + Field.effect] = src[sOff + Field.effect];
+          const effect = src[sOff + Field.effect];
+          targetBuffer[dOff + Field.effect] = intensity > 0 ? Math.round(effect) + .25 * intensity : effect;
           targetBuffer[dOff + Field.effectAmount] = src[sOff + Field.effectAmount];
 
           cursor++;

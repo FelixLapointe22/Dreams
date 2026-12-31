@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { reflectionStrength } from '../types.ts';
 import { FLOOR_HEIGHT, FLOOR_RADIUS } from '../catalog/studioFloor.ts';
 import { rotationMatrix } from '../editor/instanceRotation.ts';
 import { localScale } from '../editor/instanceScale.ts';
@@ -6,19 +7,20 @@ import { Field, SPLAT_STRIDE } from './layout.ts';
 import { FINISH_GLSL } from './shaders/finish.ts';
 import { ISOLATION } from './shaders/isolation.ts';
 import { LOCAL_LIGHTS } from './shaders/lights.ts';
+import { REFLECTION_SURFACE } from './shaders/reflections.ts';
 import { FOG } from './shaders/splat.ts';
 import type { SplatRange } from './splatRanges.ts';
 
 const VERTEX = /* glsl */ `
-  attribute float aMuted;
+  attribute vec2 aDisplay;
   varying vec3 vWorld, vNormal, vPigment;
-  flat varying float vMuted;
+  flat varying vec2 vDisplay;
   void main() {
     vec4 world = instanceMatrix * vec4(position, 1.);
     vWorld = world.xyz;
     vNormal = transpose(inverse(mat3(instanceMatrix))) * normal;
     vPigment = instanceColor;
-    vMuted = aMuted;
+    vDisplay = aDisplay;
     gl_Position = projectionMatrix * viewMatrix * world;
   }
 `;
@@ -26,7 +28,7 @@ const VERTEX = /* glsl */ `
 const FRAGMENT = /* glsl */ `
   uniform vec3 uCameraPos;
   varying vec3 vWorld, vNormal, vPigment;
-  flat varying float vMuted;
+  flat varying vec2 vDisplay;
   #define PLAYER_SHADOWS
   ${FINISH_GLSL}
   ${LOCAL_LIGHTS}
@@ -39,9 +41,23 @@ const FRAGMENT = /* glsl */ `
     vec3 color = litFinish(vPigment, n, v, settings, lights) * contact(vWorld);
     gl_FragColor = vec4(fogged(color, vWorld, v), 1.);
     #include <colorspace_fragment>
-    if (vMuted > .5) gl_FragColor.rgb = quiet(gl_FragColor.rgb);
+    if (vDisplay.x > .5) gl_FragColor.rgb = quiet(gl_FragColor.rgb);
   }
 `;
+
+export function floorReflectionMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    vertexShader: VERTEX,
+    fragmentShader: `
+      varying vec3 vNormal;
+      flat varying vec2 vDisplay;
+      ${REFLECTION_SURFACE}
+      void main() {
+        gl_FragColor = reflectionSurface(vNormal, .4, vDisplay.y);
+      }
+    `,
+  });
+}
 
 /** A thin, opaque floor shares the scene lighting, but writes real depth.
  * The export samples alone would need a very high density to avoid holes
@@ -70,7 +86,7 @@ export class GroundRenderer {
     const geometry = new THREE.CylinderGeometry(FLOOR_RADIUS, FLOOR_RADIUS, FLOOR_HEIGHT, 192);
     geometry.translate(0, -FLOOR_HEIGHT * .5, 0);
     const capacity = THREE.MathUtils.ceilPowerOfTwo(count);
-    geometry.setAttribute('aMuted', new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1));
+    geometry.setAttribute('aDisplay', new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2));
     const mat = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT });
     const mesh = this.mesh = new THREE.InstancedMesh(geometry, mat, capacity);
     mesh.frustumCulled = false;
@@ -82,7 +98,7 @@ export class GroundRenderer {
     this.root.visible = count > 0;
     if (!count) return;
     const mesh = this.reserve(count);
-    const muted = mesh.geometry.getAttribute('aMuted');
+    const display = mesh.geometry.getAttribute('aDisplay');
     let i = 0;
     for (const range of ranges) {
       const pose = range.floor;
@@ -99,12 +115,12 @@ export class GroundRenderer {
       this.color.fromArray(data, p + Field.red).multiplyScalar(1 + data[p + Field.glow] * 1.32);
       mesh.setMatrixAt(i, world);
       mesh.setColorAt(i, this.color);
-      muted.setX(i++, range.muted ? 1 : 0);
+      display.setXY(i++, range.muted ? 1 : 0, range.muted ? 0 : reflectionStrength(pose));
     }
     mesh.count = i;
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    muted.needsUpdate = true;
+    display.needsUpdate = true;
   }
 
   dispose(): void {
