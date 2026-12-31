@@ -13,6 +13,7 @@ function withDefaults(defaults: Defaults) {
       quaternion: options.quaternion ?? [0, 0, 0, 1],
       scale, blend: options.blend ?? defaults.blend, color,
       profile: options.profile ?? 0,
+      ...(options.recipe ? { recipe: options.recipe } : {}),
       looseness: options.looseness ?? 1,
       ruffle: options.ruffle ?? defaults.ruffle,
       roughness: options.roughness ?? defaults.roughness,

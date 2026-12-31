@@ -148,3 +148,47 @@
 @media (hover: hover) {
   #sheet-body .command-menu button:enabled:hover { color: var(--accent); background: #35425b; }
 }
+
+.qv-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.qv-row > * { flex: 1 1 auto; min-width: 0; }
+#sheet-body .qv-row button { font-size: 13px; padding-inline: 7px; min-height: 40px; }
+#sheet-body .qv-reset { background: none; padding: 0; min-height: 24px; font-weight: inherit; }
+#zone-target-label {
+  position: absolute; left: 50%; bottom: calc(var(--bottom) + 96px); transform: translateX(-50%);
+  border-radius: 14px; padding: 7px 13px; pointer-events: none; font-size: 13px; color: white; background: #171c2ddd;
+}
+.qv-pick { position: absolute; inset: 0; z-index: 30; touch-action: none; cursor: crosshair; }
+.qv-pick::after {
+  content: 'Touchez la scène'; position: absolute; top: 15%; left: 50%; transform: translateX(-50%);
+  border-radius: 14px; background: #171c2ddd; color: white; padding: 9px 14px;
+}
+
+#studio-sidebar[data-page=quality] { right: var(--right); left: auto; }
+#quality-panel { gap: 12px; }
+#quality-panel button { min-height: 44px; padding: 7px 10px; white-space: normal; overflow-wrap: anywhere; }
+#quality-panel button.qv-reset { padding: 0; min-height: 26px; }
+.qv-note { font-size: 13px; line-height: 1.4; margin: 0; color: #c6d4e6; }
+.qv-card { display: grid; gap: 8px; padding: 10px; border-radius: 14px; background: #ffffff0c; }
+.qv-thumbnail { width: 100%; display: block; object-fit: cover; aspect-ratio: 1.6; border-radius: 9px; background: #101725; }
+.qv-card button:has(img) { flex-direction: column; width: 100%; gap: 6px; }
+.qv-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+.qv-actions { position: sticky; bottom: 0; padding-block: 6px; background: #1a2336; z-index: 1; }
+#quality-panel input:not([type=range]) { min-width: 0; width: 100%; min-height: 40px; padding: 6px; color: inherit; background: #101724; border: 1px solid #72849c; border-radius: 9px; }
+#quality-panel .qv-number { display: grid; grid-template-columns: 1fr 44%; gap: 6px; align-items: center; font-size: 13px; }
+#quality-panel button[aria-pressed=true], #quality-panel .primary { background: #ffbc78; color: #171a27; }
+.qv-pick.fog-handles { cursor: default; z-index: 2; }
+.qv-pick.fog-handles::after { content: none; }
+#oasis-kit input { font-size: 16px; padding: 9px; border: 1px solid #708096; color: inherit; border-radius: 8px; background: #161f33; width: 100%; }
+#oasis-kit img { width: 100%; aspect-ratio: 4/3; object-fit: contain; border-radius: 9px; background: #101725; }
+.oasis-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px; }
+#sheet-body .oasis-grid button { display: flex; flex-direction: column; gap: 6px; padding: 6px; height: auto; align-items: stretch; text-align: left; white-space: normal; }
+#sheet-body .oasis-grid p { font-size: 12px; line-height: 1.35; }
+#oasis-materials i { display: inline-block; width: 25px; height: 25px; border-radius: 50%; margin-right: 10px; }
+
+#recipe-preview {
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  background: #101725;
+  transform: scaleY(-1);
+}

@@ -1,3 +1,4 @@
+import { checkCapabilities, requiredCapabilities } from './visualSchema.ts';
 import { MathUtils } from 'three';
 import { Field, vectorLength } from '../splats/layout.ts';
 import { SPLAT_STRIDE, type Genealogy, type ScanSource } from '../types.ts';
@@ -69,11 +70,12 @@ function unpack(scan: StoredScan): ScanAsset {
 
 /** v3 and early v4 projects lack one or more of the graph, scans and genealogy. */
 function migrate(value: unknown): StoredScene {
-  check(isObject(value) && (value.version === 3 || value.version === SCENE_VERSION), 'version JSON attendue 3 ou 4');
+  check(isObject(value) && (value.version === 3 || value.version === SCENE_VERSION || value.version === 5), 'version JSON attendue 3, 4 ou 5');
+  if (value.version === 5 || value.requiredCapabilities !== undefined) checkCapabilities(value.requiredCapabilities);
   const genealogy = value.genealogy ?? newGenealogy();
   check(isObject(genealogy), 'généalogie');
   const scene = {
-    ...value, version: SCENE_VERSION, app: SCENE_APP, id: genealogy.id, genealogy,
+    ...value, version: value.version === 5 ? 5 : SCENE_VERSION, app: SCENE_APP, id: genealogy.id, genealogy,
     name: value.name ?? 'Scène importée', description: value.description ?? '',
     logic: value.logic ?? { gadgets: [], wires: [] }, scans: value.scans ?? [], clones: value.clones ?? [],
   };
@@ -81,8 +83,14 @@ function migrate(value: unknown): StoredScene {
   return scene;
 }
 
+export function versioned(scene: SceneDocument): SceneDocument {
+  const caps = requiredCapabilities(scene);
+  const { requiredCapabilities: _, ...rest } = scene;
+  return caps.length ? { ...rest, version: 5, requiredCapabilities: caps } : { ...rest, version: SCENE_VERSION };
+}
+
 export function serializeScene(scene: SceneDocument): string {
-  const stored: StoredScene = { ...scene, scans: scene.scans.map(pack) };
+  const stored: StoredScene = { ...versioned(scene), scans: scene.scans.map(pack) };
   // Apply the same structural checks as on open before a gallery entry
   // can be replaced. Scan buffers are immutable and already validated, so
   // avoid decoding a second full-size copy or rebuilding collision grids.

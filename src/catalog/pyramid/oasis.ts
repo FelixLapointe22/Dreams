@@ -12,7 +12,7 @@ function blade(leaves: PaintStroke, base: Point3, tip: Point3, hex: string) {
   dot(leaves, a.addScaledVector(v, .5).toArray(), v.length() / 3.8, hex, normal.toArray(), tangent.toArray());
 }
 
-function palmLeaves() {
+export function palmLeaves() {
   const ribs = stroke('Nervures', { anisotropy: 2, glow: .19, effect: 1, effectAmount: .24 });
   const leaves = stroke('Palmes', { profile: 2, anisotropy: .71, roughness: .59, glow: .22, effect: 1, effectAmount: .31 });
   const vanes = stroke('Folioles', { anisotropy: 1.83, roughness: .64, glow: .18, effect: 1, effectAmount: .32 });
@@ -59,7 +59,7 @@ function palmLeaves() {
   return piece('palm-leaves', 'Palmes et dattes', 1, [], [ribs, vanes, leaves, dates]);
 }
 
-function palmTrunk() {
+export function palmTrunk() {
   const bark = stroke('Écailles', { anisotropy: 1.6 });
   for (let i = 0; i < 16; i++) {
     const h = i * .141, x = h * (h < 1.1 ? .225 : .051) + (h < 1.1 ? 0 : .193);
@@ -101,7 +101,7 @@ function pool() {
   ], [glitter]);
 }
 
-function lotus() {
+export function lotus() {
   const petals = stroke('Pétales', { glow: .32 });
   const leaves = stroke('Feuilles', { profile: 1, glow: .12 });
   for (let j = 0; j < 6; j++) {

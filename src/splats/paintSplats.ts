@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { grain, paintPath, profileAt, resolveMaterial, ribbonHeight, varyPigment } from './surfaceMaterial.ts';
 import { Field } from './layout.ts';
 import { paintBounds } from './paintBounds.ts';
 import { SPLAT_STRIDE, type PaintStroke } from '../types.ts';
@@ -24,6 +25,7 @@ export function writePaintSplats(
   strokes: readonly PaintStroke[],
   activeStroke: PaintStroke | null,
   reuse?: PaintReuse,
+  indexBase = 0,
 ): number {
   const limit = Math.min(end, Math.floor(target.length / SPLAT_STRIDE));
   let cursor = start;
@@ -53,6 +55,8 @@ export function writePaintSplats(
     if (count === begin) continue;
     // Build the pick bounds during packing, before the first material dab.
     paintBounds(stroke);
+    const recipe = stroke.recipe;
+    const path = stroke.surfaceStrokes?.length ? paintPath(samples) : undefined;
     const waxMetal = stroke.waxMetal ?? 0;
     const hueCycle = stroke.hueCycle ?? 0;
     const effect = stroke.effect ?? 0;
@@ -76,7 +80,7 @@ export function writePaintSplats(
       vVec.normalize();
       uVec.crossVectors(vVec, nVec).normalize();
 
-      const seed = (((sIdx * 7919 + i * 104729) >>> 0) % 10000) / 10000;
+      const seed = ((((sIdx + indexBase) * 7919 + i * 104729) >>> 0) % 10000) / 10000;
       const ruffleAngle = (seed - 0.5) * stroke.ruffle * 2.4;
       const cosR = Math.cos(ruffleAngle);
       const sinR = Math.sin(ruffleAngle);
@@ -100,10 +104,11 @@ export function writePaintSplats(
         rvz *= invL;
       }
 
-      const baseR = pt.radius * stroke.looseness;
+      const profile = profileAt(stroke.profile, recipe, i);
+      const baseR = pt.radius * stroke.looseness * (recipe?.size ? 1 + recipe.size * (2 * grain(i, recipe.seed, 1) - 1) : 1);
       const rx = baseR * stroke.anisotropy;
-      const ry = stroke.profile === 2 ? baseR * 1.95 : baseR;
-      const thickness = stroke.profile === 0 ? 0.55 : 0.32;
+      const ry = baseR * ribbonHeight(profile);
+      const thickness = profile === 0 ? 0.55 : 0.32;
 
       const baseOffset = cursor * SPLAT_STRIDE;
       target[baseOffset + Field.x] = pt.position[0];
@@ -113,7 +118,7 @@ export function writePaintSplats(
       target[baseOffset + Field.ux] = rux * rx;
       target[baseOffset + Field.uy] = ruy * rx;
       target[baseOffset + Field.uz] = ruz * rx;
-      target[baseOffset + Field.profile] = stroke.profile;
+      target[baseOffset + Field.profile] = profile + (recipe?.impasto ?? 0) * .25;
       target[baseOffset + Field.vx] = rvx * ry;
       target[baseOffset + Field.vy] = rvy * ry;
       target[baseOffset + Field.vz] = rvz * ry;
@@ -129,6 +134,8 @@ export function writePaintSplats(
       target[baseOffset + Field.effect] = effect;
       target[baseOffset + Field.effectAmount] = effectAmount;
 
+      if (recipe?.value) varyPigment(target, baseOffset, recipe, i);
+      if (path) resolveMaterial(target, baseOffset, stroke.id, nVec, stroke.surfaceStrokes!, i, undefined, path, i);
       cursor++;
     }
     reuse?.changed(cursor - (count - begin), count - begin);

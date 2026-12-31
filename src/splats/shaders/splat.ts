@@ -1,3 +1,4 @@
+import { PROFILE_COVERAGE } from './profiles.ts';
 import { FINISH_GLSL } from './finish.ts';
 import { LOCAL_LIGHTS } from './lights.ts';
 import { MOTION_UNIFORM, SPLAT_FRAME } from './splatFrame.ts';
@@ -216,14 +217,19 @@ export const VERTEX_SHADER = /* glsl */ `
       vColor = clamp(rotateHue(vColor, uTime * aMaterial.w * 3.8 + seed * 0.8), 0.0, 1.0);
     }
 
-    vContact = contact(worldPos);
+    if (uSurfacePass) {
+      if (effId == 4 || effId == 3 || aCenter.w < .38) vOpacity = 0.;
+      gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+      return;
+    }
+    vContact = uContactStrength > 0. ? 1. : contact(worldPos);
     vec3 settings = vec3(vWaxMetal, vRoughness, vGlow);
     vLocalLights = sampleLights(worldPos, normalize(vNormal), toCam, vColor, settings, uSunDir);
     // Interpolate the finish only for small, softly lit marks. Keep
     // close-ups, strong metallic reflections and sharper glints per pixel.
     float radius = max(lenU, lenV);
     float eyeDistance = distance(uCameraPos, center);
-    if (uPlay && vProfile == 0.0 && vRoughness >= .12 && seed >= -.12 &&
+    if (!uLinear && !uSurfacePass && !uBounceOnly && uContactStrength == 0. && uBounceForce == 0. && uPlay && vProfile == 0.0 && vRoughness >= .12 && seed >= -.12 &&
         abs(vWaxMetal) < .85 && radius < .025 * eyeDistance) {
       vec3 spec = reflect(-toCam, surfNormal);
       bool panel = dot(spec, PANEL_FACE) > .42 && abs(dot(spec, PANEL_AXIS)) < .23;
@@ -250,7 +256,7 @@ export const VERTEX_SHADER = /* glsl */ `
         vLocalLights = vec4(mid + (positive - negative) * (.5 / t), 1.);
         vNormal = (positive + negative - 2. * mid) * (.25 / (t * t));
       }
-    } else if (vProfile == ${SURFACE_PROFILE}.0 && vWaxMetal == 0.0 && vRoughness >= .8 &&
+    } else if (!uLinear && !uSurfacePass && !uBounceOnly && uContactStrength == 0. && uBounceForce == 0. && vProfile == ${SURFACE_PROFILE}.0 && vWaxMetal == 0.0 && vRoughness >= .8 &&
         radius < .055 * eyeDistance) {
       vProfile = LIT_SURFACE;
       vLocalLights = vec4(patchColor(vNormal, uCameraPos - worldPos, vec3(0., vRoughness, vGlow), vLocalLights), 1.);
@@ -281,6 +287,7 @@ export const FRAGMENT_SHADER = /* glsl */ `
     flat varying float vMuted;
   #endif
 
+  #define SURFACE_LIGHT
   ${FINISH_GLSL}
   ${FOG}
   ${PATCHES}
@@ -288,6 +295,7 @@ export const FRAGMENT_SHADER = /* glsl */ `
     ${ISOLATION}
   #endif
 
+  ${PROFILE_COVERAGE}
   vec4 painted(vec3 color, float a) {
     a *= step(.012, a);
     #ifdef ISOLATE_GROUP
@@ -349,6 +357,8 @@ export const FRAGMENT_SHADER = /* glsl */ `
       if (d > 0.92) discard;
       float aa = max(0.03, fwidth(d) * 1.35);
       alpha = 1.0 - smoothstep(0.92 - aa, 0.92, d);
+    } else if (pid >= 6) {
+      alpha = profileAlpha(pid, u, vSeed, normalPerturb);
     } else {
       float a1 = fract(vSeed * 13.37) * 6.2831;
       vec2 c1 = vec2(cos(a1), sin(a1)) * 0.24;
@@ -362,14 +372,29 @@ export const FRAGMENT_SHADER = /* glsl */ `
       normalPerturb = vec3(-(u.x - c1.x), -(u.y - c1.y), 0.0) * 0.24;
     }
 
+    float impasto = fract(vProfile) * 4.;
+    if (impasto > .0) {
+      float t = 18. * u.x + vSeed * 8. + u.y * u.y * 2.;
+      // Recover the U tangent in world space, independent of screen rotation.
+      vec2 dx = dFdx(u), dy = dFdy(u);
+      vec3 tangent = dFdx(vWorldPos) * dy.y - dFdy(vWorldPos) * dx.y;
+      vec3 raised = tangent * sign(dx.x * dy.y - dx.y * dy.x) / max(length(tangent), 1.e-12);
+      normalPerturb += raised * sin(t) * impasto * (1. - smoothstep(.9, 3., fwidth(t)));
+    }
     alpha *= vOpacity;
     if (alpha < 0.012) discard;
 
+    if (uSurfacePass) {
+      if (alpha < .32) discard;
+      gl_FragColor = vec4(normalize(vNormal) * .5 + .5, alpha);
+      return;
+    }
+    receiver = vWorldPos;
     vec3 N = normalize(vNormal + normalPerturb * mix(0.06, 0.55, smoothstep(0.04, 0.66, vRoughness)));
     vec3 V = normalize(uCameraPos - vWorldPos);
     vec3 litColor = vContact * litFinish(vColor, N, V, vec3(vWaxMetal, vRoughness, vGlow), vLocalLights);
 
-    litColor = fogged(litColor, vWorldPos, V);
+    if (!uBounceOnly) litColor = fogged(litColor, vWorldPos, V);
 
     // Match Three's sRGB output (including gadget colours) before premultiplication.
     gl_FragColor = vec4(litColor, alpha);

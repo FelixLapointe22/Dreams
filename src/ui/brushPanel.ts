@@ -359,7 +359,7 @@ export function bindBrushPanel(editor: DreamsEditorController): () => void {
     for (const { id, button } of profiles) pressed(button, brush.profile === id);
     for (const select of selectors) select.value = String(brush.profile);
     drawThumbnail(profile.querySelector('canvas')!, 'texture', brush.profile);
-    describe(profile, 'Texture · ' + SPLAT_PROFILES[brush.profile].label);
+    describe(profile, 'Texture · ' + SPLAT_PROFILES.find(item => item.id === brush.profile)!.label);
     drawEffect();
     for (const draw of sliders) draw();
     drawFinishes();

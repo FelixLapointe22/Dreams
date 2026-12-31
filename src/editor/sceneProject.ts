@@ -1,3 +1,5 @@
+import { restingLights } from './lightLink.ts';
+import type { SceneVisuals, SurfaceEdits } from '../quality.ts';
 import { InteractionSettings } from './interactionSettings.ts';
 import type { LogicGraph, Point3 } from '../logic/logicTypes.ts';
 import type {
@@ -5,7 +7,7 @@ import type {
   PlacedCloneInstance, ScenePreset, SculptPrimitive,
 } from '../types.ts';
 import type { ScanAsset } from '../io/scanCollision.ts';
-import { SCENE_APP, SCENE_VERSION, newGenealogy, type LoadedScene, type SceneDocument } from '../io/sceneFile.ts';
+import { SCENE_APP, SCENE_VERSION, versioned, newGenealogy, type LoadedScene, type SceneDocument } from '../io/sceneFile.ts';
 import { SdfEngine } from '../sdf/sdfEngine.ts';
 import type { ProjectionQueue } from '../sdf/projectionQueue.ts';
 import { createDraft, prepareObject, type ObjectDraft, type ObjectRequest } from './objectDraft.ts';
@@ -22,7 +24,8 @@ interface AuthoredLogic {
   readonly selectedId: string | null;
 }
 
-interface Snapshot {
+interface Snapshot extends SurfaceEdits {
+  visuals: SceneVisuals;
   revision: number;
   atmosphere: AtmosphereSettings;
   spawnPoint: Point3;
@@ -54,9 +57,11 @@ export class SceneProject {
   readonly assembly = new AssemblySystem();
   readonly brush = createBrushSettings();
   readonly guides = createGuideSettings();
+  visuals: SceneVisuals = {};
   readonly atmosphere = createAtmosphereSettings();
   private restoreAtmosphere(sky?: Partial<AtmosphereSettings>): void {
     // A legacy document (or undo entry) may omit these optional fields.
+    delete this.atmosphere.shadowSoftness;
     delete this.atmosphere.ambient;
     delete this.atmosphere.sunShadows;
     Object.assign(this.atmosphere, createAtmosphereSettings(), sky);
@@ -121,7 +126,7 @@ export class SceneProject {
     this.past = [];
     this.future = [];
     this.focus(new SdfEngine());
-    this.sdf.setPrimitives(draft.sculptEdits, draft.detail, draft.detailStrokes);
+    this.sdf.setPrimitives(draft.sculptEdits, draft.detail, draft.detailStrokes, draft);
     this.paintStrokes = draft.paintStrokes.slice();
     this.assembly.setClones([]);
     this.brush.sculptureDetail = draft.detail;
@@ -178,6 +183,7 @@ export class SceneProject {
     this.assembly.setObjects(scene.objects ?? []);
     this.name = scene.name;
     this.initialView = scene.view;
+    this.visuals = structuredClone(scene.visuals ?? {});
     this.description = scene.description;
     if ('genealogy' in scene) {
       this.genealogy = structuredClone(scene.genealogy);
@@ -198,7 +204,7 @@ export class SceneProject {
     this.brush.sculptureDetail = scene.sculptureDetail;
     this.spawnPoint = [...(scene.spawnPoint ?? [0, 1, .8])];
     this.restoreAtmosphere(scene.atmosphere);
-    this.sdf.setPrimitives(scene.sculptEdits, scene.sculptureDetail, scene.detailStrokes);
+    this.sdf.setPrimitives(scene.sculptEdits, scene.sculptureDetail, scene.detailStrokes, scene);
     this.paintStrokes = structuredClone(scene.paintStrokes);
     this.assembly.setClones(scene.clones ?? [], undefined, scene.groups);
   }
@@ -210,18 +216,20 @@ export class SceneProject {
     const scans = this.assembly.scans.map(({ grid, radius, ...source }) => source);
     const elements = [...new Set([...clones.map(c => c.blueprintId), ...scans.map(s => s.id)])];
     const objects = this.assembly.objects.filter(source => elements.includes(source.id));
-    return {
+    return versioned({
       version: SCENE_VERSION, app: SCENE_APP,
       id: this.genealogy.id, name: this.name, description: this.description,
       genealogy: { ...this.genealogy, elements },
       ...(this.initialView ? { view: this.initialView } : {}),
-      logic: logic.graph, spawnPoint: [...this.spawnPoint],
+      ...this.sdf.surfaceEdits,
+      ...(Object.keys(this.visuals).length ? { visuals: this.visuals } : {}),
+      logic: restingLights(logic.graph, clones), spawnPoint: [...this.spawnPoint],
       atmosphere: this.atmosphere, sculptureDetail: this.brush.sculptureDetail,
       sculptEdits: this.sdf.getPrimitives(), paintStrokes: this.paintStrokes, clones, scans,
       ...(this.sdf.detailStrokes.length ? { detailStrokes: this.sdf.detailStrokes } : {}),
       ...(objects.length ? { objects } : {}),
       ...(this.assembly.groups.records.length ? { groups: this.assembly.groups.records } : {}),
-    };
+    });
   }
 
   private editableState(logic: AuthoredLogic): string {
@@ -260,7 +268,7 @@ export class SceneProject {
 
   private snapshot(logic: AuthoredLogic): Snapshot {
     return {
-      revision: this.revision,
+      revision: this.revision, visuals: structuredClone(this.visuals), ...this.sdf.surfaceEdits,
       atmosphere: { ...this.atmosphere },
       spawnPoint: [...this.spawnPoint],
       detail: this.brush.sculptureDetail,
@@ -319,10 +327,11 @@ export class SceneProject {
 
   private restore(entry: Snapshot, logic: LogicHistory): void {
     this.revision = entry.revision;
+    this.visuals = entry.visuals;
     this.restoreAtmosphere(entry.atmosphere);
     this.spawnPoint = entry.spawnPoint;
     this.brush.sculptureDetail = entry.detail;
-    this.sdf.setPrimitives(entry.sculptEdits, entry.detail, entry.detailStrokes);
+    this.sdf.setPrimitives(entry.sculptEdits, entry.detail, entry.detailStrokes, entry);
     this.paintStrokes = entry.paintStrokes;
     this.assembly.setScans(entry.scans);
     this.assembly.setObjects(entry.objects);

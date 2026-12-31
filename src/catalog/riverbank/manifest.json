@@ -1,0 +1,122 @@
+{
+  "slab": {
+    "count": 1833,
+    "size": [
+      1.6,
+      0.42,
+      1.06
+    ],
+    "animated": false,
+    "decorative": false
+  },
+  "split": {
+    "count": 2226,
+    "size": [
+      1.14,
+      0.83,
+      1.05
+    ],
+    "animated": false,
+    "decorative": false
+  },
+  "pebble": {
+    "count": 906,
+    "size": [
+      0.82,
+      0.35,
+      0.52
+    ],
+    "animated": false,
+    "decorative": false
+  },
+  "palm": {
+    "count": 5795,
+    "size": [
+      3.24,
+      3.46,
+      3.1
+    ],
+    "animated": true,
+    "decorative": false
+  },
+  "reeds": {
+    "count": 370,
+    "size": [
+      0.97,
+      0.95,
+      0.94
+    ],
+    "animated": true,
+    "decorative": true
+  },
+  "lotus": {
+    "count": 258,
+    "size": [
+      0.84,
+      0.25,
+      0.91
+    ],
+    "animated": false,
+    "decorative": true
+  },
+  "pillar": {
+    "count": 2485,
+    "size": [
+      1.12,
+      2.64,
+      1.12
+    ],
+    "animated": false,
+    "decorative": false
+  },
+  "lintel": {
+    "count": 2530,
+    "size": [
+      2.78,
+      0.61,
+      0.77
+    ],
+    "animated": false,
+    "decorative": false
+  },
+  "wall": {
+    "count": 2547,
+    "size": [
+      2.1,
+      1.15,
+      0.6
+    ],
+    "animated": false,
+    "decorative": false
+  },
+  "pool": {
+    "count": 3493,
+    "size": [
+      3.18,
+      0.35,
+      3.18
+    ],
+    "animated": false,
+    "decorative": false
+  },
+  "ripples": {
+    "count": 124,
+    "size": [
+      1.11,
+      0.1,
+      0.96
+    ],
+    "animated": false,
+    "decorative": true
+  },
+  "glints": {
+    "count": 58,
+    "size": [
+      1.41,
+      0.1,
+      1.43
+    ],
+    "animated": true,
+    "decorative": true
+  }
+}

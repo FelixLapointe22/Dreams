@@ -56,6 +56,15 @@ export class SplatAtlas {
   /** Call after writing a run, including moves. Three uploads an update range
    * as a single row of RGBA pixels, so round out to shared texels and split
    * across row boundaries. Keep all pending changes until the next draw. */
+  restoreContext() {
+    // Partial row uploads only make sense once the new texture exists.
+    this.fullUpload = true;
+    this.pending = 0;
+    this.texture.clearUpdateRanges();
+    this.texture.needsUpdate = true;
+    this.indices.needsUpdate = true;
+  }
+
   changed(first: number, count: number): void {
     if (!count) return;
     if (this.facing) {

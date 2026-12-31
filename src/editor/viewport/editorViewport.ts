@@ -16,6 +16,8 @@ let thumbnailType: string | undefined;
 interface OrbitView {
   position: THREE.Vector3;
   target: THREE.Vector3;
+  fov?: number;
+  focus?: GalleryView['focus'];
   limit: number;
   far: number;
 }
@@ -31,6 +33,8 @@ export class EditorViewport {
   anchor: BrushPoint | null = null;
   pressure = 1;
   strokeFrame?: THREE.Quaternion;
+  focus?: GalleryView['focus'];
+  private savedLens?: Pick<GalleryView,'fov'|'focus'>;
   private readonly savedPosition = new THREE.Vector3();
   private readonly savedTarget = new THREE.Vector3();
   private readonly previous: OrbitView[] = [];
@@ -113,8 +117,42 @@ export class EditorViewport {
     controls.enableDamping = true;
   }
 
+  get opening() {
+    const { plans, opening } = this.project.visuals;
+    return plans?.find(p => p.id === opening);
+  }
+
+  currentView(): GalleryView {
+    const { camera, controls, focus } = this;
+    return { position: camera.position.toArray(), target: controls.target.toArray(), far: camera.far,
+      fov: camera.fov, focus: focus && { ...focus } };
+  }
+
+  setLens(fov = 46, focus?: GalleryView['focus']) {
+    this.focus = focus && { ...focus };
+    this.camera.fov = fov;
+    this.camera.updateProjectionMatrix();
+    this.reaim();
+  }
+
+  recall(view: GalleryView, remember = true): void {
+    const { camera, controls, previous } = this;
+    const position = new THREE.Vector3(...view.position), target = new THREE.Vector3(...view.target);
+    if (remember) {
+      if (camera.position.distanceToSquared(position) < 1e-12 && controls.target.distanceToSquared(target) < 1e-12 &&
+        camera.far === view.far && camera.fov === (view.fov ?? 46) &&
+        JSON.stringify(this.focus) === JSON.stringify(view.focus)) return;
+      if (previous.length >= 8) previous.shift();
+      previous.push({ position: camera.position.clone(), target: controls.target.clone(),
+        limit: controls.maxDistance, far: camera.far, fov: camera.fov, focus: this.focus });
+    }
+    this.setOrbit({ position, target, limit: Math.max(ORBIT_LIMIT, position.distanceTo(target)),
+      far: view.far, fov: view.fov, focus: view.focus });
+  }
+
   resetCamera(view: GalleryView | undefined = this.project.initialView): void {
     this.previous.length = 0;
+    if (this.opening) return this.recall(this.opening, false);
     // Older projects have no view. Ignore an invalid bookmark independently
     // of the scene itself, so a user can always open it and recenter.
     const valid = (p: Point3) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
@@ -122,7 +160,11 @@ export class EditorViewport {
       const position = new THREE.Vector3(...view.position), target = new THREE.Vector3(...view.target);
       const distance = position.distanceTo(target);
       if (distance >= this.controls.minDistance && distance < view.far) {
-        this.setOrbit({ position, target, limit: Math.max(ORBIT_LIMIT, distance), far: Math.max(FAR, view.far) });
+        this.setOrbit({ position, target, limit: Math.max(ORBIT_LIMIT, distance), far: Math.max(FAR, view.far),
+          fov: typeof view.fov === 'number' && view.fov >= 20 && view.fov <= 90 ? view.fov : 46,
+          focus: view.focus && typeof view.focus.enabled === 'boolean' && Number.isFinite(view.focus.distance) &&
+            view.focus.distance >= .1 && view.focus.distance <= view.far - .01 && Number.isFinite(view.focus.blur) &&
+            view.focus.blur >= 0 && view.focus.blur <= 1 ? view.focus : undefined });
         return;
       }
     }
@@ -131,10 +173,12 @@ export class EditorViewport {
       limit: ORBIT_LIMIT, far: FAR });
   }
 
-  private setOrbit({ position, target, limit, far }: OrbitView): void {
+  private setOrbit({ position, target, limit, far, fov = 46, focus }: OrbitView): void {
     this.stopOrbit();
     this.controls.maxDistance = limit;
     this.camera.far = far;
+    this.camera.fov = fov;
+    this.focus = focus && { ...focus };
     this.camera.updateProjectionMatrix();
     this.camera.position.copy(position);
     this.controls.target.copy(target);
@@ -154,8 +198,8 @@ export class EditorViewport {
         camera.position.distanceToSquared(frame.position) < 1e-10) return;
     if (previous.length >= 8) previous.shift();
     previous.push({ position: camera.position.clone(), target: controls.target.clone(),
-      limit: controls.maxDistance, far: camera.far });
-    this.setOrbit({ ...frame, limit: Math.max(ORBIT_LIMIT, frame.distance), far: Math.max(FAR, frame.far) });
+      limit: controls.maxDistance, far: camera.far, fov: camera.fov, focus: this.focus });
+    this.setOrbit({ ...frame, fov: camera.fov, focus: this.focus, limit: Math.max(ORBIT_LIMIT, frame.distance), far: Math.max(FAR, frame.far) });
   }
 
   returnToView(): void {
@@ -195,9 +239,12 @@ export class EditorViewport {
       this.stopOrbit();
       this.savedPosition.copy(this.camera.position);
       this.savedTarget.copy(this.controls.target);
+      this.savedLens = { fov: this.camera.fov, focus: this.focus };
+      this.setLens();
     } else {
       this.camera.position.copy(this.savedPosition);
       this.controls.target.copy(this.savedTarget);
+      this.setLens(this.savedLens?.fov, this.savedLens?.focus);
       this.controls.update();
     }
   }
@@ -219,7 +266,8 @@ export class EditorViewport {
     const needsSurface = detail || brush.mode === 'sculpt' && brush.op === 'sub' || brush.mode === 'paint' && guides.surfaceSnap;
     const valid = (!needsSurface || this.cursor.onSurface) && !(detail && this.cursor.onClone) &&
       !(brush.mode === 'assembly' && brush.assembly.subTool === 'select') &&
-      !(brush.mode === 'coat' && (this.cursor.onClone
+      !(brush.mode === 'coat' && brush.zone.active && (!this.cursor.onSurface || this.cursor.zoneHit?.blocked)) &&
+      !(brush.mode === 'coat' && !brush.zone.active && (this.cursor.onClone
         ? !brush.coatChannels.applyTint : !Object.values(brush.coatChannels).some(Boolean)));
     this.previewVisible = !!this.anchor || this.cursor.inside && interaction.showCursor && valid;
     this.overlays.positionAt(this.anchor ?? this.cursor, this.previewVisible, this.pressure, this.strokeFrame);
@@ -247,7 +295,7 @@ export class EditorViewport {
     marker.style.transform = `translate(${(1 + x) * this.width / 2}px, ${(1 - y) * this.height / 2}px)`;
   }
 
-  captureThumbnail(logicView: THREE.Object3D): Promise<Blob> {
+  captureThumbnail(logicView: THREE.Object3D, draw: () => void): Promise<Blob> {
     const canvas = document.createElement('canvas');
     // An unsupported WebP request silently produces a much larger PNG
     // in WebKit. Probe a blank canvas once, before copying the GPU frame.
@@ -265,7 +313,7 @@ export class EditorViewport {
     try {
       hidden.forEach(obj => obj.visible = false);
       // Read immediately after rendering, even when preserveDrawingBuffer is disabled.
-      this.renderer.render(this.scene, this.camera);
+      draw();
       const scale = Math.max(canvas.width / source.width, canvas.height / source.height);
       const w = source.width * scale, h = source.height * scale;
       ctx.drawImage(source, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);

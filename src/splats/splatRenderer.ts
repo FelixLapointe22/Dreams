@@ -74,6 +74,17 @@ type CloneWriter = (data: Float32Array, start: number, limit: number, reuse: Clo
 export function createFinishLighting() {
   return {
     ...lightUniforms(),
+    uLinear: { value: false },
+    uSurfacePass: { value: false },
+    uContactMap: { value: null as THREE.Texture | null },
+    uContactStrength: { value: 0 },
+    uPixel: { value: new THREE.Vector2() },
+    uBounce: { value: null as THREE.Data3DTexture | null },
+    uBounceNormal: { value: null as THREE.Data3DTexture | null },
+    uBounceMin: { value: new THREE.Vector3() },
+    uBounceSize: { value: new THREE.Vector3() },
+    uBounceForce: { value: 0 },
+    uBounceOnly: { value: false },
     uSunDir: { value: new THREE.Vector3(0.62, 0.78, 0.44).normalize() },
     uSunColor: { value: SKY_THEMES.dusk.sun.clone() },
     uSkyColor: { value: new THREE.Color('#6f8aa3') },
@@ -128,8 +139,8 @@ export class HybridSplatRenderer {
   private readonly material: THREE.ShaderMaterial;
   private readonly skyMaterial: THREE.ShaderMaterial;
 
-  private capacity = 32_768;
-  private atlas = new SplatAtlas(this.capacity);
+  private capacity: number;
+  private atlas: SplatAtlas;
   private packedBricks = new BrickPacking();
   private readonly ranges = new SplatRanges();
   private visible?: VisibleRanges;
@@ -143,7 +154,9 @@ export class HybridSplatRenderer {
   public coverage = 0;
   get sceneCount(): number { return this.ranges.sceneCount; }
 
-  constructor() {
+  constructor(capacity = 32_768) {
+    this.capacity = capacity;
+    this.atlas = new SplatAtlas(capacity);
     // 3D Procedural Sky Dome
     this.skyMaterial = new THREE.ShaderMaterial({
       vertexShader: SKYDOME_VERT,
@@ -161,6 +174,7 @@ export class HybridSplatRenderer {
         uAmbient: { value: 1 },
         uDesert: { value: false },
         uIsolation: { value: false },
+        uBounceOnly: this.finishLighting.uBounceOnly,
       },
     });
     this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(95, 32, 20), this.skyMaterial);
@@ -174,6 +188,12 @@ export class HybridSplatRenderer {
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
     this.mesh.onBeforeRender = renderer => this.atlas.upload(renderer);
+  }
+
+  releaseContext() {
+    this.lighting.dispose();
+    this.atlas.dispose();
+    this.atlas.restoreContext();
   }
 
   public setStudioLighting(enabled: boolean): void {
@@ -196,6 +216,7 @@ export class HybridSplatRenderer {
     const ambient = atmo.ambient ?? 1;
     this.skyMaterial.uniforms.uAmbient.value = ambient;
     this.skyMaterial.uniforms.uDesert.value = atmo.theme === 'desert';
+    this.finishLighting.uSunSoftness.value = atmo.shadowSoftness ?? 0;
     this.lighting.sunShadows = !!atmo.sunShadows;
     this.material.uniforms.uSunDir.value.copy(sunDir);
     this.material.uniforms.uSunColor.value.copy(palette.sun);

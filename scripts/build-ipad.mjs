@@ -11,7 +11,7 @@ const page = await readFile(resolve(outDir, 'index.html'), 'utf8');
 for (const [, file] of page.matchAll(/(?:href|src)="\/assets\/([^"]+)"/g)) {
   if (!assets.includes(file)) throw new Error('Ressource absente du paquet iPad — ' + file);
 }
-for (const prefix of ['index-', 'projectionWorker-', 'fileWorker-', 'logicPanel-', 'wireRenderer-']) {
+for (const prefix of ['index-', 'projectionWorker-', 'bounceWorker-', 'fileWorker-', 'logicPanel-', 'wireRenderer-']) {
   if (!assets.some(file => file.startsWith(prefix) && file.endsWith('.js'))) {
     throw new Error('Module absent du paquet iPad — ' + prefix);
   }

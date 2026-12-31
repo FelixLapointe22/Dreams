@@ -1,23 +1,11 @@
 import * as THREE from 'three';
-import { SPLAT_STRIDE, type SplatBufferChunk, type SplatProfileId } from '../types.ts';
+import { SPLAT_STRIDE, type SplatBufferChunk } from '../types.ts';
 import { Field } from '../splats/layout.ts';
 import { createSample, sampleMaterial, type CompiledPrimitive } from './field.ts';
 import type { Projection } from './brickSampler.ts';
 
-interface Footprint {
-  width: number;
-  height: number;
-  thickness: number;
-  opacity: number;
-}
-
-const FOOTPRINTS: Record<SplatProfileId, Footprint> = {
-  0: { width: 1.38, height: 1.38, thickness: 0.48, opacity: 0.96 },
-  1: { width: 1.32, height: 0.96, thickness: 0.34, opacity: 0.98 },
-  2: { width: 0.56, height: 2.15, thickness: 0.28, opacity: 0.96 },
-  3: { width: 0.92, height: 0.92, thickness: 0.25, opacity: 0.99 },
-  4: { width: 1.35, height: 1.25, thickness: 0.4, opacity: 0.96 },
-};
+import { footprints, grain, profileAt, resolveMaterial, varyPigment } from '../splats/surfaceMaterial.ts';
+import type { SurfaceStroke } from '../quality.ts';
 
 // Keep projected points even when a sparse style hides them. A denser style can
 // bring them back without ray marching, estimating normals or allocating a new buffer.
@@ -39,18 +27,24 @@ export class SurfaceBrick implements SplatBufferChunk {
   get revision(): number { return this.#revision; }
   count = 0;
   readonly data: Float32Array;
+  readonly zones?: Uint8Array;
   private readonly projection: Projection;
 
-  constructor(projection: Projection, primitives: readonly CompiledPrimitive[]) {
+  constructor(projection: Projection, primitives: readonly CompiledPrimitive[],
+    strokes?: readonly SurfaceStroke[], distance?: (x: number, y: number, z: number) => number) {
     this.projection = projection;
+    if (projection.zones) this.zones = new Uint8Array(projection.zones.length);
     this.data = new Float32Array(projection.samples.length / POINT_STRIDE * SPLAT_STRIDE);
-    this.shade(primitives);
+    this.shade(primitives, strokes, distance);
   }
+
+  get samples() { return this.projection.samples; }
 
   get sources(): ReadonlySet<number> { return this.projection.weights.sources; }
 
-  shade(primitives: readonly CompiledPrimitive[]): void {
-    const { samples, cellStep, levels, weights } = this.projection;
+  shade(primitives: readonly CompiledPrimitive[], strokes?: readonly SurfaceStroke[],
+    distance?: (x: number, y: number, z: number) => number): void {
+    const { samples, cellStep, levels, weights, limits } = this.projection;
     const data = this.data;
     const nVec = new THREE.Vector3();
     const uVec = new THREE.Vector3();
@@ -67,9 +61,12 @@ export class SurfaceBrick implements SplatBufferChunk {
 
       if (sampleOut.looseness > 1.12) {
         const keepProb = Math.max(0.22, 1.0 / Math.pow(sampleOut.looseness, 1.35));
-        if (h3 > keepProb) continue;
+        const shoulder = limits && limits[4 * (i / POINT_STRIDE) + 3] > cellStep * .6;
+        if (h3 > keepProb + (shoulder ? .05 : 0)) continue;
       }
 
+      const recipe = sampleOut.recipe, key = (h1 * 4294967296) >>> 0;
+      if (recipe) sampleOut.profile = profileAt(sampleOut.profile, recipe, key);
       const ref = Math.abs(nVec.y) < 0.92 ? upRef : altRef;
       uVec.crossVectors(ref, nVec).normalize();
       vVec.crossVectors(nVec, uVec).normalize();
@@ -103,8 +100,9 @@ export class SurfaceBrick implements SplatBufferChunk {
       }
 
       const step = levels ? cellStep / (1 << levels[i / POINT_STRIDE]) : cellStep;
-      const baseRadius = step * 1.12 * sampleOut.looseness;
-      const { width, height, thickness, opacity } = FOOTPRINTS[sampleOut.profile];
+      const baseRadius = step * 1.12 * sampleOut.looseness *
+        (recipe?.size ? 1 + recipe.size * (2 * grain(key, recipe.seed, 1) - 1) : 1);
+      const { width, height, thickness, opacity } = footprints[sampleOut.profile];
       const rx = baseRadius * width;
       const ry = baseRadius * height;
 
@@ -113,6 +111,7 @@ export class SurfaceBrick implements SplatBufferChunk {
       const cg = Math.min(1, Math.max(0, sampleOut.g * shadeJitter));
       const cb = Math.min(1, Math.max(0, sampleOut.b * shadeJitter));
 
+      if (this.zones) this.zones[count] = this.projection.zones![i / POINT_STRIDE];
       const offset = count++ * SPLAT_STRIDE;
       data[offset + Field.x] = px;
       data[offset + Field.y] = py;
@@ -121,7 +120,7 @@ export class SurfaceBrick implements SplatBufferChunk {
       data[offset + Field.ux] = tux * rx;
       data[offset + Field.uy] = tuy * rx;
       data[offset + Field.uz] = tuz * rx;
-      data[offset + Field.profile] = sampleOut.profile;
+      data[offset + Field.profile] = sampleOut.profile + (recipe?.impasto ?? 0) * .25;
       data[offset + Field.vx] = tvx * ry;
       data[offset + Field.vy] = tvy * ry;
       data[offset + Field.vz] = tvz * ry;
@@ -148,9 +147,35 @@ export class SurfaceBrick implements SplatBufferChunk {
       data[offset + Field.hueCycle] = sampleOut.hueCycle;
       data[offset + Field.effect] = sampleOut.effect;
       data[offset + Field.effectAmount] = sampleOut.effectAmount;
+      if (recipe?.value) varyPigment(data, offset, recipe, key);
+      if (strokes?.length) resolveMaterial(data, offset, sampleOut.anchor!, nVec, strokes, key, distance);
+      if (limits) constrainFootprint(data, offset, limits, 4 * (i / POINT_STRIDE), cellStep / 2);
     }
     if (count < this.count) data.fill(0, count * SPLAT_STRIDE, this.count * SPLAT_STRIDE);
     this.count = count;
     this.#revision++;
+  }
+}
+
+// Scale only the cross-edge component. Preserve length along the contour.
+function constrainFootprint(data: Float32Array, i: number, limits: Float32Array, j: number, limitsStep: number) {
+  const radius = limits[j+3];
+  if (!radius) return;
+  const x = limits[j], y = limits[j+1], z = limits[j+2];
+  const a = i + Field.ux, b = i + Field.vx;
+  const u = x*data[a] + y*data[a+1] + z*data[a+2];
+  const v = x*data[b] + y*data[b+1] + z*data[b+2];
+  const length = Math.hypot(u, v);
+  // Keep overlap on the shoulder of the strip where the small and large
+  // sampling lattices meet. Fade the correction to zero away from the fold.
+  const shoulder = Math.max(0, 1 - Math.abs(radius / limitsStep - 1.85) / .76);
+  const overlap = 1 + .19 * shoulder;
+  if (length * overlap <= radius && !shoulder) return;
+  // Recover some of the area along the edge to bridge the fine strip.
+  const along = overlap;
+  const k = Math.min(radius / Math.max(length, 1e-10), along) - along;
+  for (let d = 0; d < 3; d++) {
+    data[a+d] = along*data[a+d] + u*k*limits[j+d];
+    data[b+d] = along*data[b+d] + v*k*limits[j+d];
   }
 }

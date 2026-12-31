@@ -20,6 +20,8 @@ export function lightUniforms() {
     uLampAxis: { value: vectors() },
     uLampRight: { value: vectors() },
     uLampTile: { value: new Float32Array(MAX_LIGHTS).fill(-1) },
+    uLampSoftness: { value: new Float32Array(MAX_LIGHTS) },
+    uSunSoftness: { value: 0 },
     uSunTile: { value: -1 },
     uShadowGrid: { value: 1 },
     uSunProjection: { value: new THREE.Matrix4() },
@@ -36,6 +38,7 @@ export interface LightSources {
   lights: readonly LightGadget[];
   engine: Pick<LogicEngine, 'value'> | null;
   lightPreview?: LightGadget;
+  lightPosition?: (g: LightGadget) => LightGadget['position'];
 }
 
 class Tile {
@@ -70,6 +73,7 @@ export class SceneLighting {
   private active = false;
   private layout = 0;
   sunShadows = false;
+  readonly activeLights: string[] = [];
 
   constructor(uniforms: Uniforms) { this.uniforms = uniforms; }
 
@@ -84,6 +88,7 @@ export class SceneLighting {
 
   update(renderer: THREE.WebGLRenderer, splats: SplatAtlas, ranges: SplatRanges, assembly: Casters,
     sources: LightSources | undefined, busy: boolean, force: boolean, now = performance.now()): void {
+    this.activeLights.length = 0;
     const u = this.uniforms;
     const count = sources?.lights.length ?? 0;
     const sun = this.sunShadows && u.uSunIntensity.value > 0;
@@ -177,7 +182,9 @@ export class SceneLighting {
       const cone = g.type === 'spot' ? 1 / Math.tan(g.angle * Math.PI / 360) : 0;
       const yaw = THREE.MathUtils.degToRad(g.yaw), pitch = THREE.MathUtils.degToRad(g.pitch);
       const sy = Math.sin(yaw), cy = Math.cos(yaw), cp = Math.cos(pitch);
-      const pos = u.uLampOrigin.value[i].set(...g.position, 1 / g.range);
+      this.activeLights.push(g.id);
+      u.uLampSoftness.value[i] = g.shadowSoftness ?? 0;
+      const pos = u.uLampOrigin.value[i].set(...(sources.lightPosition?.(g) ?? g.position), 1 / g.range);
       const axis = u.uLampAxis.value[i].set(sy * cp, Math.sin(pitch), -cy * cp, g.softness);
       const right = u.uLampRight.value[i].set(cy, 0, sy, patterns[g.pattern]);
       u.uLampColor.value[i].set(hue.rgb.r * intensity, hue.rgb.g * intensity, hue.rgb.b * intensity, cone);

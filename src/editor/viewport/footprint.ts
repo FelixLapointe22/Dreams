@@ -57,7 +57,7 @@ export function createVolumeMaterial(lighting: FinishLighting, ghost: boolean) {
 export function createFootprint(): Mesh<PlaneGeometry, ShaderMaterial> {
   const mesh = new Mesh(new PlaneGeometry(2.6, 2.6), new ShaderMaterial({
     side: DoubleSide, transparent: true, forceSinglePass: true, depthTest: false, depthWrite: false,
-    uniforms: { cut: { value: false }, square: { value: false }, corner: { value: 0 }, ratio: { value: 1 } },
+    uniforms: { core: { value: -1 }, cut: { value: false }, square: { value: false }, corner: { value: 0 }, ratio: { value: 1 } },
     vertexShader: `
       varying vec2 local;
       void main() {
@@ -68,7 +68,7 @@ export function createFootprint(): Mesh<PlaneGeometry, ShaderMaterial> {
     fragmentShader: `
       varying vec2 local;
       uniform bool square, cut;
-      uniform float ratio, corner;
+      uniform float ratio, corner, core;
       void main() {
         float r = length(local);
         vec2 edgeXY = abs(local) - (1.0 - corner);
@@ -77,6 +77,7 @@ export function createFootprint(): Mesh<PlaneGeometry, ShaderMaterial> {
         float edge = abs(d - 1.0) / px;
         float width = max(.8, .87 * ratio);
         float ring = 1.0 - smoothstep(width - .55, width + .55, edge);
+        if (core > 0.) ring = max(ring, 1. - smoothstep(width - .55, width + .55, abs(r-core) / px));
         float dotPx = max(fwidth(r), .0001);
         float mark = 1.0 - smoothstep(.06 - .5 * dotPx, .06 + .5 * dotPx, r);
         if (cut) {

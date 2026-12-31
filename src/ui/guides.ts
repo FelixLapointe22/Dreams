@@ -12,6 +12,7 @@ const skySliders = [
   ['sun-azimuth', 'sunAzimuth', degrees],
   ['sun-elevation', 'sunElevation', degrees],
   ['ambient', 'ambient', percent],
+  ['sun-softness', 'shadowSoftness', percent],
   ['sun-intensity', 'sunIntensity', percent],
   ['fog-density', 'fogDensity', percent],
   ['wind-strength', 'windStrength', percent],
@@ -247,7 +248,7 @@ export function bindGuides(editor: DreamsEditorController): () => void {
     editor.refreshUi();
   };
   const sliders = skySliders.map(([name, key, format]) => bindSlider(
-    name, () => editor.editableSky[key] ?? 1, value => {
+    name, () => editor.editableSky[key] ?? (key === 'shadowSoftness' ? 0 : 1), value => {
       if (editor.logic.testing) return;
       if (editor.editableSky[key] !== value && !editor.logic.recording) editor.pushUndoState();
       editor.editableSky[key] = value;
@@ -278,6 +279,8 @@ export function bindGuides(editor: DreamsEditorController): () => void {
     }
     pressed(sunShadows, !!editor.editableSky.sunShadows);
     sunShadows.disabled = editor.logic.testing;
+    byId('slider-sun-softness', 'input').disabled = !editor.editableSky.sunShadows || editor.logic.testing;
+    byId('slider-sun-softness').title = editor.editableSky.sunShadows ? '' : 'Activez les ombres du soleil';
     for (const [name] of skySliders) byId('slider-' + name, 'input').disabled = editor.logic.testing;
     for (const draw of sliders) draw();
   };

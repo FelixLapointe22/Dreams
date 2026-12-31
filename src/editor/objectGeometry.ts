@@ -12,6 +12,7 @@ export interface CompiledObject {
   localSplats: Float32Array;
   bounds: Box3;
   baseSplatCount: number;
+  sculptCount: number;
 }
 
 export function geometryCount(sdf: SdfEngine, strokes: ObjectSource['paintStrokes']): number {
@@ -25,7 +26,7 @@ export function geometryCount(sdf: SdfEngine, strokes: ObjectSource['paintStroke
  * every copy, even when the object is only a ribbon with no collision solid. */
 export function compileObject(source: ObjectSource, surface?: SdfEngine): CompiledObject {
   const sdf = surface ?? new SdfEngine();
-  if (!surface) sdf.setPrimitives(source.sculptEdits, source.sculptureDetail, source.detailStrokes);
+  if (!surface) sdf.setPrimitives(source.sculptEdits, source.sculptureDetail, source.detailStrokes, source);
   const count = geometryCount(sdf, source.paintStrokes);
   if (!count) throw new Error('Ajoutez une forme ou un trait visible à l’objet.');
   if (count > SCENE_SPLAT_LIMIT) throw new Error('Objet trop détaillé. Réduisez sa précision.');
@@ -48,5 +49,5 @@ export function compileObject(source: ObjectSource, surface?: SdfEngine): Compil
     id: source.id, name: source.name, subtitle: 'Mes objets · ' + count.toLocaleString('fr-FR') + ' splats',
     primitives: source.sculptEdits, boundingRadius: Math.sqrt(radius) + .08,
   };
-  return { source, sdf: sdf.snapshot(), localSplats: data, bounds, baseSplatCount: count, blueprint };
+  return { source, sculptCount: offset, sdf: sdf.snapshot(), localSplats: data, bounds, baseSplatCount: count, blueprint };
 }

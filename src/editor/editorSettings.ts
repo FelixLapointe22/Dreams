@@ -1,3 +1,4 @@
+import { defaultRecipe } from '../quality.ts';
 import type { AtmosphereSettings, BrushSettings, GuideSettings, SculptForm } from '../types.ts';
 import { DEFAULT_RADIUS } from './tools/brushGeometry.ts';
 
@@ -36,6 +37,12 @@ export function createBrushSettings(): BrushSettings {
     effect: 0,
     effectAmount: 0.7,
     hueCycle: 0.0,
+    recipe: { ...defaultRecipe },
+    zone: {
+      active: false, target: 'auto', hardness: .6, strength: 1, erase: false,
+      roughness: true, waxMetal: true, glow: true, comb: false, alignment: .75, spread: 8,
+      mask: 'all', width: .04, sensitivity: .5, slope: 35, invert: false,
+    },
     coatChannels: {
       applyTint: true,
       applyFinish: true,

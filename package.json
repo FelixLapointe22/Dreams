@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:browser": "playwright test",
+    "test:quality": "node scripts/check-quality.mjs",
     "test:visibility": "node scripts/check-visibility.mjs",
     "test:tablet": "playwright test --config playwright.tablet.config.mjs",
     "test:fusion": "IPAD_BLEND=1 playwright test --config playwright.performance.config.mjs --project=2x --grep @fusion",
@@ -20,6 +21,8 @@
     "build:ipad": "npm run typecheck && node scripts/build-ipad.mjs",
     "package:ipad": "npm run build:ipad && node scripts/package-ipad.mjs",
     "preview:ipad": "npm run typecheck && node scripts/preview-ipad.mjs",
+    "preview:quality": "node scripts/preview-quality.mjs",
+    "catalog:previews": "node scripts/render-riverbank.mjs",
     "gallery:previews": "node scripts/render-gallery.mjs",
     "scenes:ipad": "node --experimental-strip-types scripts/prepare-ipad.mjs"
   },

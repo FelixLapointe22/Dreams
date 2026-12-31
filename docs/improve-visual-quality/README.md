@@ -1,12 +1,12 @@
 # SplatShaper · Qualité visuelle
 
-**18 stories proposées pour l’atelier web et iPad.** Le premier objectif tient sur une dalle du parvis. L’artiste polit le passage des marcheurs, laisse les bords rugueux et pose un gardien dessus. La pierre s’assombrit au pied du socle. En reculant, on distingue toujours le chemin vers la pyramide.
+**18 stories pour l’atelier web et iPad.** Le premier objectif tient sur une dalle du parvis. L’artiste polit le passage des marcheurs, laisse les bords rugueux et pose un gardien dessus. La pierre s’assombrit au pied du socle. En reculant, on distingue toujours le chemin vers la pyramide.
 
-[Commencer par la matière locale](01-matiere-locale.md) · [Comparer les trois éclairages](references.md) · [Contrats communs](contrats.md) · [Recette et mesures](recette.md)
+[Essayer les fonctions et consulter les mesures](implementation.md) · [Commencer par la matière locale](01-matiere-locale.md) · [Comparer les trois éclairages](references.md) · [Contrats communs](contrats.md) · [Recette et mesures](recette.md)
 
 ![La pyramide au crépuscule. Une lampe ambrée révèle le médaillon et les marches entre les deux gardiens.](assets/03-soleil-aile.jpg)
 
-Cette image vient du moteur actuel. On a changé le ciel et l’éclairage en gardant la caméra et les modèles de la démo. Les nouvelles fonctions décrites ici restent à développer. La [fiche de référence](references.md) sépare le résultat observé des améliorations attendues.
+Cette image documente le moteur avant ces changements. On a changé le ciel et l’éclairage en gardant la caméra et les modèles de la démo. La [fiche de référence](references.md) conserve les conditions de comparaison initiales.
 
 ## Choisir une story
 

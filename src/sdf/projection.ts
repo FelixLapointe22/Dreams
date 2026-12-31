@@ -1,8 +1,9 @@
+import type { EdgeSettings } from '../quality.ts';
 import type { DetailLevel, DetailStroke } from '../types.ts';
 import { DetailIndex, sampleDetail } from './localDetail.ts';
 import { sampleBrick, samplingGrid, TILE_SIZE, type Projection } from './brickSampler.ts';
 import { evaluateField, primitiveDistance, type CompiledPrimitive } from './field.ts';
-import { NORMAL_RADIUS } from './normal.ts';
+import { fieldNormal, NORMAL_RADIUS } from './normal.ts';
 
 export type BrickPatch = Map<string, Projection | null>;
 
@@ -10,7 +11,7 @@ export type BrickPatch = Map<string, Projection | null>;
  * projection removes geometry when the last solid in a brick was carved away. */
 export function projectBricks(
   primitives: CompiledPrimitive[], step: number, from = 0, replaced: CompiledPrimitive[] = [],
-  lane = 0, lanes = 1, strokes: readonly DetailStroke[] = [], touched?: DetailStroke,
+  lane = 0, lanes = 1, strokes: readonly DetailStroke[] = [], touched?: DetailStroke, edges?: EdgeSettings,
 ): BrickPatch {
   const nearby: CompiledPrimitive[] = [];
   const clipped: CompiledPrimitive[] = [];
@@ -18,9 +19,10 @@ export function projectBricks(
   for (let i = 0; i < primitives.length; i++) indices.set(primitives[i], i);
   const grid = samplingGrid(step);
   const density = strokes.length ? new DetailIndex(strokes, grid.cellStep) : undefined;
-  const fine = density ? samplingGrid(grid.cellStep / 2) : grid;
+  const fine = density || edges ? samplingGrid(grid.cellStep / 2) : grid;
   const coarse = density ? samplingGrid(grid.cellStep * 2) : grid;
-  const influence = coarse.radius + coarse.probeRadius + coarse.captureBand + NORMAL_RADIUS;
+  const extra = edges ? step * 2 : 0;
+  const influence = extra + coarse.radius + coarse.probeRadius + coarse.captureBand + NORMAL_RADIUS;
   const patch: BrickPatch = new Map();
   if (touched) density?.touched(touched, projectTile);
   for (let i = from; i < primitives.length; i++) {
@@ -39,7 +41,7 @@ export function projectBricks(
   return patch;
 
   function projectBounds(bounds: CompiledPrimitive): void {
-    const padding = density ? step * 4 : step * 2;
+    const padding = density || edges ? step * 4 : step * 2;
     const ix0 = Math.floor((bounds.minX - padding) / TILE_SIZE);
     const iy0 = Math.floor((bounds.minY - padding) / TILE_SIZE);
     const iz0 = Math.floor((bounds.minZ - padding) / TILE_SIZE);
@@ -66,16 +68,20 @@ export function projectBricks(
       return;
     }
     const marks = density?.at(cx, cy, cz);
-    patch.set(key, marks?.length ? sampleDetail(marks, grid.cellStep, project) : project(0));
+    const automatic = edges?.strength ? edgeDetector(clipped, grid.cellStep, edges) : undefined;
+    const limit = edges?.strength ? edgeLimits(clipped, grid.cellStep, edges) : undefined;
+    patch.set(key, marks?.length || automatic
+      ? sampleDetail(marks ?? [], grid.cellStep, project, automatic, limit)
+      : project(0));
 
     function project(level: DetailLevel) {
       const lattice = level === 1 ? fine : level === -1 ? coarse : grid;
-      const reach = lattice.radius + lattice.probeRadius;
+      const reach = lattice.radius + lattice.probeRadius + extra;
       const d = evaluateField(primitives, cx, cy, cz, undefined, undefined, nearby, reach);
       if (Math.abs(d) > lattice.radius + lattice.captureBand) return null;
       // Cull unrelated tiny tips without changing the base sampling grid.
       clipped.length = 0;
-      const span = TILE_SIZE / 2 + (level ? lattice.cellStep : step) * 2;
+      const span = TILE_SIZE / 2 + extra + (level ? lattice.cellStep : step) * 2;
       for (const p of nearby) {
         if (p.fineStep &&
           (p.minX > cx + span || p.maxX < cx - span ||
@@ -86,4 +92,68 @@ export function projectBricks(
       return clipped.length ? sampleBrick(clipped, indices, lattice, ix, iy, iz) : null;
     }
   }
+}
+
+// Compare neighbouring normals in the tangent plane. Reject parallel faces
+// and smooth curvature by checking the change of slope across each side.
+export function edgeDetector(field: CompiledPrimitive[], step: number, edges: EdgeSettings) {
+  const threshold = Math.cos(edges.angle * Math.PI / 180);
+  const a = { x: 0, y: 0, z: 0 }, b = { ...a };
+  const r = step * (.115 + .37 * edges.strength);
+  const eps = Math.min(.006, step * .12);
+  return (points: Float64Array, i: number) => {
+    const x = points[i], y = points[i+1], z = points[i+2];
+    const nx = points[i+3], ny = points[i+4], nz = points[i+5];
+    for (let axis = 0; axis < 3; axis++) {
+      const along = points[i + 3 + axis];
+      if (Math.abs(along) > .94) continue;
+      const dx = r * (Number(axis === 0) - along * nx);
+      const dy = r * (Number(axis === 1) - along * ny);
+      const dz = r * (Number(axis === 2) - along * nz);
+      fieldNormal(field, x + dx, y + dy, z + dz, a, eps);
+      fieldNormal(field, x - dx, y - dy, z - dz, b, eps);
+      const cosine = a.x*b.x + a.y*b.y + a.z*b.z;
+      if (cosine <= threshold + .0001 && cosine > -.88 &&
+        Math.max(nx*a.x + ny*a.y + nz*a.z, nx*b.x + ny*b.y + nz*b.z) > .985) return true;
+    }
+    return false;
+  };
+}
+
+/** Project a neighbouring face back onto the local tangent plane. A wide
+ * brush can cross a crease even when its centre is outside the fine strip. */
+function edgeLimits(field: CompiledPrimitive[], step: number, edges: EdgeSettings) {
+  const reach = step * 2;
+  const threshold = Math.cos(edges.angle * Math.PI / 180);
+  const neighbour = { x: 0, y: 0, z: 0 };
+  const eps = Math.min(.006, step * .12);
+  return (points: Float64Array, i: number, limits: number[]) => {
+    const x = points[i], y = points[i+1], z = points[i+2];
+    const nx = points[i+3], ny = points[i+4], nz = points[i+5];
+    let nearest = reach, tx = 0, ty = 0, tz = 0;
+    for (let axis = 0; axis < 3; axis++) {
+      const along = points[i+3+axis];
+      if (Math.abs(along) > .94) continue;
+      for (let sign = -1; sign <= 1; sign += 2) {
+        const dx = reach * sign * (Number(axis === 0) - along * nx);
+        const dy = reach * sign * (Number(axis === 1) - along * ny);
+        const dz = reach * sign * (Number(axis === 2) - along * nz);
+        const d = evaluateField(field, x+dx, y+dy, z+dz);
+        if (Math.abs(d) < .15 * step) continue;
+        fieldNormal(field, x+dx, y+dy, z+dz, neighbour, eps);
+        const cos = nx*neighbour.x + ny*neighbour.y + nz*neighbour.z;
+        if (cos > threshold + .0001 || cos < -.88) continue;
+        const sin = Math.sqrt(1-cos*cos);
+        const distance = Math.abs(neighbour.x*dx + neighbour.y*dy + neighbour.z*dz - d) / sin;
+        if (distance >= nearest) continue;
+        nearest = distance;
+        tx = (neighbour.x - nx*cos) / sin;
+        ty = (neighbour.y - ny*cos) / sin;
+        tz = (neighbour.z - nz*cos) / sin;
+      }
+    }
+    if (nearest === reach) return false;
+    limits.push(tx, ty, tz, nearest + step * (1.02 - .76 * edges.strength));
+    return true;
+  };
 }

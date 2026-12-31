@@ -12,11 +12,13 @@ self.onmessage = ({ data }: MessageEvent<ProjectionRequest>) => {
   for (const edit of data.edits) primitives.push(compilePrimitive(edit));
   if ('prepare' in data) return;
   const patch = projectBricks(primitives, data.step, data.from, replaced, data.lane, data.lanes,
-    data.detail, data.retile ? data.detail?.at(-1) : undefined);
+    data.detail, data.retile ? data.detail?.at(-1) : undefined, data.edges);
   const transfer: Transferable[] = [];
   for (const p of patch.values()) {
     if (!p) continue;
     transfer.push(p.samples.buffer, p.weights.offsets.buffer, p.weights.values.buffer);
+    if (p.limits) transfer.push(p.limits.buffer);
+    if (p.zones) transfer.push(p.zones.buffer);
     if (p.levels) transfer.push(p.levels.buffer);
   }
   self.postMessage(patch, { transfer });

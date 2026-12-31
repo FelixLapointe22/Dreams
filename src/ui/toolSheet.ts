@@ -7,7 +7,7 @@ const titles = {
   assembly: 'Objets', logic: 'Logique', shape: 'Forme', form: 'Régler la forme', profile: 'Texture',
   color: 'Couleur', movement: 'Mouvement', intensity: 'Effets', catalog: 'Ajouter', tree: 'Objets', move: 'Déplacer',
   lights: 'Lumières', gadget: 'Gadgets', radius: 'Rayon du pinceau', pressure: 'Pression de sculpture', quickSettings: 'Réglages rapides', settings: 'Réglages de l’atelier', project: 'Projet',
-  library: 'Mes objets', parts: 'Formes et peinture',
+  quality: 'Image', library: 'Mes objets', parts: 'Formes et peinture',
   transform: 'Transformer', collective: 'Transformer ensemble',
 };
 type Page = keyof typeof titles;
@@ -55,13 +55,19 @@ export class ToolSheet {
 
     // Consume the dismissing down event before OrbitControls or a brush can take it.
     byId('viewport-container').addEventListener('pointerdown', event => {
-      if (!this.page || this.page === 'tree' || this.page === 'move') return;
+      if ((event.target as Element).closest('.qv-pick') || !this.page || this.page === 'tree' || this.page === 'move') return;
       event.preventDefault();
       event.stopImmediatePropagation();
       this.close();
     }, { capture: true, signal });
     window.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || this.editor.drawing || !this.page || document.querySelector('dialog[open]')) return;
+      if (this.editor.cancelPick) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        this.editor.cancelPick();
+        return;
+      }
       if (event.target instanceof HTMLInputElement && event.target.id === 'group-name') return;
       if (this.page !== 'collective' && event.target instanceof HTMLInputElement && event.target.closest('.pose-value')) return;
       event.preventDefault();
@@ -167,9 +173,9 @@ export class ToolSheet {
     if (page === 'collective' && this.editor.assembly.selection.ids.size < 2) return;
     if (this.page && page !== this.page) this.leavePage();
     this.restoreSections();
-    const top = page === 'project' || page === 'settings' || page === 'quickSettings';
+    const top = page === 'quality' || page === 'project' || page === 'settings' || page === 'quickSettings';
     const tool = page === this.editor.brush.mode;
-    this.opener = page === 'settings' ? byId('settings-btn') : this.root.contains(opener) ? byId('mode-' + this.mode + '-btn') : opener;
+    this.opener = page === 'settings' || page === 'quality' ? byId('settings-btn') : this.root.contains(opener) ? byId('mode-' + this.mode + '-btn') : opener;
     this.page = page;
     this.title.textContent = page === 'project' ? this.editor.projectName : titles[page];
     if (page === 'project') {

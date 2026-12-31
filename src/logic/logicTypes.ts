@@ -29,7 +29,7 @@ export type LogicGadget = GadgetBase & (
   | { kind: 'checkpoint' | 'prize'; radius: number }
   | { kind: 'light'; type: LightKind; enabled: boolean; color: string; intensity: number; range: number;
       yaw: number; pitch: number; angle: number; softness: number; pattern: LightPattern;
-      shadows: boolean; invert: boolean }
+      shadows: boolean; invert: boolean; shadowSoftness?: number; link?: { cloneId: string; offset: Point3 } }
   | { kind: 'sound'; preset: SoundPreset; scale: Scale; degree: number; volume: number }
 );
 

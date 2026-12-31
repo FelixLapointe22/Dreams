@@ -28,16 +28,19 @@ const FRAGMENT = /* glsl */ `
   varying vec3 vWorld, vNormal, vPigment;
   flat varying float vMuted;
   #define PLAYER_SHADOWS
+  #define SURFACE_LIGHT
   ${FINISH_GLSL}
   ${LOCAL_LIGHTS}
   ${FOG}
   ${ISOLATION}
   void main() {
     vec3 n = normalize(vNormal), v = normalize(uCameraPos - vWorld);
+    if (uSurfacePass) { gl_FragColor = vec4(n * .5 + .5, 1.); return; }
+    receiver = vWorld;
     vec3 settings = vec3(0., .95, 0.);
     vec4 lights = sampleLights(vWorld, n, v, vPigment, settings, uSunDir);
-    vec3 color = litFinish(vPigment, n, v, settings, lights) * contact(vWorld);
-    gl_FragColor = vec4(fogged(color, vWorld, v), 1.);
+    vec3 color = litFinish(vPigment, n, v, settings, lights) * (uContactStrength > 0. ? 1. : contact(vWorld));
+    gl_FragColor = vec4(uBounceOnly ? color : fogged(color, vWorld, v), 1.);
     #include <colorspace_fragment>
     if (vMuted > .5) gl_FragColor.rgb = quiet(gl_FragColor.rgb);
   }

@@ -1,6 +1,7 @@
 import { MathUtils, Vector3, type Ray } from 'three';
 import { localScale } from './instanceScale.ts';
 import { SCENE_SPLAT_LIMIT, type DetailStroke, type ObjectSource, type PlacedCloneInstance, type Point3 } from '../types.ts';
+import type { EdgeSettings } from '../quality.ts';
 import { validateObject } from '../io/sceneSchema.ts';
 import type { DreamsEditorController } from './editorController.ts';
 import { objectId, sameEdition, type ObjectRequest } from './objectDraft.ts';
@@ -149,6 +150,37 @@ export class ObjectEditor {
     return;
   }
 
+  private edgeJob?: AbortController;
+  get preparingEdges() { return !!this.edgeJob; }
+  cancelEdges() { this.edgeJob?.abort(); }
+
+  async applyEdges(settings?: EdgeSettings) {
+    if (this.busy || this.edgeJob) return;
+    const job = this.edgeJob = new AbortController();
+    const { editor, project } = this;
+    const abort = () => job.abort();
+    editor.signal.addEventListener('abort', abort, { once: true });
+    try {
+      await this.settle(async () => {
+        try {
+          const publish = await project.sdf.prepareEdges(settings, job.signal);
+          if (!publish || job.signal.aborted) return;
+          editor.pushUndoState();
+          publish();
+          editor.splats.lighting.postpone();
+          editor.syncAllStaticSplats();
+        } catch (error) {
+          if (!(error instanceof RangeError)) throw error;
+          editor.onMessage?.('Mémoire insuffisante. Essayez une force plus faible.', 4500);
+        }
+      });
+    } finally {
+      editor.signal.removeEventListener('abort', abort);
+      this.edgeJob = undefined;
+      if (!editor.signal.aborted) editor.refreshUi();
+    }
+  }
+
   applyDetail(stroke: DetailStroke) {
     return this.settle(async () => {
       const { editor, project } = this;
@@ -238,6 +270,7 @@ export class ObjectEditor {
       const shelf = this.draft.kind === 'library';
       const save = apply && (this.changed || !shelf && this.draft.kind !== 'all');
       const ready = save ? this.project.prepareObject(variant) : undefined;
+      if (ready?.lost && !await this.editor.confirmLostMarks?.(ready.lost)) return;
       if (shelf && ready) {
         if (!persist) throw new Error('Bibliothèque indisponible.');
         await persist(ready.compiled, ready.previous);
@@ -325,7 +358,9 @@ export class ObjectEditor {
     this.editor.pushUndoState();
     assembly.duplicateSelection(point.fromArray(dest).sub(origin));
     this.refresh();
-    if (members.length > 1) this.editor.hint(members.length + ' copies sélectionnées. Glissez pour les déplacer.');
+    const linked = this.editor.logic.lights.some(lamp => lamp.link && members.some(c=>c.id===lamp.link!.cloneId));
+    if (linked) this.editor.onMessage?.('Copie créée sans lampe · Éclairer autour dans Objets.');
+    else if (members.length > 1) this.editor.hint(members.length + ' copies sélectionnées. Glissez pour les déplacer.');
     else if (assembly.object(members[0].blueprintId)) {
       this.editor.onMessage?.(this.copies + ' exemplaires liés. Faites glisser la copie pour la déplacer.');
     }

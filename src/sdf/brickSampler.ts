@@ -9,6 +9,9 @@ export interface Projection {
   samples: Float64Array<ArrayBuffer>;
   /** Only present where a fine detail needed smaller samples. */
   levels?: Uint8Array<ArrayBuffer>;
+  zones?: Uint8Array<ArrayBuffer>;
+  /** Tangent normal to the nearest crease and allowed radius in that direction. */
+  limits?: Float32Array<ArrayBuffer>;
   weights: PackedWeights;
 }
 

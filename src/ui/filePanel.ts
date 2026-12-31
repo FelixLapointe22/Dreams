@@ -186,6 +186,7 @@ export class FilePanel {
     this.name.value = this.editor.projectName;
     this.author.value = this.editor.genealogy.author;
     this.updateCurrent();
+    byId('v5-notice').hidden = this.welcome || this.editor.sceneDocument().version !== 5;
     this.message('');
     this.gallery.reset();
     this.dialog.showModal();
@@ -357,8 +358,8 @@ export class FilePanel {
     }
     await this.editor.whenSurfaceReady();
     const count = this.editor.splats.getCounts();
-    const { camera, controls } = this.editor;
-    const view = { position: camera.position.toArray(), target: controls.target.toArray(), far: camera.far };
+    const { position, target, far, fov, focus } = this.editor.viewport.opening ?? this.editor.viewport.currentView();
+    const view = { position, target, far, fov, focus };
     const [thumbnail, file] = await Promise.all([
       this.editor.captureThumbnail(), runFileTask('save', { scene }),
     ]);

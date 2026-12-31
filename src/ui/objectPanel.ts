@@ -98,13 +98,14 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
     const clone = assembly.getSelectedClone();
     if (!clone) return;
     const personal = assembly.object(clone.blueprintId);
-    let one = !personal;
+    const kit = clone.blueprintId.startsWith('object-oasis-');
+    let one = !personal || kit;
     if (personal && objects.copies > 1) {
       const answer = await decide({
         title: 'Que souhaitez-vous modifier ?',
         description: 'Les ' + objects.copies + ' exemplaires de « ' + personal.source.name +
           ' » sont liés dans cette scène. Modifier un seul objet crée une variante indépendante.',
-        accept: 'Cet objet seulement', alternate: 'Les ' + objects.copies + ' exemplaires',
+        accept: kit ? 'Créer une variante' : 'Cet objet seulement', alternate: 'Les ' + objects.copies + ' exemplaires',
       });
       if (answer === 'cancel' || clone !== assembly.getSelectedClone() || editor.signal.aborted) return;
       one = answer === 'accept';
@@ -188,7 +189,14 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
     sheet.close();
     const result = await objects.finish(true, library.save, variant);
     if (shelf && !objects.draft && !editor.signal.aborted) sheet.open('library', button('my-objects-btn'));
-    else if (result) void library.publish(result.compiled, result.previous);
+    else if (result) {
+      if (draft.original?.id.startsWith('object-oasis-') && await decide({
+        title: 'Garder « '+result.compiled.source.name+' » dans Mes objets ?',
+        description: 'Votre modèle est déjà dans la scène. La copie locale peut servir dans vos autres créations.',
+        accept: 'Garder une copie',
+      }) !== 'accept') return;
+      if (!editor.signal.aborted) void library.publish(result.compiled, result.previous);
+    }
   };
   cancel.onclick = async () => {
     if (objects.changed) {

@@ -3,7 +3,7 @@ import type { ObjectSource, PaintStroke, Point3, SculptPrimitive } from '../type
 import type { SdfEngine } from '../sdf/sdfEngine.ts';
 import { pickStroke } from '../splats/paintBounds.ts';
 
-export type ObjectParts = Pick<ObjectSource, 'sculptEdits' | 'paintStrokes' | 'detailStrokes'>;
+export type ObjectParts = Pick<ObjectSource, 'sculptEdits' | 'paintStrokes' | 'detailStrokes' | 'surfaceStrokes' | 'edges'>;
 
 const labels = { sphere: 'Sphère', box: 'Cube', cylinder: 'Cylindre', torus: 'Anneau', capsule: 'Capsule', cone: 'Cône', pyramid: 'Pyramide' };
 export const primitiveHalfSize = {
@@ -48,11 +48,18 @@ export function bottomCenter(parts: ObjectParts): Point3 {
 export function relativeTo(parts: ObjectParts, [x, y, z]: Point3): ObjectParts {
   const shift = ([a, b, c]: Point3): Point3 => [a - x, b - y, c - z];
   return {
+    ...(parts.edges ? { edges: parts.edges } : {}),
+    ...(parts.surfaceStrokes?.length ? { surfaceStrokes: parts.surfaceStrokes.map(stroke => ({
+      ...stroke, samples: stroke.samples.map(sample => ({ ...sample, position: shift(sample.position) })),
+    })) } : {}),
     ...(parts.detailStrokes?.length ? { detailStrokes: parts.detailStrokes.map(stroke => ({
       ...stroke, samples: stroke.samples.map(sample => ({ ...sample, position: shift(sample.position) })),
     })) } : {}),
     sculptEdits: parts.sculptEdits.map(p => ({ ...p, position: shift(p.position) })),
     paintStrokes: parts.paintStrokes.map(s => ({ ...s,
+      ...(s.surfaceStrokes?.length ? { surfaceStrokes: s.surfaceStrokes.map(stroke => ({
+        ...stroke, samples: stroke.samples.map(sample => ({ ...sample, position: shift(sample.position) })),
+      })) } : {}),
       samples: s.samples.map(p => ({ ...p, position: shift(p.position) })),
     })),
   };
@@ -122,6 +129,10 @@ export class PartSelection {
     const detailStrokes = this.sdf.detailStrokes.map(stroke => ({
       ...stroke, samples: stroke.samples.filter(sample => ids.has(sample.anchor)),
     })).filter(stroke => stroke.samples.length);
-    return { sculptEdits, paintStrokes: this.strokes.filter(include), ...(detailStrokes.length ? { detailStrokes } : {}) };
+    const surfaceStrokes = this.sdf.surfaceStrokes.map(stroke => ({
+      ...stroke, samples: stroke.samples.filter(sample => ids.has(sample.anchor)),
+    })).filter(stroke => stroke.samples.length);
+    return { sculptEdits, paintStrokes: this.strokes.filter(include),
+      ...(this.sdf.edges ? { edges: this.sdf.edges } : {}), ...(surfaceStrokes.length ? { surfaceStrokes } : {}), ...(detailStrokes.length ? { detailStrokes } : {}) };
   }
 }

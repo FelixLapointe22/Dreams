@@ -13,6 +13,7 @@ export interface BrushPoint {
   /** True only for material under the pointer, never a construction plane. */
   onSurface: boolean;
   onClone?: boolean;
+  zoneHit?: import('./zone.ts').ZoneHit;
   /** Captured with a parked stamp, even if the next placement uses another step. */
   snapStep?: GridStep;
 }

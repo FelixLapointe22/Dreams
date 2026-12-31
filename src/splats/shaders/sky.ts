@@ -13,6 +13,7 @@ export const SKYDOME_FRAG = /* glsl */ `
   precision highp float;
   ${ISOLATION}
   uniform bool uIsolation, uDesert;
+  uniform bool uBounceOnly;
   uniform vec3 uSunDir;
   uniform vec3 uSunColor;
   uniform vec3 uZenithColor;
@@ -37,6 +38,7 @@ export const SKYDOME_FRAG = /* glsl */ `
   }
 
   void main() {
+    if (uBounceOnly) { gl_FragColor = vec4(0.,0.,0.,1.); return; }
     vec3 dir = normalize(vWorldDir);
     if (uStudioLighting > 0.5) {
       float g = smoothstep(-0.35, 0.65, dir.y);

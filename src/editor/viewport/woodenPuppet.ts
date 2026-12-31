@@ -37,6 +37,7 @@ export class WoodenPuppet {
         }
       `,
       fragmentShader: `
+        #define SURFACE_LIGHT
         ${FINISH_GLSL}
         ${LOCAL_LIGHTS}
         uniform vec3 ivory;
@@ -45,6 +46,8 @@ export class WoodenPuppet {
 
         void main() {
           vec3 n = normalize(vNormal);
+          if (uSurfacePass) { gl_FragColor = vec4(n * .5 + .5, 1.); return; }
+          receiver = vWorld;
           vec3 v = normalize(cameraPosition - vWorld);
           float metal = vSurface.z;
           vec3 pigment = mix(ivory, vec3(.50, .32, .15), metal);

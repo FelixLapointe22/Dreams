@@ -1,4 +1,5 @@
 import { Plane, Ray, Raycaster, Vector2, Vector3, type Camera } from 'three';
+import { pickRibbon, type ZoneHit } from '../tools/zone.ts';
 import { paintBounds, paintHitRadius } from '../../splats/paintBounds.ts';
 import type { GridStep } from '../../types.ts';
 import type { SceneProject } from '../sceneProject.ts';
@@ -16,9 +17,11 @@ export class EditorCursor implements BrushPoint {
   readonly position = new Vector3(0, 0.75, 0);
   readonly normal = UP.clone();
   readonly raycaster = new Raycaster();
+  effectClock = 0;
   inside = false;
   onSurface = false;
   onClone = false;
+  zoneHit?: ZoneHit;
   snapStep?: GridStep;
   private readonly ndc = new Vector2();
   private readonly ground = new Plane(UP.clone());
@@ -53,6 +56,7 @@ export class EditorCursor implements BrushPoint {
 
     this.onSurface = this.onClone = false;
     this.snapStep = undefined;
+    this.zoneHit = undefined;
     if (drag?.dragPlane) {
       // Beyond the horizon, hold the last position on this plane. Picking
       // the scenery instead would teleport a horizontal drag onto the sky.
@@ -65,8 +69,29 @@ export class EditorCursor implements BrushPoint {
     const thin = mode === 'sculpt' ? Math.min(1, form.scaleX, form.scaleY, form.scaleZ) : 1;
     const tolerance = mode === 'assembly' || mode === 'logic' ? .008 : Math.min(.008, radius * thin * .08);
     const alignedPlacement = align && stamp;
-    const surface = alignedPlacement ? null :
+    const surface = alignedPlacement || mode === 'coat' && brush.zone.active ? null :
       (drag?.dragSurface ?? sdf).raycast(ray.origin, ray.direction, MAX_PICK_DISTANCE, tolerance);
+    if (mode === 'coat' && brush.zone.active) {
+      const solid = sdf.raycast(ray.origin, ray.direction, MAX_PICK_DISTANCE, Math.min(.001, tolerance));
+      const object = assembly.surfaceContact(ray, solid.hit ? solid.distance : MAX_PICK_DISTANCE, tolerance);
+      const ribbon = brush.zone.target !== 'solid' && pickRibbon(ray, this.project.paintStrokes,
+        object?.distance ?? (solid.hit ? solid.distance + .001 : MAX_PICK_DISTANCE),
+        this.effectClock,this.project.atmosphere.windStrength);
+      if (ribbon) {
+        this.onSurface = true;
+        this.position.copy(ribbon.position);
+        this.normal.copy(ribbon.normal);
+        this.zoneHit = { paint: ribbon.paint, segment: ribbon.segment, blocked: brush.zone.mask !== 'all',
+          label: brush.zone.mask !== 'all' ? 'Trait peint · choisissez le masque Partout' : 'Trait peint ' + (ribbon.paint + 1) };
+      } else if (brush.zone.target !== 'paint' && (object || solid.hit)) {
+        this.onSurface = true;
+        this.onClone = !!object;
+        this.position.copy(object?.position ?? solid.point);
+        this.normal.copy(object?.normal ?? solid.normal);
+        this.zoneHit = object ?? { label: 'Sculpture' };
+      } else this.zoneHit = { label: brush.zone.target === 'paint' ? 'Aucun trait ici' : 'Visez une surface', blocked: true };
+      return;
+    }
     if (mode === 'sculpt' && !detail && surfaceSnap) {
       const floor = assembly.floorContact(ray, surface?.hit ? surface.distance : MAX_PICK_DISTANCE);
       if (floor) {

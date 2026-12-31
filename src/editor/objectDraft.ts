@@ -44,6 +44,7 @@ export function createDraft(assembly: AssemblySystem, scene: SdfEngine, detail: 
       kind: 'library', position: [0, 0, 0], targets, original,
       name: original.name, detail: original.sculptureDetail,
       sculptEdits: original.sculptEdits, paintStrokes: original.paintStrokes, detailStrokes: original.detailStrokes,
+      surfaceStrokes: original.surfaceStrokes, edges: original.edges,
     };
   }
   if (request.kind === 'group') {
@@ -51,7 +52,7 @@ export function createDraft(assembly: AssemblySystem, scene: SdfEngine, detail: 
     const position = bottomCenter(parts);
     const remainder = request.selection.contents(false);
     const surface = remainder.sculptEdits.length === scene.getPrimitives().length ? scene : new SdfEngine();
-    if (surface !== scene) surface.setPrimitives(remainder.sculptEdits, detail, remainder.detailStrokes);
+    if (surface !== scene) surface.setPrimitives(remainder.sculptEdits, detail, remainder.detailStrokes, remainder);
     return {
       ...empty, kind: 'group', position, ...relativeTo(parts, position),
       remainder: { ...remainder, surface },
@@ -70,7 +71,7 @@ export function createDraft(assembly: AssemblySystem, scene: SdfEngine, detail: 
     kind: shared ? 'all' : 'one', name: blueprint.name.slice(0, 60 - suffix.length) + suffix,
     position: clone.position, targets, original,
     detail: original?.sculptureDetail ?? detail,
-    detailStrokes: original?.detailStrokes,
+    detailStrokes: original?.detailStrokes, surfaceStrokes: original?.surfaceStrokes, edges: original?.edges,
     sculptEdits: original?.sculptEdits ?? blueprint.primitives,
     paintStrokes: original?.paintStrokes ?? (clone.decorated ? blueprint.ornaments ?? [] : []),
   };
@@ -95,7 +96,7 @@ export function prepareObject(
   paintStrokes: ObjectParts['paintStrokes'], detail: number, variant = false,
 ) {
   if (sdf.pending) throw new Error('La sculpture est encore en cours de calcul.');
-  const parts = { sculptEdits: sdf.getPrimitives(), paintStrokes,
+  const parts = { ...sdf.surfaceEdits, sculptEdits: sdf.getPrimitives(), paintStrokes,
     ...(sdf.detailStrokes.length ? { detailStrokes: sdf.detailStrokes } : {}) };
   const name = draft.name.trim();
   if (!name) throw new Error('Donnez un nom à votre objet.');
@@ -112,9 +113,19 @@ export function prepareObject(
     return { compiled, previous, change: undefined };
   }
   const targets = new Set(draft.targets);
+  const anchors = new Set(source.sculptEdits.map(p => p.id));
+  let lost = 0;
   const clones = world.clones.map(c => {
     if (!targets.has(c.id)) return c;
     const updated = { ...c, blueprintId: source.id };
+    if (c.surfaceStrokes) {
+      updated.surfaceStrokes = c.surfaceStrokes.map(mark => {
+        const samples = mark.samples.filter(s => anchors.has(s.anchor));
+        if (samples.length !== mark.samples.length) lost++;
+        return { ...mark, samples };
+      }).filter(mark => mark.samples.length);
+      if (!updated.surfaceStrokes.length) delete updated.surfaceStrokes;
+    }
     delete updated.decorated;
     return updated;
   });
@@ -134,5 +145,5 @@ export function prepareObject(
     throw new Error('La scène dépasserait sa capacité de ' + excess + ' splats. Réduisez la précision de l’objet.');
   }
   const objects = [...assembly.objects.filter(model => model !== previous), source];
-  return { compiled, previous, change: { clones, objects, selected, surface, strokes } };
+  return { compiled, previous, lost, change: { clones, objects, selected, surface, strokes } };
 }

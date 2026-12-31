@@ -66,7 +66,10 @@ export class DetailIndex {
 /** Pick from the base, fine and coarse lattices *after* projection. Never
  * displace the zero surface. Ignore the opposite face of a thin wall.
  * A pass sets an absolute level, so holding still cannot run away. */
-function wanted(marks: readonly BrushMark[], points: Float64Array, i: number): DetailLevel {
+type Automatic = (points: Float64Array, i: number) => boolean;
+type Limit = (points: Float64Array, i: number, limits: number[]) => boolean;
+function manual(marks: readonly BrushMark[], points: Float64Array, i: number): DetailLevel {
+
   for (let j = marks.length - 1; j >= 0; j--) {
     const { position: p, normal: n, radius, level } = marks[j];
     const x = points[i] - p[0], y = points[i + 1] - p[1], z = points[i + 2] - p[2];
@@ -79,18 +82,21 @@ function wanted(marks: readonly BrushMark[], points: Float64Array, i: number): D
 }
 
 export function sampleDetail(marks: readonly BrushMark[], step: number,
-  project: (level: DetailLevel) => Projection | null): Projection | null {
+  project: (level: DetailLevel) => Projection | null, automatic?: Automatic, limit?: Limit): Projection | null {
   const base = project(0);
-  if (!marks.length) return base;
-  const samples: number[] = [], levels: number[] = [];
+  if (!marks.length && !automatic) return base;
+  const samples: number[] = [], levels: number[] = [], zones: number[] = [], limits: number[] = [];
+  let bounded = false;
   const offsets = [0], values: number[] = [], sources = new Set<number>();
   let changed = false;
   append(base, 0);
-  if (marks.some(m => m.level === 1)) append(project(1), 1);
+  if (automatic || marks.some(m => m.level === 1)) append(project(1), 1);
   if (marks.some(m => m.level === -1)) append(project(-1), -1);
-  if (!changed) return base;
+  if (!changed && !bounded) return base;
   if (!samples.length) return null;
   return {
+    ...(bounded ? { limits: new Float32Array(limits) } : {}),
+    ...(automatic ? { zones: new Uint8Array(zones) } : {}),
     cellStep: step * 2, samples: new Float64Array(samples), levels: new Uint8Array(levels),
     weights: { offsets: new Uint32Array(offsets), values: new Float64Array(values), sources },
   };
@@ -99,11 +105,20 @@ export function sampleDetail(marks: readonly BrushMark[], step: number,
     if (!tile) return;
     const { samples: points, weights } = tile;
     for (let i = 0, index = 0; i < points.length; i += 9, index++) {
-      if (wanted(marks, points, i) !== level) {
+      const forced = manual(marks, points, i);
+      const selected = forced || (automatic?.(points, i) ? 1 : 0);
+      // The automatic strip supplements the coarse centres. Retain them at
+      // seams so the smaller tangential footprints cannot open a pinhole.
+      if (selected !== level && (level || forced)) {
         if (!level) changed = true;
         continue;
       }
       if (level) changed = true;
+      if (limit) {
+        if (!forced && limit(points, i, limits)) bounded = true;
+        else limits.push(0, 0, 0, 0);
+      }
+      if (automatic) zones.push(forced ? 2 : level ? 1 : 0);
       for (let j = 0; j < 9; j++) samples.push(points[i + j]);
       // Keep the adaptive subdivision used by tiny cuts and fine tips.
       levels.push(1 + level + (tile.levels?.[index] ?? 0));

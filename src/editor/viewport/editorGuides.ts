@@ -174,6 +174,7 @@ export class EditorGuides {
       return;
     }
     const mode = this.brush.mode;
+    this.footprint.material.uniforms.core.value = mode === 'coat' && this.brush.zone.active ? this.brush.zone.hardness : -1;
     const detail = mode === 'sculpt' && this.brush.detailLevel !== undefined;
     if (mode === 'sculpt' && !detail) {
       const { op, colorHex, waxMetal, roughness, glow } = this.brush;

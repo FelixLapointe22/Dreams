@@ -5,6 +5,7 @@ import type { SceneProject } from '../sceneProject.ts';
 import type { ClonePreview } from '../../splats/splatRanges.ts';
 import { coatDab, deepenDab, effectsDab, newPaintStroke, paintDab, sculptDab } from './brushDabs.ts';
 import { brushOrientation, effectiveRadius, sculptRadius, symmetryTransforms, type BrushPoint } from './brushGeometry.ts';
+import { ZoneGesture } from './zone.ts';
 import { ColorMixer } from './colorMixer.ts';
 import { SculptPath } from './sculptPath.ts';
 import { SelectionMove, type MovePlane } from './selectionMove.ts';
@@ -29,7 +30,7 @@ interface Move {
   dragged: boolean;
   translation?: ClonePreview;
 }
-type Gesture = BrushGesture | Placement | Move | { kind: 'detail'; stroke: DetailStroke };
+type Gesture = { kind: 'zone'; zone: ZoneGesture } | BrushGesture | Placement | Move | { kind: 'detail'; stroke: DetailStroke };
 
 function copyPoint(point: BrushPoint): BrushPoint {
   return { position: point.position.clone(), normal: point.normal.clone(), onSurface: point.onSurface, snapStep: point.snapStep };
@@ -116,7 +117,7 @@ export class StrokeTool {
 
     if (mode === 'assembly') {
       if (tool.subTool === 'select') {
-        const target = assembly.pickClone(ray.origin, ray.direction);
+        const target = assembly.pickClone(ray.origin, ray.direction, undefined, true);
         const toggleOnTap = assembly.selection.multiple || shift;
         if (!toggleOnTap) assembly.selectedCloneId = target?.id ?? null;
         if (!target) return 'selection';
@@ -152,6 +153,13 @@ export class StrokeTool {
     if (mode === 'sculpt' && brush.op === 'add' && !remaining) return 'overBudget';
     if (mode === 'sculpt' && brush.application === 'stamp') {
       this.gesture = { kind: 'imprint', point: copyPoint(point), pressure };
+      return 'edit';
+    }
+    if (mode === 'coat' && brush.zone.active) {
+      const zone = new ZoneGesture(this.project, this.mixer.sample());
+      this.checkpoint();
+      this.gesture = { kind: 'zone', zone };
+      this.edited = zone.move(point, pressure);
       return 'edit';
     }
     if (mode === 'coat' && !Object.values(brush.coatChannels).some(Boolean)) return 'selection';
@@ -236,6 +244,7 @@ export class StrokeTool {
   /** No tangent or coloured samples are carried across a gap in the surface. */
   breakRibbon(): void {
     const g = this.gesture;
+    if (g?.kind === 'zone') g.zone.break();
     if (g?.kind === 'sculpt') {
       g.path?.break(this.deposit);
       g.tip = undefined;
@@ -292,6 +301,11 @@ export class StrokeTool {
     const gesture = this.gesture;
     if (!gesture) return false;
     const { brush } = this.project;
+    if (gesture.kind === 'zone') {
+      const changed = gesture.zone.move(point, pressure);
+      this.edited ||= changed;
+      return changed;
+    }
     if (gesture.kind === 'detail') {
       this.addDetail(gesture.stroke, point);
       return false;
