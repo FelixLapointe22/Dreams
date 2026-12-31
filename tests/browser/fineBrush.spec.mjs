@@ -6,7 +6,7 @@ test.beforeEach(async ({ page }) => {
   await openFixture(page);
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
   await page.locator('#project-btn').tap();
-  await page.locator('#preset-select').selectOption('scene-vierge');
+  await page.locator('#project-new').click();
   await expect(page.locator('#project-btn')).toHaveAccessibleName(/vide/);
 });
 test.afterEach(async ({ page }) => expect(await page.pageErrors()).toEqual([]));
@@ -49,6 +49,7 @@ test('the fine end of the rail, sheet and shortcuts reach the same radius and st
 test('a fast 0.01 line survives projection and undo. Air painting also keeps its fine samples', { tag: '@cdp' }, async ({ page }) => {
   const before = await exportProject(page);
   await page.locator('#rail-radius').press('Home');
+  await expect(page.locator('#radius-btn')).toHaveText('0,01');
   const device = await page.context().newCDPSession(page);
   const draw = async y => {
     for (const [type, x, buttons] of [['mousePressed', 535, 1], ['mouseReleased', 650, 0]]) {
@@ -94,6 +95,7 @@ test('a fast 0.01 line survives projection and undo. Air painting also keeps its
 
 test('a touch in the object workshop adds a hairline detail that can also be carved', async ({ page }, info) => {
   await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#new-object-btn').tap();
   await page.locator('#object-name').fill('Médaillon');
   await page.touchscreen.tap(597, 417);

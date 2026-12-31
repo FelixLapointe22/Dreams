@@ -298,6 +298,12 @@ export function bindEditorInput(
       ? event.target.closest<HTMLElement>('[data-handle]')?.dataset.handle as TransformKind | undefined : undefined;
     const touch = event.pointerType === 'touch';
     const pen = event.pointerType === 'pen';
+    // Mouse drags go straight to OrbitControls. The pen cannot edit or
+    // interfere with a finger navigating while the tools are hidden.
+    if (editor.interfaceHidden && !touch) {
+      if (pen || fingers.navigating) event.stopImmediatePropagation();
+      return;
+    }
     if (puppet.isPossessed || navigation.flight) {
       capture(event);
       if (active || puppet.paused) return;
@@ -325,7 +331,7 @@ export function bindEditorInput(
       capture(event);
       if (touch) {
         if (active && active.type !== 'touch') return;
-        const camera = !handle && (navigation.spawn ? orbit : interaction.fingerMode === 'view');
+        const camera = editor.interfaceHidden || !handle && (navigation.spawn ? orbit : interaction.fingerMode === 'view');
         const action = fingers.down(event.pointerId, event.clientX, event.clientY, camera);
         if (action === 'pinch') {
           end(true);
@@ -392,7 +398,7 @@ export function bindEditorInput(
       if (!active.play && !navigation.active && (continuous() || active.handle === 'rotate' || active.type === 'pen')) {
         for (const sample of motionSamples(event)) move(sample);
       } else move(event);
-    } else if (event.pointerType !== 'touch' && !fingers.navigating && !puppet.isPossessed && !navigation.active &&
+    } else if (!editor.interfaceHidden && event.pointerType !== 'touch' && !fingers.navigating && !puppet.isPossessed && !navigation.active &&
         !(logic.testing && event.pointerType === 'pen')) aim(event);
   }
 
@@ -442,6 +448,7 @@ export function bindEditorInput(
     }
   }, { signal });
   dom.addEventListener('wheel', event => {
+    if (editor.interfaceHidden) return;
     if (navigation.active) {
       if (navigation.flight) {
         event.preventDefault();

@@ -2,7 +2,18 @@
 
 **Version d’essai du 30 décembre 2026** · [Utiliser l’éditeur](../README.md#créer-sur-ipad) · [Critères des étapes 6A à 6H](./plan-ipad-apple-pencil.md)
 
-Le profil **Tablette** se choisit dans **Réglages → Profil de cet appareil**. Le crayon de la barre supérieure offre un accès direct sur écran tactile. Dans Safari, **Classique** reste sélectionné par défaut. [L’app installée avec Xcode](./installation-ipad.md) démarre en profil **Tablette**. Pour comparer les deux environnements, utilisez le même projet JSON et conservez les mesures séparément. Les mesures de fluidité, de pression et de rejet de la paume demandent un iPad et un Pencil physiques.
+Le profil **Tablette** se choisit dans **Réglages rapides → Tous les réglages → Profil de cet appareil**. Dans Safari, **Classique** reste sélectionné par défaut. [L’app installée avec Xcode](./installation-ipad.md) démarre en profil **Tablette**. Pour comparer les deux environnements, utilisez le même projet JSON et conservez les mesures séparément. Les mesures de fluidité, de pression et de rejet de la paume demandent un iPad et un Pencil physiques.
+
+<a id="curseurs-013"></a>
+### Version 0.1.13 (build 15) · Rayon et pression
+
+La [story 08](./UI-v2/08-curseurs-verticaux.md) concerne la palette de **Modeler**. Les essais sur Mac couvrent le profil Tablette à 1 194 × 834, le portrait, le repli en fenêtre courte, la palette de chaque côté et les gestes interrompus. La version embarquée a aussi été chargée hors ligne dans une vue WebKit isolée.
+
+À confirmer sur l’iPad après installation
+
+- [ ] Dans un atelier vide, régler le maximum à **80 %**. Appuyer progressivement avec le Pencil sur le disque. Le chiffre sous la pointe de stylet suit la pression, puis revient à **80 %**. La poignée reste sur le plafond.
+- [ ] Garder le Pencil sur le disque et ajuster le rayon avec le pouce. Relâcher le pouce, puis le Pencil. Un seul **Annuler** doit retirer le trait entier. En inversant la palette, vérifier que les bulles restent lisibles côté scène.
+- [ ] Avec VoiceOver, parcourir les deux curseurs et leurs boutons. Vérifier le nom et la valeur, ajuster chaque curseur, puis ouvrir la fiche correspondante et revenir à la palette.
 
 ### Version 0.1.12 (build 14) · La pyramide du Soleil
 
@@ -15,7 +26,7 @@ Les copies JSON des sept anciennes démos ont été rouvertes et réexportées �
 L’installation et le lancement ont été vérifiés sur l’iPad Pro 11 pouces M5. Les contrôles tactiles et les mesures de cadence sur l’appareil restent à faire.
 
 - [ ] Depuis la Galerie, ouvrir la démo en paysage puis en portrait. Vérifier le cadrage et l’ouverture d’un nouveau projet.
-- [ ] Dans **Objets → Plusieurs → Liste**, ouvrir **Pyramide → Salle du pharaon → Sarcophage → Masque funéraire**. Masquer le décor et cadrer le masque. Remonter à la racine sans modifier l’historique.
+- [ ] Dans **Objets → Liste**, ouvrir **Pyramide → Salle du pharaon → Sarcophage → Masque funéraire**. Masquer le décor et cadrer le masque. Remonter à la racine sans modifier l’historique.
 - [ ] Dans **Jouer**, entrer à pied, faire pivoter la caméra dans la galerie et ressortir. Recommencer en courant. Vérifier que la porte laisse le passage, que la salle s’assombrit et que le soleil retrouve son intensité à la sortie.
 - [ ] Modifier une copie du projet, la sauvegarder et l’ouvrir après redémarrage. Comparer le nombre de points, les liens, les groupes et les lumières au JSON exporté.
 

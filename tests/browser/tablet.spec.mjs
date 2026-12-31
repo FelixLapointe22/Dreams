@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { openFixture, download, exportProject } from './project.mjs';
+import { download, exportProject, openFixture, openGallery, openSettings, useTablet } from './project.mjs';
 import { observeView, view, viewReady } from './view.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
@@ -10,11 +10,11 @@ const closeSheet = page => tap(page, '#close-sheet');
 const snapshot = (page, info, name) => page.screenshot({ animations: 'disabled', path: info.outputPath(name + '.png') });
 async function tablet(page) {
   await openFixture(page);
-  await tap(page, '#quick-pencil');
+  await useTablet(page);
   await expect(page.locator('[data-finger=view]')).toHaveAttribute('aria-pressed', 'true');
 }
 async function penPanel(page) {
-  await tap(page, '#settings-btn');
+  await openSettings(page);
   if (!await page.locator('#camera-settings').evaluate(el => el.open)) {
     await tap(page, '#camera-settings summary');
   }
@@ -29,7 +29,7 @@ test('local gallery restores the saved camera, while recenter returns to the def
   await page.mouse.move(740, 415, { steps: 12 });
   await page.mouse.up({ button: 'right' });
   await expect.poll(() => view(page)).not.toEqual(initial);
-  await tap(page, '#tablet-files');
+  await openGallery(page);
   await tap(page, '#gallery-save');
   await page.locator('#project-name').fill('Vue du portail');
   await tap(page, '#save-scene');
@@ -40,7 +40,8 @@ test('local gallery restores the saved camera, while recenter returns to the def
   await tap(page, '.creation-row .open-card');
   await expect(page.locator('#files-dialog')).toBeHidden();
   await expect.poll(() => view(page)).toEqual(saved);
-  await tap(page, '#tablet-reset');
+  await page.locator('#settings-btn').click();
+  await page.locator('#quick-reset').click();
   await expect.poll(() => view(page)).toEqual(initial);
   await expect(page.locator('#undo-btn')).toBeDisabled();
 });
@@ -53,7 +54,7 @@ test('tablet profile works before first input, all six tools stay accessible and
   for (const [width, height] of [[1194, 834], [834, 1194], [1050, 770], [1024, 768], [911, 748], [880, 758], [800, 1024], [768, 1024], [690, 768], [390, 844], [320, 568], [844, 390]]) {
     await page.setViewportSize({ width, height });
     const collisions = await page.evaluate(() => {
-      const nodes = document.querySelectorAll('#project-btn, #history, #touch-mode, #nav-quick, #settings-btn, #possess-play-btn, #palette, #editor-mode-nav');
+      const nodes = document.querySelectorAll('#project-btn, #history, #touch-mode, #settings-btn, #possess-play-btn, #palette, #editor-mode-nav');
       const boxes = Array.from(nodes, el => ({ id: el.id, b: el.getBoundingClientRect() })).filter(({ b }) => b.width);
       const issues = [];
       for (const [i, { id, b }] of boxes.entries()) {
@@ -85,14 +86,15 @@ test('tablet profile works before first input, all six tools stay accessible and
   }
   await tap(page, '#fold-palette');
   await expect(page.locator('#rail-actions')).toBeHidden();
-  await tap(page, '#tablet-reset');
+  await page.locator('#settings-btn').click();
+  await page.locator('#quick-reset').click();
   await penPanel(page);
   expect((await page.locator('#touch-profile').boundingBox()).height).toBeGreaterThanOrEqual(44);
   await tap(page, '[data-pen=fixed]');
   await expect(page.locator('#slider-sensitivity')).toBeHidden();
   await tap(page, '[data-side=right]');
   await closeSheet(page);
-  await tap(page, '#tablet-files');
+  await openGallery(page);
   expect(JSON.parse(await download(page, 'json'))).toEqual(original);
   await tap(page, '#close-files');
   await page.reload();
@@ -104,8 +106,8 @@ test('tablet profile works before first input, all six tools stay accessible and
   await expect(page.locator('[data-pen=fixed]')).toHaveAttribute('aria-pressed', 'true');
   await tap(page, '[data-workspace=classic]');
   await closeSheet(page);
-  await expect(page.locator('#tablet-files')).toBeHidden();
-  await expect(page.locator('#quick-pencil')).toBeVisible();
+  await expect(page.locator('#tablet-files')).toHaveCount(0);
+  await expect(page.locator('#quick-pencil')).toHaveCount(0);
 });
 
 test('without a keyboard, create a stamp, carve it in mirror, paint, tint, animate, place and wire', exerciseTools);
@@ -119,7 +121,7 @@ async function exerciseTools({ page }) {
   const sceneTap = (dx, dy) => page.touchscreen.tap(width / 2 + dx, height / 2 + dy);
   await tablet(page);
   await tap(page, '#project-btn');
-  await page.locator('#preset-select').selectOption('scene-vierge');
+  await page.locator('#project-new').click();
   const before = await exportProject(page);
   await tap(page, '[data-finger=draw]');
   await tap(page, '#application-btn');
@@ -127,7 +129,7 @@ async function exerciseTools({ page }) {
   await tap(page, '#action-confirm');
   const sphere = await exportProject(page);
   expect(sphere.sculptEdits).toHaveLength(before.sculptEdits.length + 1);
-  await tap(page, '#settings-btn');
+  await openSettings(page);
   await tap(page, '#guide-menu summary');
   await tap(page, '#guide-mirror-btn');
   await closeSheet(page);
@@ -138,7 +140,7 @@ async function exerciseTools({ page }) {
   expect(carved.sculptEdits.slice(-2).map(p => p.op)).toEqual(['sub', 'sub']);
   await tap(page, '#undo-btn');
   expect(await exportProject(page)).toEqual(sphere);
-  await tap(page, '#settings-btn');
+  await openSettings(page);
   await tap(page, '#guide-mirror-btn');
   await closeSheet(page);
   await tap(page, '#mode-paint-btn');
@@ -204,7 +206,7 @@ async function exerciseTools({ page }) {
 
 test('a failed local overwrite and a truncated document keep the working scene and the last valid save', async ({ page }) => {
   await tablet(page);
-  await tap(page, '#tablet-files');
+  await openGallery(page);
   await tap(page, '#gallery-save');
   await page.locator('#project-name').fill('Version sûre');
   await tap(page, '#save-scene');
@@ -222,8 +224,10 @@ test('a failed local overwrite and a truncated document keep the working scene a
       return put.apply(this, args);
     };
   });
-  await tap(page, '#tablet-files');
-  await tap(page, '#gallery-save');
+  await tap(page, '#project-btn');
+  await tap(page, '#project-new');
+  await tap(page, '#decision-dialog [value=accept]');
+  await expect(page.locator('#file-status')).toContainText('Stockage local plein');
   await expect(page.locator('#file-state')).toContainText('non enregistrées');
   await page.locator('#project-name').fill('Écriture refusée');
   await tap(page, '#save-scene');
@@ -237,7 +241,7 @@ test('a failed local overwrite and a truncated document keep the working scene a
   await expect(page.locator('#file-status')).toHaveClass(/file-error/);
   await tap(page, '#close-files');
   expect(await exportProject(page)).toEqual(modified);
-  await tap(page, '#tablet-files');
+  await openGallery(page);
   await expect(page.locator('.creation-row strong')).toHaveText('Version sûre');
   await tap(page, '.creation-row .more-card');
   await tap(page, '#creation-reload');
@@ -256,14 +260,14 @@ test('a store that refuses Blob values still reopens the gallery and its thumbna
       return add.call(this, record, ...args);
     };
   });
-  await tap(page, '#tablet-files');
+  await openGallery(page);
   await tap(page, '#gallery-save');
   await page.locator('#project-name').fill('Sauvegarde en octets');
   await tap(page, '#save-scene');
   await expect(page.locator('#file-status')).toContainText('Création enregistrée');
   const saved = JSON.parse(await download(page, 'json'));
   await page.reload();
-  await tap(page, '#tablet-files');
+  await openGallery(page);
   await expect(page.locator('.creation-row img')).toBeVisible();
   await expect.poll(() => page.locator('.creation-row img').evaluate(el => el.naturalWidth)).toBeGreaterThan(0);
   await tap(page, '.creation-row .open-card');
@@ -273,7 +277,7 @@ test('a store that refuses Blob values still reopens the gallery and its thumbna
 
 test('gesture diagnostics are opt-in, bounded to the scene, downloadable and cleared on reload', async ({ page }) => {
   await tablet(page);
-  await tap(page, '#settings-btn');
+  await openSettings(page);
   await tap(page, '#diagnostic-panel summary');
   await expect(page.locator('#diagnostic-save')).toBeDisabled();
   await tap(page, '#diagnostic-toggle');
@@ -288,7 +292,7 @@ test('gesture diagnostics are opt-in, bounded to the scene, downloadable and cle
   await page.touchscreen.tap(502, 418);
   await page.mouse.move(485, 391);
   await page.mouse.click(540, 428);
-  await tap(page, '#settings-btn');
+  await openSettings(page);
   await tap(page, '#diagnostic-toggle');
   await expect(page.locator('#diagnostic-report')).toContainText('médiane');
   await expect(page.locator('#diagnostic-report')).toContainText('Pression du stylet · 0,25 à 0,75');
@@ -304,7 +308,7 @@ test('gesture diagnostics are opt-in, bounded to the scene, downloadable and cle
     expect(Object.keys(event).sort()).toEqual(['event', 'hover', 'ms', 'pointerId', 'pointerType', 'pressure', 'samples']);
   }
   await page.reload();
-  await tap(page, '#settings-btn');
+  await openSettings(page);
   await tap(page, '#diagnostic-panel summary');
   await expect(page.locator('#diagnostic-save')).toBeDisabled();
 });
@@ -348,7 +352,7 @@ test('overlapping passes upload bounded texture views and the final scene can be
 test('the pressure rail sets depth for finger, parked stamp and mouse at the same radius', async ({ page }) => {
   await tablet(page);
   await tap(page, '#project-btn');
-  await page.locator('#preset-select').selectOption('scene-vierge');
+  await page.locator('#project-new').click();
   const before = await exportProject(page);
   const rail = page.locator('#rail-pressure');
   const radius = page.locator('#rail-radius');
@@ -399,7 +403,7 @@ test('light Pencil strokes in empty space keep a round cross-section and vary th
   await page.mouse.click(540, 492);
   await tap(page, '#remove-floor-btn');
   await tap(page, '#mode-sculpt-btn');
-  await tap(page, '#quick-pencil');
+  await useTablet(page);
   const original = await exportProject(page);
   const draw = samples => page.locator('#viewport-container canvas').evaluate((canvas, samples) => {
     // Synthetic Pencil events do not own an OS pointer in mobile WebKit.
@@ -439,7 +443,7 @@ test('light Pencil strokes in empty space keep a round cross-section and vary th
 test('a Pencil modulates pressure in a single stroke and a stationary press does not stack forms', { tag: '@cdp' }, async ({ page }) => {
   await tablet(page);
   await tap(page, '#project-btn');
-  await page.locator('#preset-select').selectOption('scene-vierge');
+  await page.locator('#project-new').click();
   const original = await exportProject(page);
   const cdp = await page.context().newCDPSession(page);
   const pen = (type, x, force = 0) => cdp.send('Input.dispatchMouseEvent', {
@@ -451,7 +455,13 @@ test('a Pencil modulates pressure in a single stroke and a stationary press does
     slider.value = '.8';
     slider.dispatchEvent(new Event('input', { bubbles: true }));
   });
+  const grip = page.locator('#pressure-control .rail-grip');
+  const initialGrip = await grip.boundingBox();
   await pen('Pressed', 590, 0);
+  await pen('Moved', 590, .5);
+  await expect(page.locator('#pressure-level')).toHaveText('40 %');
+  await expect(rail).toHaveAttribute('aria-valuetext', '80 %');
+  expect(await grip.boundingBox()).toEqual(initialGrip);
   await pen('Moved', 590, .25);
   await expect(page.locator('#pressure-level')).toHaveText('20 %');
   await pen('Moved', 590, .75);
@@ -543,7 +553,7 @@ test('a gadget can move in the camera plane by touch and pagehide preserves the 
   const timer = doc.logic.gadgets.find(g => g.kind === 'timer');
   timer.position = [0, 0, .46]; // Centre of the initial view.
   doc.logic = { gadgets: [timer], wires: [] };
-  await tap(page, '#tablet-files');
+  await openGallery(page);
   await page.locator('#scene-file').setInputFiles({
     name: 'Horloge.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)),
   });
@@ -643,7 +653,7 @@ test('the desert floor stays still and the real jump button works repeatedly on 
   test.setTimeout(75_000);
   await observePlayer(page);
   await page.goto('/?scene=pyramide-du-soleil');
-  await tap(page, '#quick-pencil');
+  await useTablet(page);
   await tap(page, '#possess-play-btn');
   const height = () => page.evaluate(() => window.player?.y);
   await expect.poll(height).toBeCloseTo(0, 2);
@@ -662,7 +672,7 @@ test('the on-screen stick takes the puppet into the chamber and back without jum
   test.setTimeout(75_000);
   await observePlayer(page);
   await page.goto('/?scene=pyramide-du-soleil');
-  await tap(page, '#quick-pencil');
+  await useTablet(page);
   await tap(page, '#possess-play-btn');
   await expect.poll(() => page.evaluate(() => window.player?.z)).toBeCloseTo(36.25, 2);
   const stick = await page.locator('#play-stick').boundingBox();
@@ -764,7 +774,7 @@ test('a second contact on Tordre turns only the active ribbon and never moves th
   await observeView(page);
   await tablet(page);
   await tap(page, '#project-btn');
-  await page.locator('#preset-select').selectOption('scene-vierge');
+  await page.locator('#project-new').click();
   await tap(page, '#shape-btn');
   await tap(page, '#shape-form-btn');
   await tap(page, '[data-form-preset=ribbon]');
@@ -819,7 +829,7 @@ test.describe('desktop accessories', () => {
       if (modifier) await page.keyboard.up(modifier);
       await expect.poll(() => view(page)).not.toEqual(before);
     }
-    await page.locator('#settings-btn').click();
+    await openSettings(page);
     await page.locator('#camera-settings summary').click();
     await page.locator('#reset-view-btn').click();
     await expect(page.locator('#studio-sidebar')).toBeHidden();

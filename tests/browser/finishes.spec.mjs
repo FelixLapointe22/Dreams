@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { exportProject } from './project.mjs';
+import { exportProject, openSettings } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 const tap = (page, selector) => page.locator(selector).tap();
@@ -69,7 +69,7 @@ test('the finish preview responds to pigment, lighting, roughness and orbit with
   await expect.poll(async () => (await pixels(page)).luminosity).toBeGreaterThan(polished.luminosity + 12);
   await set(page, 'glow', 0);
   await close(page);
-  await tap(page, '#settings-btn');
+  await openSettings(page);
   await tap(page, '#toggle-atmo-btn');
   await tap(page, '#guide-lighting-btn');
   await close(page);

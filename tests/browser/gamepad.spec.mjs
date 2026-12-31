@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openFixture, exportProject } from './project.mjs';
+import { exportProject, openFixture, openSettings, useTablet } from './project.mjs';
 import { observeView, view, viewReady } from './view.mjs';
 
 test.beforeEach(async ({ page }) => {
@@ -62,6 +62,10 @@ test('in the editor the gamepad moves the camera and no button edits the scene',
   await move(() => axes(page, 0, 0, 1, 0), rest);
   await move(() => axes(page, -1, 0, 0, 0), rest);
   await move(() => button(page, 7, 1), () => button(page, 7, 0));
+  await page.keyboard.press('h');
+  await expect(page.locator('#restore-interface')).toBeVisible();
+  await move(() => axes(page, 0, 0, -1, 0), rest);
+  await page.keyboard.press('h');
   await expect(page.locator('#undo-btn')).toBeDisabled();
   expect(await exportProject(page)).toEqual(original);
 });
@@ -186,7 +190,7 @@ for (const profile of ['classic', 'tablet']) {
     test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 
     test('late detection, another slot after a reconnection and a pause in the background', async ({ page }) => {
-      if (profile === 'tablet') await page.locator('#quick-pencil').tap();
+      if (profile === 'tablet') await useTablet(page);
       // Safari lists nothing until a button is pressed. An accessory comes first.
       await page.evaluate(() => {
         const remote = { index: 0, connected: true, mapping: '', axes: [1, 1], buttons: [] };
@@ -214,7 +218,7 @@ for (const profile of ['classic', 'tablet']) {
 
       // Forward in play follows the camera. The duration of the test runner's
       // orbit above varies, so restore the path through both orbs before play.
-      await page.locator('#settings-btn').tap();
+      await openSettings(page);
       if (!await page.locator('#camera-settings').evaluate(el => el.open)) {
         await page.locator('#camera-settings summary').tap();
       }

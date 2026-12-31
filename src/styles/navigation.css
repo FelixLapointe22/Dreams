@@ -1,22 +1,4 @@
-#nav-quick { padding: 0 4px; }
-#nav-quick button { position: relative; padding-inline: 12px; font-size: 14px; }
-#nav-quick button + button::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  height: 18px;
-  border-left: 1px solid var(--border-strong);
-}
-#nav-quick svg, #nav-settings svg { width: 18px; color: var(--accent); }
-#studio-topbar #nav-quick button:hover { color: var(--accent); }
-@media (max-width: 1049px) {
-  #nav-quick span { display: none; }
-}
-@media (max-width: 879px) {
-  #studio-topbar #nav-quick { display: none; }
-}
-
-#app.navigating :is(#studio-topbar, #editor-mode-nav, #palette, #object-dock, #scope-exit-btn, #live-stats) {
+#app.navigating :is(#studio-topbar, #editor-mode-nav, #palette, #object-dock, #placement-dock, #scope-context, #object-card, #live-stats) {
   display: none;
 }
 #app.placing-start #viewport-container canvas { cursor: crosshair; }

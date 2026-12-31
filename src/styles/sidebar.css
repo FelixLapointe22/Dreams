@@ -95,3 +95,56 @@
   #sheet-body button:hover:not(:disabled), #close-sheet:hover, #files-dialog button:hover { filter: brightness(1.16); }
   #sheet-body .segments button:not([aria-pressed=true]):hover { background: #ffffff18; }
 }
+
+/* Keep an open menu from covering controls on the same edge. */
+#app:not(.right-handed) #palette:has(~ #studio-sidebar[data-page=project]:not([hidden])),
+#app.right-handed #palette:has(~ #studio-sidebar.top:not([hidden], [data-page=project])) { display: none; }
+@media (max-width: 420px), (max-height: 519px) {
+  #app :is(#palette, #object-dock):has(~ #studio-sidebar.top:not([hidden])) { display: none; }
+}
+
+/* The project and quick commands share the sheet's scrolling and dismissal. */
+#studio-sidebar.top:is([data-page=project], [data-page=quickSettings]) {
+  --width: 276px;
+  --sheet-bottom: max(10px, env(safe-area-inset-bottom));
+  top: calc(var(--sheet-top) + 5px);
+  max-height: calc(100% - var(--sheet-top) - var(--sheet-bottom) - 5px);
+  border-radius: 18px;
+}
+#studio-sidebar.top[data-page=quickSettings] {
+  --width: 292px;
+  right: var(--right);
+  left: auto;
+}
+#studio-sidebar.top:is([data-page=project], [data-page=quickSettings]) > header { border-bottom: 0; padding: 4px 6px 0 20px; }
+#studio-sidebar.top:is([data-page=project], [data-page=quickSettings]) #sheet-body { padding: 0 10px 10px; }
+#studio-sidebar[data-page=project] #sheet-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-height: 24vh;
+  overflow-y: auto;
+}
+@media (min-width: 1024px) {
+  #studio-sidebar[data-page=project]:not(.truncated) > header { display: none; }
+  #studio-sidebar.top[data-page=project] #sheet-body { padding-top: 10px; }
+}
+#sheet-body .command-menu button {
+  display: flex;
+  width: 100%;
+  gap: 14px;
+  justify-content: flex-start;
+  font-size: 15px;
+  text-align: left;
+  background: transparent;
+}
+#sheet-body .command-menu :is(kbd, #all-settings svg:last-child) { margin-left: auto; }
+#sheet-body .command-menu kbd { font: inherit; color: #b1beda; }
+#sheet-body .command-menu hr { margin: 6px 10px; border: 0; border-top: 1px solid #48546e; }
+#sheet-body .command-menu svg { color: #ffe7d3; }
+#sheet-body [data-pages=project] svg { color: var(--accent); }
+#sheet-body .command-menu button:is(:active, :focus-visible):enabled { color: var(--accent); background: #35425b; }
+#sheet-body #all-settings svg:last-child { transform: rotate(-90deg); width: 16px; }
+#sheet-body #project-state { padding: 5px 10px; }
+@media (hover: hover) {
+  #sheet-body .command-menu button:enabled:hover { color: var(--accent); background: #35425b; }
+}

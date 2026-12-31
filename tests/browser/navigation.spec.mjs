@@ -16,6 +16,7 @@ test('place on the surface, move freely, cancel or commit in one edit, and resto
   const original = await exportProject(page);
   await page.keyboard.press('s'); // Surface placement is independent of brush snap.
   await capture(page, info, 'studio');
+  await page.locator('#settings-btn').click();
   await page.locator('#spawn-btn').click();
   await expect(page.locator('#spawn-panel')).toBeVisible();
   expect(await point(page)).toEqual(original.spawnPoint);
@@ -52,7 +53,7 @@ test('place on the surface, move freely, cancel or commit in one edit, and resto
   const changed = { ...original, spawnPoint: [-.22, .54, .2] };
   expect(await exportProject(page)).toEqual(changed);
   await page.locator('#possess-play-btn').click();
-  await expect(page.locator('#nav-quick')).toBeHidden();
+  await expect(page.locator('#settings-btn')).toBeHidden();
   await expect(page.locator('#play-checkpoint')).toBeVisible();
   await page.keyboard.press('r');
   await page.locator('#unpossess-btn').click();
@@ -67,6 +68,7 @@ test('place on the surface, move freely, cancel or commit in one edit, and resto
 
 test('a pinch rolls back a touch aim and the committed position reloads from JSON', { tag: '@cdp' }, async ({ page }) => {
   const original = await exportProject(page);
+  await page.locator('#settings-btn').tap();
   await page.locator('#spawn-btn').tap();
   await page.touchscreen.tap(578, 433);
   const first = await point(page);
@@ -144,7 +146,7 @@ test('flight changes the viewpoint without drawing, keeps the view and returns t
 test('small screens expose both tools and allow flying, turning and ascending together', { tag: '@cdp' }, async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('#settings-btn').tap();
-  await page.locator('#nav-settings [data-nav=spawn]').tap();
+  await page.locator('#spawn-btn').tap();
   await expect(page.locator('#studio-sidebar')).toBeHidden();
   await capture(page, info, 'depart-mobile');
   for (const width of [320, 480, 768, 850, 834]) {
@@ -154,7 +156,7 @@ test('small screens expose both tools and allow flying, turning and ascending to
   }
   await page.locator('#spawn-cancel').tap();
   await page.locator('#settings-btn').tap();
-  await page.locator('#nav-settings [data-nav=flight]').tap();
+  await page.locator('#fly-btn').tap();
   const stick = await page.locator('#flight-stick').boundingBox();
   const up = await page.locator('#flight-up').boundingBox();
   const session = await page.context().newCDPSession(page);
@@ -181,6 +183,7 @@ test.describe('mouse and keyboard', () => {
     const start = await marker.boundingBox();
     await page.keyboard.press('Escape');
     await page.keyboard.press('2');
+    await page.locator('#settings-btn').click();
     await page.locator('#fly-btn').click();
     await expect(page.locator('#flight-keys')).toBeVisible();
     await capture(page, info, 'vol-clavier');

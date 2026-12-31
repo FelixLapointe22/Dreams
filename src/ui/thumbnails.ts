@@ -27,6 +27,19 @@ export function drawThumbnail(canvas: HTMLCanvasElement, kind: Kind, index: numb
   canvas.dataset.preview = key;
 }
 
+/** Rasterize at the largest preview size once per pigment and screen density.
+ * The rail scales this bitmap during the drag. The default clay is vector art. */
+export function drawRadiusSphere(canvas: HTMLCanvasElement, color: string): void {
+  const size = Math.ceil(60 * window.devicePixelRatio);
+  if (canvas.width === size && canvas.dataset.preview === color) return;
+  canvas.width = canvas.height = size;
+  const c = canvas.getContext('2d')!;
+  c.translate(size / 2, size / 2);
+  c.scale(size / 2, size / 2);
+  volume(c, 0, color);
+  canvas.dataset.preview = color;
+}
+
 function oval(c: Context, x: number, y: number, rx: number, ry: number, colour: string | CanvasGradient, angle = 0) {
   c.beginPath();
   c.ellipse(x, y, rx, ry, angle, 0, Math.PI*2);

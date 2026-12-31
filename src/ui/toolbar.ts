@@ -1,11 +1,66 @@
 import type { DreamsEditorController } from '../editor/editorController';
-import { SCENE_PRESETS } from '../editor/presets';
 import { buttons, byId, describe, pressed } from './controls';
 import { decide } from './decision';
 import { FilePanel } from './filePanel';
 import { ToolSheet } from './toolSheet';
 import { bindLights } from './lights';
 import { bindObjectPanel } from './objectPanel';
+
+/** The edge tab owns the whole press, even over a control that will reappear. */
+function bindInterfaceVisibility(editor: DreamsEditorController, app: HTMLElement) {
+  const hide = byId('quick-hide', 'button');
+  const restore = byId('restore-interface', 'button');
+  const { signal } = editor;
+  let fromMenu = false;
+  let pointer: number | undefined;
+  const cancel = () => { pointer = undefined; };
+  hide.onclick = () => {
+    fromMenu = true;
+    editor.setInterfaceHidden(true);
+    if (!editor.interfaceHidden) fromMenu = false;
+  };
+  restore.onpointerdown = event => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    pointer = event.pointerId;
+    restore.setPointerCapture(event.pointerId);
+  };
+  restore.onpointerup = event => {
+    if (event.pointerId !== pointer) return;
+    const rect = restore.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientY < rect.top ||
+        event.clientX >= rect.right || event.clientY >= rect.bottom) return cancel();
+    // Touch clicks are hit-tested again after pointerup. Keep the tab in
+    // place through that click so it cannot hit Play underneath. Some pens
+    // send no compatibility click, so finish those on the following frame.
+    if (event.pointerType === 'pen') requestAnimationFrame(() => {
+      if (!signal.aborted && pointer === event.pointerId) editor.setInterfaceHidden(false);
+    });
+  };
+  restore.onpointercancel = cancel;
+  window.addEventListener('blur', cancel, { signal });
+  window.addEventListener('resize', cancel, { signal });
+  document.addEventListener('visibilitychange', cancel, { signal });
+  restore.onclick = event => {
+    if (!event.detail || pointer !== undefined) editor.setInterfaceHidden(false);
+  };
+
+  return () => {
+    hide.disabled = !editor.canHideInterface;
+    const hidden = editor.interfaceHidden;
+    if (app.classList.contains('observing') === hidden) return;
+    cancel();
+    app.classList.toggle('observing', hidden);
+    restore.hidden = !hidden;
+    if (hidden) {
+      byId('studio-message').classList.add('hidden');
+      restore.focus({ preventScroll: true });
+    } else {
+      const target = fromMenu ? byId('settings-btn') : editor.renderer.domElement;
+      target.focus({ preventScroll: true });
+      fromMenu = false;
+    }
+  };
+}
 
 export function bindToolbar(editor: DreamsEditorController) {
   const sheet = new ToolSheet(editor);
@@ -14,21 +69,6 @@ export function bindToolbar(editor: DreamsEditorController) {
   const lights = bindLights(editor, sheet);
   const project = byId('project-btn', 'button');
   const name = project.querySelector('span')!;
-  const preset = byId('preset-select', 'select');
-  const localScene = new Option('', '');
-  localScene.disabled = true;
-  for (const scene of SCENE_PRESETS) preset.add(new Option(scene.name, scene.id));
-  preset.onchange = () => {
-    const found = SCENE_PRESETS.find(scene => scene.id === preset.value);
-    preset.value = editor.presetId ?? '';
-    if (found) void files.openPreset(found);
-  };
-  const reload = byId('reload-preset');
-  reload.onclick = () => {
-    const current = SCENE_PRESETS.find(scene => scene.id === editor.presetId);
-    if (current) void files.openPreset(current);
-  };
-
   editor.confirmRemoval = async (kind, count, objects = 1) => {
     const object = kind === 'object';
     const links = object ? (count === 1 ? 'gadget sera détaché' : 'gadgets seront détachés')
@@ -43,6 +83,7 @@ export function bindToolbar(editor: DreamsEditorController) {
   };
 
   const app = byId('app');
+  const syncVisibility = bindInterfaceVisibility(editor, app);
   const play = byId('possess-play-btn', 'button');
   const playBanner = byId('play-hud-banner');
   const leave = byId('unpossess-btn');
@@ -81,30 +122,27 @@ export function bindToolbar(editor: DreamsEditorController) {
   undo.onclick = () => editor.undo();
   redo.onclick = () => editor.redo();
   const fold = byId('fold-palette');
-  const tabletFiles = byId('tablet-files', 'button');
-  const tabletReset = byId('tablet-reset');
   fold.onclick = () => {
     sheet.close();
     editor.interaction.paletteFolded = !editor.interaction.paletteFolded;
     editor.refreshUi();
   };
-  tabletFiles.onclick = () => files.open();
-  tabletReset.onclick = () => {
-    sheet.close();
-    editor.resetCameraView();
-    editor.refreshUi();
-  };
-  byId('reset-view-btn').onclick = () => {
-    editor.resetCameraView();
-    editor.refreshUi();
-  };
+  for (const id of ['reset-view-btn', 'quick-reset']) {
+    byId(id).onclick = () => {
+      sheet.close(true);
+      editor.resetCameraView();
+      editor.refreshUi();
+    };
+  }
 
   function syncActions(): void {
     if (editor.drawing) return;
     const locked = !editor.canManageFiles;
-    project.disabled = tabletFiles.disabled = files.button.disabled = play.disabled = locked;
+    project.disabled = files.button.disabled = play.disabled = locked;
+    byId('quick-reset', 'button').disabled = !!editor.pendingPlacement || editor.objects.busy || !!editor.logic.engine;
     const dirty = editor.dirty;
     project.classList.toggle('dirty', dirty);
+    describe(project, 'Projet · ' + editor.projectName + (dirty ? ' · Modifications non enregistrées' : ''));
     for (const id of ['project-state', 'file-state']) {
       const state = byId(id);
       state.hidden = !dirty;
@@ -128,20 +166,13 @@ export function bindToolbar(editor: DreamsEditorController) {
     const playing = editor.puppet.isPossessed;
     syncActions();
     sheet.render();
-    if (editor.presetId === null) {
-      localScene.text = editor.projectName;
-      if (!localScene.isConnected) preset.prepend(localScene);
-    } else localScene.remove();
-    reload.hidden = editor.presetId === null;
+    syncVisibility();
     name.textContent = editor.projectName;
-    describe(project, 'Projet · ' + editor.projectName);
-    preset.value = editor.presetId ?? '';
-    byId('preset-description').textContent = SCENE_PRESETS.find(scene => scene.id === editor.presetId)?.description ?? '';
     if (playing && !app.classList.contains('playing')) byId('studio-message').classList.add('hidden');
     app.classList.toggle('playing', playing);
     const { tablet, paletteFolded } = editor.interaction;
     app.classList.toggle('touch', editor.interaction.hasTouch);
-    tabletReset.hidden = tabletFiles.hidden = fold.hidden = !tablet;
+    fold.hidden = !tablet;
     byId('palette').classList.toggle('folded', tablet && paletteFolded);
     fold.setAttribute('aria-expanded', String(!paletteFolded));
     describe(fold, paletteFolded ? 'Déplier la palette' : 'Replier la palette');
@@ -151,6 +182,7 @@ export function bindToolbar(editor: DreamsEditorController) {
     leave.hidden = !playing;
     playBanner.classList.toggle('hidden', !playing);
     for (const node of editOnly) node.hidden = playing;
+    if (mode === 'assembly' && !editor.objects.selection) byId('palette').hidden = true;
     objects();
     lights();
     for (const tab of tabs) pressed(tab, tab.dataset.mode === mode);

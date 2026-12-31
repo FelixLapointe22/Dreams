@@ -2,7 +2,7 @@
 
 # 11 · Masquer et réafficher l’interface de l’atelier
 
-**Story à réaliser · Atelier iPad et web · Les six outils de création**
+**Intégrée dans l’éditeur · Validation sur iPad physique à faire · Atelier iPad et web · Les six outils de création**
 
 > Quand je veux examiner ma création, je veux dégager toute la scène, tourner autour et zoomer sans risquer de la modifier. Je veux ensuite retrouver mes outils et ma sélection à l’endroit où j’ai arrêté la caméra.
 

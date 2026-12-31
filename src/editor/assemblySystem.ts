@@ -190,7 +190,7 @@ export class AssemblySystem {
 
   /** Project a bounded sample of the actual silhouette. Projecting the eight
    * corners of a local box puts the grips far outside tilted or thin models. */
-  screenBounds(clone: PlacedCloneInstance, viewProjection: THREE.Matrix4, samples = 1024): THREE.Box2 {
+  screenBounds(clone: PlacedCloneInstance, viewProjection: THREE.Matrix4, samples = 1024, outline?: number[]): THREE.Box2 {
     const box = new THREE.Box2();
     const entry = this.cache.get(clone.blueprintId);
     if (!entry) return box;
@@ -201,7 +201,9 @@ export class AssemblySystem {
     const point = new THREE.Vector3(), xy = new THREE.Vector2();
     for (let i = 0; i < count; i += stride) {
       point.fromArray(entry.localSplats, i * SPLAT_STRIDE + Field.x).applyMatrix4(matrix);
-      if (point.z >= -1 && point.z <= 1) box.expandByPoint(xy.set(point.x, point.y));
+      if (point.z < -1 || point.z > 1) continue;
+      box.expandByPoint(xy.set(point.x, point.y));
+      outline?.push(point.x, point.y);
     }
     return box;
   }
@@ -277,11 +279,13 @@ export class AssemblySystem {
     this.selectClones(selected, multiple);
   }
 
-  // The list can move one level at a time without selecting a transform target.
-  browseGroup(child?: string): void {
-    const { records, scope, parent, byId, units } = this.index;
-    if (child && byId.has(child) && units.has(child)) this.reindex(records, child, [], true);
-    else if (!child && scope) this.reindex(records, parent.get(scope.id), [], true);
+  /** Only choosing a row changes the editing scope. Expanding it is UI-only. */
+  selectTreeItem(id: string): void {
+    const { parent, records, byId, scope } = this.index;
+    if (!byId.has(id) && !this.clones.some(clone => clone.id === id)) return;
+    const owner = parent.get(id);
+    if (owner === scope?.id) this.selectClones([id], false);
+    else this.reindex(records, owner, [id]);
   }
 
   enterGroup(): void {

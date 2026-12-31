@@ -5,7 +5,7 @@ test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 test.beforeEach(async ({ page }) => {
   await openFixture(page);
   await page.locator('#project-btn').tap();
-  await page.locator('#preset-select').selectOption('scene-vierge');
+  await page.locator('#project-new').click();
   await expect(page.locator('#project-btn')).toHaveAccessibleName(/vide/);
 });
 test.afterEach(async ({ page }) => expect(await page.pageErrors()).toEqual([]));

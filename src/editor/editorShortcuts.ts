@@ -12,8 +12,14 @@ export function editorShortcut(editor: DreamsEditorController, event: KeyboardEv
   if (document.querySelector('dialog[open]') || event.defaultPrevented || event.isComposing) return;
   const { puppet, logic, brush, guides, interaction, navigation } = editor;
   const { target, code } = event;
-  if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement ||
-      target instanceof HTMLElement && target.isContentEditable) return;
+  const checkbox = target instanceof HTMLInputElement && target.type === 'checkbox';
+  if (target instanceof HTMLInputElement && !checkbox || target instanceof HTMLTextAreaElement ||
+      target instanceof HTMLSelectElement || target instanceof HTMLElement && target.isContentEditable) return;
+  if (event.key.toLowerCase() === 'h' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+    if (!event.repeat) editor.setInterfaceHidden(!editor.interfaceHidden);
+    return;
+  }
+  if (editor.interfaceHidden || checkbox) return;
   if (code === 'Tab') {
     // Keep the original shortcut on the canvas. Shift-Tab and focus inside a
     // sheet or dialog are always left to the browser.

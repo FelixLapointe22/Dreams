@@ -4,6 +4,7 @@ import type { ObjectPart, PartSelection } from '../editor/objectParts';
 import { buttons, byId, describe } from './controls';
 import { decide } from './decision';
 import { bindCollectivePanel } from './collectivePanel';
+import { objectLabel } from './objectTree';
 import { bindLibrary } from './objectLibraryPanel';
 import type { ToolSheet } from './toolSheet';
 
@@ -30,6 +31,7 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
     field.scrollIntoView({ block: 'nearest' });
   };
   const dock = byId('object-dock');
+  const card = byId('object-card');
   const grouping = byId('group-dock');
   const list = byId('part-list');
   const confirm = button('confirm-group-btn');
@@ -48,7 +50,7 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
   const checks = new Map<ObjectPart, HTMLInputElement>();
 
   sheet.onOpen = page => {
-    if (page === 'library' || page === 'parts' || page === 'collective' || page === 'assembly') byId('studio-message').classList.add('hidden');
+    if (page === 'tree' || page === 'library' || page === 'parts' || page === 'collective' || page === 'assembly') byId('studio-message').classList.add('hidden');
     if (page === 'library') void library.open();
     if (page === 'collective') openCollective();
   };
@@ -64,7 +66,7 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
     });
   }
   for (const b of [start, ...buttons('[data-create-object]')]) b.onclick = beginNew;
-  for (const b of [group, ...buttons('[data-start-group]')]) b.onclick = beginGroup;
+  group.onclick = beginGroup;
   for (const b of [copy, button('copy-model-btn'), ...buttons('[data-copy-selection]')]) b.onclick = () => {
     sheet.close();
     objects.duplicate();
@@ -72,14 +74,7 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
   for (const b of buttons('[data-group-action]')) {
     const action = b.dataset.groupAction as Parameters<typeof objects.groupAction>[0];
     b.onclick = () => {
-      if (b.id === 'scope-row' && assembly.selection.multiple) {
-        const id = assembly.groups.scope?.id;
-        objects.groupAction('browse');
-        const previous = buttons('#clone-list [data-subgroup]').find(item => item.dataset.subgroup === id);
-        previous?.focus();
-        return;
-      }
-      sheet.close();
+      if (sheet.currentPage !== 'tree') sheet.close();
       objects.groupAction(action);
     };
   }
@@ -213,13 +208,20 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
   return () => {
     const { draft, selection, busy } = objects;
     const visible = brush.mode === 'assembly' && !editor.puppet.isPossessed && !editor.pendingPlacement;
+    const placing = brush.assembly.subTool === 'stamp';
     dock.hidden = !visible || !!selection;
+    byId('placement-dock').hidden = dock.hidden || !placing;
+    byId('scope-context').hidden = dock.hidden || placing;
+    card.hidden = dock.hidden || placing || !assembly.selection.multiple && !assembly.selection.units.size;
+    button('scope-row').hidden = sheet.currentPage !== 'tree' || !assembly.groups.scope;
     const scope = assembly.groups.scope;
     const exit = button('scope-exit-btn');
-    exit.hidden = dock.hidden || !scope;
+    exit.hidden = dock.hidden || !scope || placing;
     if (scope) {
       describe(exit, 'Sortir de « ' + scope.name + ' »');
       exit.querySelector('span')!.textContent = scope.name;
+      describe(button('scope-row'), 'Sortir de « ' + scope.name + ' »');
+      byId('scope-name').textContent = scope.name;
     }
     grouping.hidden = !visible || !selection;
     byId('app').classList.toggle('object-workshop', !!draft);
@@ -242,23 +244,28 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
     const clone = brush.assembly.subTool === 'select' ? assembly.getSelectedClone() : null;
     const personal = clone && assembly.object(clone.blueprintId);
     const scan = clone?.blueprintId.startsWith('scan-');
-    const multiple = (assembly.selection.multiple || !!assembly.selectedGroup) && brush.assembly.subTool === 'select';
-    const many = assembly.selection.ids.size > 1;
+    const { multiple, units, ids } = assembly.selection;
+    const many = ids.size > 1;
     const selectedGroup = assembly.selectedGroup;
     const canGroup = assembly.groups.canGroup(assembly.selection);
-    const multiActions = byId('multi-actions');
-    multiActions.classList.toggle('many', many);
-    multiActions.classList.toggle('single-group', !assembly.selection.multiple);
-    button('group-selection-btn').hidden = !canGroup;
+    const count = units.size;
+    const title = multiple ? count + (count > 1 ? ' objets' : ' objet') :
+      selectedGroup?.name ?? (clone ? objectLabel(assembly, clone) : '');
+    byId('object-title').textContent = title;
+    byId('object-title').title = title;
+    byId('object-caption').textContent = multiple ? 'Sélection multiple' : selectedGroup ?
+      'Groupe de ' + ids.size + ' pièces' : scan ? 'Scan importé' : clone?.blueprintId === 'studio-floor' ?
+      'Disque de sol' : personal ? 'Modèle personnel' : 'Objet du catalogue';
+    byId('target-actions').hidden = !count;
+    button('group-selection-btn').hidden = !multiple || !canGroup;
     button('enter-group-btn').hidden = !selectedGroup;
-    button('dissolve-group-btn').hidden = !selectedGroup || assembly.selection.multiple;
     const join = assembly.groups.joinTarget(assembly.selection);
     button('join-selection-btn').hidden = !join;
     const addButton = button('join-group-btn');
     addButton.hidden = !join;
     if (join) addButton.textContent = 'Ajouter à « ' + join.name + ' »';
-    button('duplicate-selection-btn').hidden = !many;
-    describe(button('leave-multi-btn'), assembly.selection.multiple ? 'Revenir à la sélection simple' : 'Désélectionner le groupe');
+    button('duplicate-selection-btn').hidden = !many && !multiple;
+    describe(button('leave-multi-btn'), multiple ? 'Revenir à la sélection simple' : 'Désélectionner');
     byId('collective-actions').hidden = byId('remove-selection').hidden = !many;
     byId('group-name-field').hidden = !selectedGroup;
     byId('group-structure').hidden = !selectedGroup && !canGroup;
@@ -267,28 +274,19 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
     button('ungroup-selection-btn').hidden = !selectedGroup;
     button('release-members-btn').hidden = !scope || !assembly.selection.ids.size;
     byId('scope-tools').hidden = !scope;
-    if (scope) {
-      const back = button('scope-row');
-      back.querySelector('span')!.textContent = scope.name;
-      describe(back, 'Sortir de « ' + scope.name + ' »');
-    }
     if (document.activeElement !== groupName) groupName.value = selectedGroup?.name ?? '';
     const resumeSeries = brush.assembly.subTool === 'stamp' && assembly.selection.ids.size > 1;
-    start.hidden = button('my-objects-btn').hidden = multiple || resumeSeries;
-    group.hidden = multiple || resumeSeries || !!clone;
     byId('multi-actions').hidden = !multiple;
     button('select-series-btn').hidden = !resumeSeries;
     edit.hidden = button('edit-model-btn').hidden = !clone || !!scan || clone.blueprintId === 'studio-floor';
-    start.classList.toggle('object-primary', edit.hidden);
-    edit.classList.toggle('object-primary', !edit.hidden);
     removeFloor.hidden = clone?.blueprintId !== 'studio-floor' || multiple;
     copy.hidden = !clone;
     const n = objects.copies;
     const badge = byId('linked-count');
     badge.hidden = !personal || n < 2;
     badge.textContent = '×' + n;
-    if (personal && n > 1) describe(edit, 'Modifier · ' + n + ' exemplaires liés');
-    else describe(edit, clone && !personal ? 'Modifier · Créer une variante' : 'Modifier');
+    if (personal && n > 1) describe(edit, 'Modifier le modèle · ' + n + ' exemplaires liés');
+    else describe(edit, clone && !personal ? 'Modifier le modèle · Créer une variante' : 'Modifier le modèle');
     describe(copy, personal ? 'Dupliquer · Créer une copie liée' : 'Dupliquer');
     byId('linked-object-info').textContent = !clone ? '' : personal ?
       n > 1 ? n + ' exemplaires liés dans la scène' : 'Modèle personnel' :

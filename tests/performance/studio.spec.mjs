@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 const REFERENCE = 500_000;
-import { download, openFixture } from '../browser/project.mjs';
+import { download, openFixture, openGallery, openSettings } from '../browser/project.mjs';
 import { createGadget } from '../../src/logic/logicTypes.ts';
 import { densityFixture } from './fixtures.mjs';
 import { puppetModel } from '../../src/editor/viewport/puppetModel.ts';
@@ -116,7 +116,7 @@ async function stroke(page, steps = 50) {
 // desktop gate short. This is a browser reference, not an iPad benchmark.
 async function tabletRun(page, count, label) {
   if (count) await load(page, count);
-  await page.locator('#settings-btn').click();
+  await openSettings(page);
   await page.locator('[data-workspace=tablet]').click();
   await page.locator('#close-sheet').click();
   const floor = count ? count - 1000 : 10_000;
@@ -180,10 +180,11 @@ if (process.env.IPAD_SOAK === '1') {
     const source = densityFixture(count);
     const input = JSON.parse(source.buffer);
     for (let cycle = 1; cycle <= 5; cycle++) {
-      await page.locator('#tablet-files').click();
+      await openGallery(page);
       await page.locator('#scene-file').setInputFiles(source);
       await expect(page.locator('#files-dialog')).toBeHidden();
-      await page.locator('#tablet-reset').click();
+      await page.locator('#settings-btn').click();
+      await page.locator('#quick-reset').click();
       await page.locator('#possess-play-btn').click();
       await expect(page.locator('#play-stick')).toBeVisible();
       if (cycle === 3) {
@@ -203,7 +204,7 @@ if (process.env.IPAD_SOAK === '1') {
       expect(draws).toBeGreaterThan(9000);
       await page.keyboard.press('Tab');
       await expect(page.locator('#play-hud-banner')).toBeHidden();
-      await page.locator('#tablet-files').click();
+      await openGallery(page);
       expect(JSON.parse(await download(page, 'json'))).toEqual(input);
       expect((await download(page, 'splat')).byteLength).toBe(count * 32);
       await page.locator('#close-files').click();
@@ -239,7 +240,7 @@ test('move all placed objects without re-uploading their splats on every pointer
   await load(page, REFERENCE);
   await page.locator('#mode-assembly-btn').click();
   await page.locator('#asm-tool-multi').click();
-  await page.locator('#object-dock [data-clones=all]').click();
+  await page.locator('#multi-actions [data-clones=all]').click();
   const marks = page.locator('.selection-dots');
   for (const snap of [false, true]) {
     if (snap) {
@@ -270,7 +271,7 @@ test('duplicate, undo, turn and scale a large group across the former limit', as
   await load(page, REFERENCE);
   await page.locator('#mode-assembly-btn').click();
   await page.locator('#asm-tool-multi').click();
-  await page.locator('#object-dock [data-clones=all]').click();
+  await page.locator('#multi-actions [data-clones=all]').click();
   await page.locator('#duplicate-selection-btn').click();
   await page.waitForFunction(n => window.meter.frames.at(-1)?.instances > n, REFERENCE + 120);
   await page.locator('#undo-btn').click();
@@ -361,7 +362,7 @@ test('orbit, colour, effects, play and carving at 500k points', async ({ page })
   await page.keyboard.press('Tab');
   await page.waitForFunction(n => window.meter.frames.at(-1)?.instances >= n, REFERENCE);
   await expect(counter).toHaveText(total);
-  await page.locator('#settings-btn').click();
+  await openSettings(page);
   await page.locator('#camera-settings summary').click();
   await page.locator('#reset-view-btn').click();
   await page.locator('#mode-sculpt-btn').click();

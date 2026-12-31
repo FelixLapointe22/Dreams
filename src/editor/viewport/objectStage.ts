@@ -24,7 +24,7 @@ function softSpot(): THREE.CanvasTexture {
  * the SDF, hit tests, splat budget, project files or exports. */
 export class ObjectStage extends THREE.Group {
   private readonly pedestal = new THREE.Group();
-  private readonly backdrop = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({
+  readonly backdrop = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({
     map: softSpot(), vertexColors: true, transparent: true, opacity: .105, depthWrite: false,
   }));
   private readonly corners = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({
@@ -36,7 +36,7 @@ export class ObjectStage extends THREE.Group {
     this.backdrop.renderOrder = 0;
     this.corners.renderOrder = 6;
     this.pedestal.visible = this.backdrop.visible = this.corners.visible = false;
-    this.add(this.pedestal, this.backdrop, this.corners);
+    this.add(this.pedestal, this.corners);
     const ring = (inner: number, outer: number, y: number, color: number, opacity: number) => {
       const band = new THREE.Mesh(new THREE.RingGeometry(inner, outer, 120), new THREE.MeshBasicMaterial({
         color, opacity, transparent: true, depthWrite: false, side: THREE.DoubleSide,
@@ -151,7 +151,10 @@ export class ObjectStage extends THREE.Group {
   }
 
   override dispose(): void {
+    this.backdrop.removeFromParent();
     this.backdrop.material.map?.dispose();
+    this.backdrop.geometry.dispose();
+    this.backdrop.material.dispose();
     this.traverse(child => {
       if (child instanceof THREE.Mesh || child instanceof THREE.Points || child instanceof THREE.LineSegments) {
         child.geometry.dispose();

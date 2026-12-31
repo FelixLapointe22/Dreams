@@ -75,6 +75,7 @@ export class SceneProject {
   private sequence = 0;
   private revision = 0;
   private savedRevision = 0;
+  get currentRevision(): number { return this.revision; }
   get dirty(): boolean { return this.revision !== this.savedRevision; }
   private past: Snapshot[] = [];
   private future: Snapshot[] = [];
@@ -191,6 +192,8 @@ export class SceneProject {
     this.revision = ++this.sequence;
     this.past.length = this.future.length = 0;
     this.brush.assembly.blueprintId = 'floating-pad';
+    this.brush.assembly.subTool = 'select';
+    this.interaction.selectAfterPlacement = false;
     this.brush.detailLevel = undefined;
     this.brush.sculptureDetail = scene.sculptureDetail;
     this.spawnPoint = [...(scene.spawnPoint ?? [0, 1, .8])];

@@ -1,14 +1,14 @@
-import { openFixture } from '../browser/project.mjs';
+import { openFixture, openGallery, useTablet } from '../browser/project.mjs';
 import { expect, test } from '@playwright/test';
 
 // Leave the original direct-entry benchmark comparable with earlier builds.
 // The optional route exercises the same draws after saving, reopening and resuming.
 async function openBenchmark(page) {
   await openFixture(page);
-  await page.locator('#quick-pencil').tap();
+  await useTablet(page);
   if (process.env.IPAD_GALLERY !== '1') return;
   const gallery = page.locator('#files-dialog');
-  await page.locator('#tablet-files').tap();
+  await openGallery(page);
   await page.locator('#gallery-save').tap();
   await page.locator('#project-name').fill('Reprise avant fusion');
   await page.locator('#save-scene').tap();
@@ -17,7 +17,7 @@ async function openBenchmark(page) {
   await page.locator('#gallery-new').tap();
   await expect(gallery).toBeHidden();
   for (const action of ['Ouvrir', 'Reprendre']) {
-    await page.locator('#tablet-files').tap();
+    await openGallery(page);
     await page.getByRole('button', { name: action + ' Reprise avant fusion', exact: true }).tap();
     await expect(gallery).toBeHidden();
     await expect(page.locator('#project-btn')).toHaveAccessibleName(/Reprise avant fusion/);

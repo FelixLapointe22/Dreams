@@ -1,11 +1,11 @@
 import type { DreamsEditorController } from '../editor/editorController';
 import { DEFAULT_RADIUS, MAX_RADIUS, MIN_RADIUS } from '../editor/tools/brushGeometry';
 import { SPLAT_EFFECTS, SPLAT_PROFILES, type CoatChannels, type DetailLevel, type PrimitiveType } from '../types';
-import { bindSlider, buttons, byId, createCard, decimal, describe, fillTrack, multiplier, percent, pressed, symbol } from './controls';
+import { bindSlider, buttons, byId, createCard, decimal, describe, multiplier, percent, pressed, symbol } from './controls';
 import { bindFinishes } from './finishes';
 import { bindSculptForm } from './sculptForm';
 import { icon, MOVEMENTS } from './icons';
-import { drawThumbnail, thumbnail } from './thumbnails';
+import { drawRadiusSphere, drawThumbnail, thumbnail } from './thumbnails';
 
 function formatWaxMetal(value: number): string {
   if (Math.abs(value) < 0.04) return 'Argile';
@@ -25,10 +25,73 @@ const brushSliders = [
   ['ruffle', 'ruffle', percent],
 ] as const;
 
+/** Native touch and mouse tracking. A touch need not set :active, and the
+ * other hand may still be on the canvas when this finger lifts. */
+function bindRail(rail: HTMLInputElement, signal: AbortSignal) {
+  const min = Number(rail.min);
+  const range = Number(rail.max) - min;
+  let pointer: number | undefined;
+  let dragPen: ((y: number) => void) | undefined;
+  const dismiss = () => {
+    pointer = undefined;
+    dragPen = undefined;
+    rail.removeAttribute('data-adjusting');
+  };
+  rail.onpointerdown = event => {
+    if (event.button !== 0 || pointer !== undefined) return;
+    pointer = event.pointerId;
+    rail.setAttribute('data-adjusting', '');
+    if (event.pointerType !== 'pen') return;
+
+    // Pen compatibility mouse events can stop dragging as soon as the tip
+    // leaves the 6px thumb. Capture the pen itself, using the native stops.
+    event.preventDefault();
+    rail.setPointerCapture(pointer);
+    const style = getComputedStyle(rail);
+    const top = rail.getBoundingClientRect().top;
+    const start = top + parseFloat(style.getPropertyValue('--start'));
+    const end = top + parseFloat(style.getPropertyValue('--end'));
+    const center = end - (end - start) * (rail.valueAsNumber - min) / range;
+    const offset = Math.abs(event.clientY - center) <= 3 ? event.clientY - center : 0;
+    dragPen = y => {
+      const previous = rail.valueAsNumber;
+      rail.valueAsNumber = min + range * (end - y + offset) / (end - start);
+      if (rail.valueAsNumber !== previous) rail.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    dragPen(event.clientY);
+  };
+  rail.onpointermove = event => {
+    if (event.pointerId === pointer) dragPen?.(event.clientY);
+  };
+  const release = (event: PointerEvent) => {
+    if (event.pointerId !== pointer) return;
+    if (event.type === 'pointerup') dragPen?.(event.clientY);
+    dismiss();
+  };
+  window.addEventListener('pointerup', release, { capture: true, signal });
+  window.addEventListener('pointercancel', release, { capture: true, signal });
+  rail.onlostpointercapture = release;
+  window.addEventListener('blur', dismiss, { signal });
+  window.addEventListener('resize', dismiss, { signal });
+  document.addEventListener('visibilitychange', dismiss, { signal });
+
+  return (text: string) => {
+    const fraction = (rail.valueAsNumber - min) / range;
+    rail.setAttribute('aria-valuetext', text);
+    rail.parentElement!.style.setProperty('--fraction', String(fraction));
+    return fraction;
+  };
+}
+
 function bindRadius(editor: DreamsEditorController): () => void {
   const rail = byId('rail-radius', 'input');
+  const updateRail = bindRail(rail, editor.signal);
   const label = byId('radius-btn');
+  const level = byId('radius-level');
+  const readout = byId('radius-readout');
   const feedback = byId('radius-feedback');
+  const clay = feedback.querySelector('img')!;
+  const sphere = feedback.querySelector('canvas')!;
   const field = byId('radius-input', 'input');
   const draw = bindSlider('radius', () => editor.brush.radius, value => editor.setRadius(value), decimal);
   // Give the seven finest steps a quarter of the thumb travel. The default
@@ -78,9 +141,15 @@ function bindRadius(editor: DreamsEditorController): () => void {
       50 + (radius - DEFAULT_RADIUS) * 50 / (MAX_RADIUS - DEFAULT_RADIUS));
     byId('radius-minus', 'button').disabled = radius <= MIN_RADIUS;
     byId('radius-plus', 'button').disabled = radius >= MAX_RADIUS;
-    fillTrack(rail, text);
-    label.textContent = feedback.textContent = text;
-    feedback.style.top = 71 - .62 * rail.valueAsNumber + 'px';
+    const fraction = updateRail(text);
+    level.textContent = readout.textContent = text;
+    // Leave visible room for fine radii and match the 52px reference at 0.46.
+    const diameter = fraction <= .5 ? 8 + 88 * fraction : 52 + 16 * (fraction - .5);
+    feedback.style.setProperty('--size', String(diameter / 52));
+    const { colorHex } = editor.brush;
+    clay.hidden = colorHex !== '#d47c4b';
+    sphere.hidden = !clay.hidden;
+    if (!sphere.hidden) drawRadiusSphere(sphere, colorHex);
     describe(label, 'Régler le rayon · ' + text);
     if (document.activeElement !== field) field.value = text;
   };
@@ -88,9 +157,11 @@ function bindRadius(editor: DreamsEditorController): () => void {
 
 function bindPressure(editor: DreamsEditorController): () => void {
   const rail = byId('rail-pressure', 'input');
+  const updateRail = bindRail(rail, editor.signal);
   const button = byId('pressure-btn');
-  const level = byId('pressure-level');
-  const feedback = byId('pressure-feedback');
+  const level = byId('pressure-number');
+  const readout = byId('pressure-readout');
+  const segments = byId('pressure-feedback').querySelectorAll('i');
   const tip = byId('pressure-tip');
   const draw = bindSlider('pressure', () => editor.brush.sculptPressure, value => editor.setSculptPressure(value), percent);
   rail.oninput = () => editor.setSculptPressure(rail.valueAsNumber);
@@ -103,18 +174,23 @@ function bindPressure(editor: DreamsEditorController): () => void {
     const current = Math.round(value * 100);
     if (shown === current) return;
     shown = current;
-    level.textContent = percent(value);
+    level.textContent = String(current);
   };
   return () => {
     draw();
     const { sculptPressure } = editor.brush;
     const text = percent(sculptPressure);
     rail.value = String(sculptPressure);
-    fillTrack(rail, text);
+    updateRail(text);
     describe(button, 'Régler la pression · ' + text);
     if (!editor.drawing && !editor.pendingPlacement) show(sculptPressure);
-    feedback.textContent = 'Pression · ' + text;
-    feedback.style.top = 71 - 62 * (sculptPressure - .1) / .9 + 'px';
+    if (readout.textContent !== text) {
+      readout.textContent = text;
+      const amount = Math.round(sculptPressure * 100);
+      segments.forEach((segment, i) => {
+        segment.style.setProperty('--fill', Math.max(0, Math.min(100, (amount - i * 10) * 10)) + '%');
+      });
+    }
     tip.textContent = 'Sur une surface, la pression règle le relief ou la profondeur à largeur constante. Dans le vide, elle règle la taille de la forme.' +
       (editor.interaction.constantRadius ? '' : ' Le curseur fixe le maximum au Pencil.');
   };

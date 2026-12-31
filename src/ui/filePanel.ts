@@ -1,3 +1,4 @@
+import { BLANK_STUDIO } from '../editor/presets';
 import { iPadApp } from './platform';
 import { CreationLibrary, type CreationEntry } from '../io/creationLibrary';
 import { runFileTask } from '../io/fileTasks';
@@ -72,6 +73,11 @@ export class FilePanel {
       }
     }
     this.button.onclick = () => this.open();
+    byId('project-new').onclick = () => {
+      if (this.busy || !editor.canManageFiles) return;
+      this.beforeOpen();
+      void this.openPreset(BLANK_STUDIO);
+    };
     for (const id of ['save', 'remix', 'import', 'export'] as const) {
       byId('project-' + id).onclick = () => {
         if (id !== 'save' || this.localId !== editor.genealogy.id) return this.open(id);
@@ -97,9 +103,10 @@ export class FilePanel {
       if (this.dialog.open) return;
       this.gallery.clear();
       this.editor.setGalleryVisible(false);
-      if (!this.editor.signal.aborted) {
-        const folder = byId('tablet-files');
-        (folder.hidden ? byId('project-btn') : folder).focus({ preventScroll: true });
+      // The close event is queued. Keep focus if the next gesture already
+      // reached a control, such as a brush slider or the observation tab.
+      if (!this.editor.signal.aborted && document.activeElement === document.body) {
+        byId('project-btn').focus({ preventScroll: true });
       }
     };
     byId('save-scene').onclick = () => this.run('Enregistrement…', () => this.save(false));
@@ -120,6 +127,10 @@ export class FilePanel {
     };
     window.addEventListener('keydown', e => {
       if (!e.metaKey && !e.ctrlKey) return;
+      if (editor.interfaceHidden) {
+        if (e.code === 'KeyO' || e.code === 'KeyS') e.preventDefault();
+        return;
+      }
       if (e.code === 'KeyO' && !document.querySelector('dialog[open]')) {
         e.preventDefault();
         this.open();
@@ -293,7 +304,7 @@ export class FilePanel {
 
   async openPreset(scene: ScenePreset): Promise<void> {
     if (!this.editor.canManageFiles || !await this.confirmReplace()) {
-      if (this.dialog.open) this.message('Ouverture annulée.');
+      if (this.dialog.open && !this.status.classList.contains('file-error')) this.message('Ouverture annulée.');
       return;
     }
     this.beforeOpen();

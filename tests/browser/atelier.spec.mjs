@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { openFixture, download, exportProject, openFiles, loadSculptedStudio } from './project.mjs';
+import { download, exportProject, loadSculptedStudio, openFiles, openFixture, openSettings, selectObject, useTablet } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 
@@ -24,10 +24,10 @@ test('iPad shell matches the planche and reflows without clipping or collisions'
   const dock = page.locator('#editor-mode-nav');
   const rail = page.locator('#palette');
   const targets = [
-    ['#project-btn', 32, 29, 200, 36], ['#history', 244, 29, 88, 36],
-    ['#settings-btn', 998, 27, 44, 40], ['#possess-play-btn', 1058, 29, 104, 36],
+    ['#project-btn', 32, 27, 200, 44], ['#history', 232, 27, 88, 44],
+    ['#settings-btn', 998, 27, 44, 44], ['#possess-play-btn', 1058, 27, 104, 44],
     ['#editor-mode-nav', 341, 729, 512, 68], ['#palette', 34, 136, 54, 512],
-    ['#detail-brush', 34, 312, 54, 44], ['#rail-radius', 39, 356, 44, 80], ['#rail-pressure', 39, 480, 44, 80],
+    ['#detail-brush', 34, 312, 54, 44], ['#rail-radius', 34, 360, 54, 78], ['#rail-pressure', 34, 482, 54, 78],
   ];
   for (const [id, x, y, width, height] of targets) {
     const box = await page.locator(id).boundingBox();
@@ -38,8 +38,9 @@ test('iPad shell matches the planche and reflows without clipping or collisions'
   }
   await page.mouse.move(721, 416);
   await page.screenshot({ path: info.outputPath('atelier-paysage.png'), animations: 'disabled' });
-  await page.locator('#settings-btn').tap();
+  await openSettings(page);
   await page.locator('[data-side=right]').tap();
+  await expect(rail).toBeHidden();
   await closeSheet(page);
   await expect(rail).toHaveCSS('right', '34px');
   for (const [width, height] of [[1024,768],[834,1194],[768,1024],[600,800],[480,744],[390,844],[320,568],[844,390]]) {
@@ -105,8 +106,13 @@ test('six modes, quick pickers, long press, precise size, escape and a single sh
     paint: 'Peindre', coat: 'Teinter', effects: 'Animer', assembly: 'Objets', logic: 'Logique', sculpt: 'Modeler',
   })) {
     await mode(page, id).tap();
-    await expect(page.locator('#palette')).toHaveAccessibleName('Palette · ' + label);
-    await expect(page.locator('[data-rail]:visible')).toHaveCount(1);
+    if (id === 'assembly') {
+      await expect(page.locator('#palette')).toBeHidden();
+      await expect(page.locator('#object-dock')).toBeVisible();
+    } else {
+      await expect(page.locator('#palette')).toHaveAccessibleName('Palette · ' + label);
+      await expect(page.locator('[data-rail]:visible')).toHaveCount(1);
+    }
     await expect(sheet).toBeHidden();
     await mode(page, id).tap();
     await expect(page.locator('#sheet-title')).toHaveText(label);
@@ -159,7 +165,7 @@ test('the 1× workbench exports finer sculpture, with the old grid at 0.40× and
 
 test('sky and precision are undoable. Guides, mixer, pigment and tool settings are not edits', async ({ page }) => {
   const original = await exportProject(page);
-  await page.locator('#settings-btn').tap();
+  await openSettings(page);
   await page.locator('#guide-menu summary').tap();
   await page.locator('#guide-mirror-btn').tap();
   await page.locator('#guide-kaleido-btn').tap();
@@ -289,9 +295,7 @@ test('place a two-point series, select by name and edit a single clone without t
   await page.locator('#undo-btn').tap();
   expect(await exportProject(page)).toEqual(original);
   await page.locator('#redo-btn').tap();
-  await page.locator('#asm-tool-select').tap();
-  await page.locator('#asm-settings').tap();
-  await page.locator('#clone-select').selectOption(placed.clones.at(-2).id);
+  await selectObject(page, placed.clones.at(-2).id);
   await page.locator('#clone-tag').fill('Lumière du soir');
   await page.locator('[data-axis=Y]').fill('2.35');
   await page.locator('[data-axis=Y]').blur();
@@ -309,7 +313,10 @@ test('place a two-point series, select by name and edit a single clone without t
 async function bridge(page, repeated = false) {
   await loadSculptedStudio(page);
   await mode(page, 'assembly').tap();
-  if (repeated) await page.locator('#asm-tool-stamp').tap();
+  if (repeated) {
+    await page.locator('#catalog-btn').tap();
+    await page.locator('#asm-tool-stamp').tap();
+  }
   else {
     await page.locator('#catalog-btn').tap();
     await page.locator('#bp-floating-pad-btn').tap();
@@ -328,7 +335,7 @@ async function bridge(page, repeated = false) {
     await expect(page.locator('#asm-tool-stamp')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#select-series-btn').tap();
   }
-  await expect(page.locator('#multi-list-btn')).toHaveText('6 objets');
+  await expect(page.locator('#object-title')).toHaveText('6 objets');
   await expect(page.locator('#asm-tool-multi')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#selection-marks .selection-ticks')).toHaveAttribute('d', /^(M[^M]+){6}$/);
   await expect(page.locator('#rotate-handle')).toBeVisible();
@@ -352,7 +359,7 @@ function translation(before, after, first = 0) {
 test('move a bridge of six by touch, then five, preserving the curve and one undo per gesture', { tag: '@cdp' }, async ({ page }, info) => {
   const original = await bridge(page);
   expect(original.clones).toHaveLength(6);
-  const count = page.locator('#multi-list-btn');
+  const count = page.locator('#object-title');
   const touch = await touches(page);
   const drag = async (preview = false) => {
     const marks = page.locator('.selection-dots');
@@ -407,10 +414,10 @@ test('move a bridge of six by touch, then five, preserving the curve and one und
 
 test('recover repeated placement, refine from the list and return to single-object editing', async ({ page }, info) => {
   const placed = await bridge(page, true);
-  const count = page.locator('#multi-list-btn');
-  await page.locator('#object-dock [data-clones=none]').tap();
-  await expect(count).toHaveText('Liste');
-  await count.tap();
+  const count = page.locator('#object-title');
+  await page.locator('#multi-actions [data-clones=none]').tap();
+  await expect(count).toHaveText('0 objet');
+  await page.locator('#multi-list-btn').tap();
   const checks = page.locator('#clone-list input');
   await expect(checks).toHaveCount(6);
   await page.locator('#multi-options [data-clones=all]').tap();
@@ -422,7 +429,7 @@ test('recover repeated placement, refine from the list and return to single-obje
   await page.screenshot({ path: info.outputPath('pont-liste.png'), animations: 'disabled' });
   await closeSheet(page);
   await expect(count).toHaveText('5 objets');
-  await page.locator('#object-dock [data-clones=none]').tap();
+  await page.locator('#multi-actions [data-clones=none]').tap();
   await page.touchscreen.tap(300, 405);
   await expect(count).toHaveText('1 objet');
   await page.locator('#leave-multi-btn').tap();
@@ -436,14 +443,14 @@ test('recover repeated placement, refine from the list and return to single-obje
 
 test('Shift-click toggles without dragging, fast release moves the selection and Shift-drag keeps the view plane', { tag: '@cdp' }, async ({ page }) => {
   const placed = await bridge(page);
-  await page.locator('#asm-tool-select').click();
+  await page.locator('#asm-tool-multi').click();
   await page.mouse.click(300, 405);
   await page.keyboard.down('Shift');
   await page.mouse.click(890, 405);
   await page.keyboard.up('Shift');
-  await expect(page.locator('#multi-list-btn')).toHaveText('2 objets');
+  await expect(page.locator('#object-title')).toHaveText('2 objets');
   await page.keyboard.press('Control+a');
-  await expect(page.locator('#multi-list-btn')).toHaveText('6 objets');
+  await expect(page.locator('#object-title')).toHaveText('6 objets');
   const device = await page.context().newCDPSession(page);
   await device.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 300, y: 405, button: 'left', buttons: 1 });
   await device.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 350, y: 445, button: 'left', buttons: 0 });
@@ -459,27 +466,27 @@ test('Shift-click toggles without dragging, fast release moves the selection and
   const view = translation(placed, await exportProject(page));
   expect(Math.abs(view[1])).toBeGreaterThan(.1);
   await page.keyboard.press('Escape');
-  await expect(page.locator('#asm-tool-select')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#asm-tool-multi')).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('multiple selection stays compact, excludes the scenery and disappears during play', async ({ page }, info) => {
   const initial = await exportProject(page);
   await mode(page, 'assembly').tap();
   await page.locator('#asm-tool-multi').tap();
-  await page.locator('#object-dock [data-clones=all]').tap();
-  const count = page.locator('#multi-list-btn');
+  await page.locator('#multi-actions [data-clones=all]').tap();
+  const count = page.locator('#object-title');
   await expect(count).toHaveText(initial.clones.length + ' objets');
   await expect(page.locator('#undo-btn')).toBeDisabled();
   await expect(page.locator('#selection-marks')).toBeVisible();
   await openFiles(page);
   const selected = await download(page, 'splat');
   await page.locator('#close-files').tap();
-  await page.locator('#object-dock [data-clones=none]').tap();
+  await page.locator('#multi-actions [data-clones=none]').tap();
   await openFiles(page);
   const unselected = await download(page, 'splat');
   await page.locator('#close-files').tap();
   expect(selected.equals(unselected)).toBe(true);
-  await page.locator('#object-dock [data-clones=all]').tap();
+  await page.locator('#multi-actions [data-clones=all]').tap();
   await page.locator('#possess-play-btn').tap();
   await expect(page.locator('#selection-marks')).toBeHidden();
   await expect(page.locator('#object-dock')).toBeHidden();
@@ -487,12 +494,12 @@ test('multiple selection stays compact, excludes the scenery and disappears duri
   await expect(count).toBeVisible();
   for (const [width, height] of [[1194,834], [834,1194], [1024,768], [390,844], [320,568], [320,520], [844,390]]) {
     await page.setViewportSize({ width, height });
-    const palette = await page.locator('#palette').boundingBox();
+    await expect(page.locator('#palette')).toBeHidden();
     const dock = await page.locator('#object-dock').boundingBox();
     expect(dock.x).toBeGreaterThanOrEqual(0);
     expect(dock.x + dock.width).toBeLessThanOrEqual(width);
-    expect(palette.y + palette.height <= dock.y || palette.x + palette.width <= dock.x).toBe(true);
-    await count.tap();
+    expect(dock.y + dock.height).toBeLessThanOrEqual((await page.locator('#editor-mode-nav').boundingBox()).y);
+    await page.locator('#multi-list-btn').tap();
     await expect(page.locator('#clone-list input:checked')).toHaveCount(initial.clones.length);
     expect(await page.locator('#sheet-body').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await closeSheet(page);
@@ -536,7 +543,7 @@ test('the gadget palette adds a timer, wires a destination, tests and records a 
   await page.locator('#logic-record-btn').tap();
   await expect(page.locator('#project-btn')).toBeDisabled();
   await expect(mode(page, 'paint')).toBeDisabled();
-  await page.locator('#settings-btn').tap();
+  await openSettings(page);
   await page.locator('#toggle-atmo-btn').tap();
   await page.locator('[data-theme=dawn]').tap();
   await closeSheet(page);
@@ -550,7 +557,7 @@ test('the gadget palette adds a timer, wires a destination, tests and records a 
 
 test('play supports simultaneous joystick, camera and jump, pause, respawn and return', { tag: '@cdp' }, async ({ page }, info) => {
   const before = await exportProject(page);
-  await page.locator('#quick-pencil').tap();
+  await useTablet(page);
   await page.locator('#possess-play-btn').tap();
   await expect(page.locator('#editor-mode-nav')).toBeHidden();
   await expect(page.locator('#palette')).toBeHidden();
@@ -582,13 +589,14 @@ test('play supports simultaneous joystick, camera and jump, pause, respawn and r
 test('changing demos offers cancel, save and discard, with a recoverable local copy', async ({ page }) => {
   await page.touchscreen.tap(...clayPoint);
   const edited = await exportProject(page);
-  const preset = page.locator('#preset-select');
+  const start = page.locator('#project-new');
   const decision = page.locator('#decision-dialog');
   await page.locator('#project-btn').tap();
-  await preset.selectOption('scene-vierge');
+  await start.tap();
   await decision.getByText('Annuler').tap();
-  await expect(preset).toHaveValue('');
-  await preset.selectOption('scene-vierge');
+  await expect(page.locator('#undo-btn')).toBeEnabled();
+  await page.locator('#project-btn').tap();
+  await start.tap();
   await decision.getByText('Enregistrer et continuer').tap();
   await expect(page.locator('#project-btn')).toHaveAccessibleName(/vide/);
   await openFiles(page);
@@ -599,7 +607,7 @@ test('changing demos offers cancel, save and discard, with a recoverable local c
   expect(await exportProject(page)).toEqual(edited);
   await page.touchscreen.tap(...clayPoint);
   await page.locator('#project-btn').tap();
-  await preset.selectOption('scene-vierge');
+  await start.tap();
   await decision.getByText('Continuer sans enregistrer').tap();
   await openFiles(page);
   await row.locator('.more-card').tap();
@@ -633,8 +641,10 @@ test('the Pencil owns its stroke while a palm and the size slider are active', {
   await pen('Moved', 664);
   await pen('Released', 664);
   await expect(page.locator('#touch-mode')).toBeHidden();
+  await page.locator('#settings-btn').tap();
   await expect(page.locator('#spawn-btn')).toBeEnabled();
   await expect(page.locator('#fly-btn')).toBeEnabled();
+  await page.locator('#settings-btn').tap();
   const drawing = await exportProject(page);
   const dabs = drawing.sculptEdits.slice(original.sculptEdits.length);
   expect(dabs.length).toBeGreaterThanOrEqual(2);
@@ -648,7 +658,7 @@ test('the Pencil owns its stroke while a palm and the size slider are active', {
   await touch('Move', [705, 425]);
   await touch('End');
   expect(await exportProject(page)).toEqual(original);
-  await page.locator('#settings-btn').tap();
+  await openSettings(page);
   await page.locator('#camera-settings summary').tap();
   await page.locator('[data-pen=fixed]').tap();
   await page.locator('#reset-view-btn').tap();
@@ -669,7 +679,7 @@ test('an orientation change drops a provisional stroke and keyboard navigation w
   await touch('End');
   await expect(page.locator('#undo-btn')).toBeDisabled();
   expect(await exportProject(page)).toEqual(original);
-  await page.locator('#settings-btn').click();
+  await openSettings(page);
   await expect(page.locator('#close-sheet')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#toggle-sidebar-btn')).toBeFocused();
@@ -689,9 +699,7 @@ test('deleting a target or a wired gadget requires confirmation and undo restore
   const mover = original.logic.gadgets.find(g => g.kind === 'mover');
   const modal = page.locator('#decision-dialog');
   await mode(page, 'assembly').tap();
-  await page.locator('#asm-tool-select').tap();
-  await page.locator('#asm-settings').tap();
-  await page.locator('#clone-select').selectOption(mover.cloneId);
+  await selectObject(page, mover.cloneId);
   const deletion = page.locator('#delete-clone-btn');
   await deletion.tap();
   await expect(modal).toContainText(/gadget/);
@@ -732,6 +740,8 @@ test('every inspector and picker fits a narrow window without sideways scrolling
   for (const control of ['project', 'settings', 'radius', 'color']) {
     await page.locator('#' + control + '-btn').tap();
     if (control === 'settings') {
+      await inspect('quickSettings');
+      await openSettings(page);
       for (const id of ['camera-settings', 'guide-menu', 'controls-hint', 'thermometer-hud']) {
         await page.locator('#' + id + ' summary').tap();
       }
@@ -744,6 +754,10 @@ test('every inspector and picker fits a narrow window without sideways scrolling
     await mode(page, name).tap();
     if (name === 'logic') await page.locator('#logic-selection').selectOption({ index: 1 });
     await inspect(name);
+    if (name === 'assembly') {
+      await page.locator('#multi-list-btn').tap();
+      await inspect('tree');
+    }
     if (picker) {
       await page.locator('#' + picker + '-btn').tap();
       await inspect(picker);
@@ -913,7 +927,7 @@ test('an imported copy cannot replace a local project silently, and deleted loca
   await expect(page.locator('#file-status')).toContainText('reste à enregistrer');
   await page.locator('#close-files').click();
   await page.locator('#project-btn').click();
-  await page.locator('#preset-select').selectOption('scene-vierge');
+  await page.locator('#project-new').click();
   await modal.getByText('Enregistrer et continuer').click();
   await expect(page.locator('#project-btn')).toHaveAccessibleName(/vide/);
   await openFiles(page);
@@ -921,4 +935,77 @@ test('an imported copy cannot replace a local project silently, and deleted loca
   await row.filter({ hasText: 'Remix' }).locator('.open-card').click();
   await expect(page.locator('#files-dialog')).toBeHidden();
   expect(await exportProject(page)).toEqual(remix);
+});
+
+test('top menus switch in one tap, dismiss without painting, and restore keyboard focus', async ({ page }, info) => {
+  const project = page.locator('#project-btn');
+  const settings = page.locator('#settings-btn');
+  const panel = page.locator('#studio-sidebar');
+  await page.locator('[data-finger=draw]').tap();
+  await project.press('Enter');
+  await expect(page.locator('#project-new')).toBeFocused();
+  await expect(panel.locator('.command-menu:visible button')).toHaveText([
+    'Nouveau projet', 'Ouvrir la galerie', 'Enregistrer', 'Créer un remix', 'Importer', 'Exporter',
+  ]);
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#files-btn')).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.locator('#project-new')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(project).toBeFocused();
+  await project.tap();
+  await expect(page.locator('#palette')).toBeHidden();
+  await page.screenshot({ path: info.outputPath('menu-projet.png'), animations: 'disabled' });
+  await settings.tap();
+  await expect(project).toHaveAttribute('aria-expanded', 'false');
+  await expect(settings).toHaveAttribute('aria-expanded', 'true');
+  await page.screenshot({ path: info.outputPath('reglages-rapides.png'), animations: 'disabled' });
+  await page.touchscreen.tap(...clayPoint);
+  await expect(panel).toBeHidden();
+  await expect(page.locator('#undo-btn')).toBeDisabled();
+  await settings.press('Enter');
+  await expect(page.locator('#quick-reset')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeFocused();
+  await page.touchscreen.tap(...clayPoint);
+  await expect(page.locator('#undo-btn')).toBeEnabled();
+  await project.tap();
+  await expect(page.locator('#project-state')).toHaveText('Modifications non enregistrées');
+});
+
+test('saving a remix from the project menu keeps the original intact and a long title accessible', async ({ page }) => {
+  const title = 'La pyramide du Soleil sur les rives du Nil au lever du jour';
+  const project = page.locator('#project-btn');
+  await project.tap();
+  await page.locator('#project-save').tap();
+  await page.locator('#project-name').fill(title);
+  await page.locator('#save-scene').tap();
+  await expect(page.locator('#file-status')).toContainText('Création enregistrée');
+  const original = JSON.parse(await download(page, 'json'));
+  await page.locator('#close-files').tap();
+  await project.tap();
+  await page.locator('#project-remix').tap();
+  await page.locator('#remix-scene').tap();
+  await expect(page.locator('#file-status')).toContainText('Remix enregistré');
+  await page.locator('#close-files').tap();
+  await page.mouse.click(...clayPoint);
+  await project.tap();
+  await page.locator('#project-save').tap();
+  await expect(page.locator('#files-dialog')).toBeHidden();
+  await expect(project).not.toHaveClass(/dirty/);
+  await expect(project).toHaveAccessibleName('Projet · ' + title + ' · Remix');
+  await project.tap();
+  for (const [width, height] of [[834, 1194], [390, 844], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('#sheet-title')).toBeVisible();
+    await expect(page.locator('#sheet-title')).toHaveText(title + ' · Remix');
+    const sheet = await page.locator('#studio-sidebar').boundingBox();
+    expect(sheet.y + sheet.height).toBeLessThanOrEqual(height);
+    expect(sheet.x + sheet.width).toBeLessThanOrEqual(width);
+  }
+  await page.locator('#files-btn').tap();
+  await expect(page.locator('.creation-row strong')).toHaveCount(2);
+  await page.locator('.creation-row').filter({ has: page.getByText(title, { exact: true }) }).locator('.open-card').tap();
+  await expect(page.locator('#files-dialog')).toBeHidden();
+  expect(await exportProject(page)).toEqual(original);
 });

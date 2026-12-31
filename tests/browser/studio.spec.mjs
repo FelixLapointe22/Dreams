@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openFixture, download, exportProject, openFiles } from './project.mjs';
+import { download, exportProject, openFiles, openFixture, openSettings } from './project.mjs';
 
 // Exercise the production bundle through its public controls, including workers and IndexedDB.
 test.beforeEach(async ({ page }) => {
@@ -168,9 +168,12 @@ test('holding the brush with tiny pointer movements creates a single dab', async
 
 test('tint and animation change the surface without consuming extra scene space', async ({ page }) => {
   const scene = await exportProject(page);
-  await page.locator('#settings-btn').click();
+  await openSettings(page);
   await page.locator('#thermometer-hud summary').click();
   const count = page.locator('#stat-splats');
+  // Wait for the actual fixture. The previous empty studio also has a
+  // valid point count while the first projection runs in the worker.
+  await expect(page.locator('#stat-splat-split')).toHaveText(/^[1-9][\d\s]* de sculpture · [1-9][\d\s]* de peinture$/);
   await expect(count).toHaveText(/^[\d\s]+ splats$/);
   const before = await count.textContent();
   for (const [mode, tool] of [['coat', '#swatch-btn-5'], ['effects', '#effect-flow-btn']]) {

@@ -17,12 +17,8 @@
   #studio-sidebar:not(.top) { top: auto; margin: 0; }
   #studio-message, #action-banner, #drop-hint { max-width: calc(100% - var(--left) - var(--right)); }
 }
-@media (max-width: 630px) {
-  #studio-topbar #touch-mode { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); }
-  #app:has(#touch-mode:not([hidden])) #studio-sidebar:not(.top) { --sheet-top: calc(var(--top) + 100px); }
-}
 @media (max-width: 559px) {
-  #studio-topbar #project-btn { width: 44px; height: 40px; }
+  #studio-topbar #project-btn { width: 44px; }
   #project-btn span, #project-btn svg:last-child { display: none; }
   #possess-play-btn, #unpossess-btn { width: 84px; font-size: 14px; gap: 3px; }
   #editor-mode-nav { width: min(100% - 14px, 492px); gap: 0; padding: 4px 2px; border-radius: 18px; }

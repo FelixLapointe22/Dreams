@@ -38,10 +38,37 @@ function meridians(pivot: Vector2, radius: number, orientation: Quaternion): str
   return path;
 }
 
+/** Trace the two edges of each projected piece in horizontal strips.
+ * The shared SVG mask removes seams between pieces of the same selection. */
+function silhouette(points: number[], box: Box2, width: number, height: number): string {
+  if (box.isEmpty() || box.min.x > 1 || box.max.x < -1 || box.min.y > 1 || box.max.y < -1) return '';
+  const top = (1 - box.max.y) * height / 2;
+  const step = Math.max(4, (box.max.y - box.min.y) * height / 80);
+  const edges: { left: number; right: number; y: number }[] = [];
+  for (let i = 0; i < points.length; i += 2) {
+    const x = Math.round((1 + points[i]) * width / 2);
+    const y = (1 - points[i + 1]) * height / 2;
+    const k = Math.round((y - top) / step);
+    const edge = edges[k] ??= { left: x, right: x, y: Math.round(top + k * step) };
+    edge.left = Math.min(x, edge.left);
+    edge.right = Math.max(x, edge.right);
+  }
+  let left = '', right = '';
+  for (const e of edges) {
+    if (!e) continue;
+    left += e.left + ' ' + e.y + ' ';
+    right = e.right + ' ' + e.y + ' ' + right;
+  }
+  return 'M' + left + right + 'Z';
+}
+
 /** The guides live in CSS pixels. They follow the projected object in the
  * viewport, never entering a project, a thumbnail or the game renderer. */
 export class TransformHandles {
   readonly root = document.getElementById('object-handles')!;
+  private readonly card = document.getElementById('object-card')!;
+  private readonly outline = document.getElementById('selection-contour')!;
+  private readonly shape = document.getElementById('selection-shape')!;
   private readonly marks = document.getElementById('selection-marks')!;
   private readonly dots = this.marks.querySelector('.selection-dots')!;
   private readonly ticks = this.marks.querySelector('.selection-ticks')!;
@@ -172,11 +199,13 @@ export class TransformHandles {
 
   sync(): void {
     const { editor, root, drag } = this;
+    if (editor.interfaceHidden) return;
     const { brush, objects, assembly, camera } = editor;
     if (this.scaleLock && (assembly.selectedCloneId !== this.scaleLock.id || brush.assembly.subTool !== 'select')) {
       this.scaleLock = undefined;
     }
     const placement = editor.pendingPlacement;
+    if (placement && !this.outline.hasAttribute('hidden')) this.outline.setAttribute('hidden', '');
     if (placement?.kind === 'imprint' && this.sheet.hidden && !editor.navigation.active) {
       this.marks.hidden = true;
       this.last = undefined;
@@ -213,11 +242,14 @@ export class TransformHandles {
         this.projection.multiply(this.motion.setPosition(move.delta));
       }
     }
+    const unobstructed = this.sheet.hidden || this.sheet.dataset.page === 'tree' || this.sheet.dataset.page === 'move';
     const count = assembly.selection.ids.size;
+    this.outline.toggleAttribute('hidden', !visible || !count || count > 48);
     if (visible && count && (assembly.selection.multiple || count > 1)) {
       const updated = this.syncMarks();
       this.last = undefined;
-      if (count < 2 || !this.sheet.hidden) root.hidden = true;
+      if (updated && unobstructed) this.placeCard(this.bounds);
+      if (count < 2 || !unobstructed) root.hidden = true;
       else if (updated || root.hidden || drag) {
         if (!drag) root.hidden = !this.layout(this.bounds, this.center);
         if (!root.hidden) this.draw();
@@ -225,7 +257,7 @@ export class TransformHandles {
       return;
     }
     if (!this.marks.hidden) this.marks.hidden = true;
-    const clone = visible && this.sheet.hidden && assembly.getSelectedClone();
+    const clone = visible && assembly.getSelectedClone();
     if (!clone) {
       if (!root.hidden) root.hidden = true;
       this.last = undefined;
@@ -238,7 +270,11 @@ export class TransformHandles {
     this.matrix.copy(this.projection);
     if (!drag) {
       this.last = { ...clone, position: [...clone.position] };
-      root.hidden = !this.layout(assembly.screenBounds(clone, this.matrix));
+      const points: number[] = [];
+      const box = assembly.screenBounds(clone, this.matrix, 1800, points);
+      this.shape.setAttribute('d', silhouette(points, box, root.parentElement!.clientWidth, root.parentElement!.clientHeight));
+      this.placeCard(box);
+      root.hidden = !unobstructed || !this.layout(box);
     }
     if (!root.hidden) this.draw();
   }
@@ -255,12 +291,15 @@ export class TransformHandles {
     const { ids } = assembly.selection;
     const dense = ids.size > 48;
     this.marks.classList.toggle('dense', dense);
-    let dots = '', ticks = '';
+    this.marks.classList.toggle('single', !dense && !assembly.selection.multiple);
+    let dots = '', ticks = '', outline = '';
     const members = assembly.selectedClones;
     this.bounds.makeEmpty();
     this.center.copy(selectionCenter(members)).applyMatrix4(this.matrix);
     for (const clone of members) {
-      const box = assembly.screenBounds(clone, this.matrix, 96);
+      const points = dense ? undefined : [];
+      const box = assembly.screenBounds(clone, this.matrix, dense ? 96 : Math.min(1400, Math.ceil(6000 / ids.size)), points);
+      if (points) outline += silhouette(points, box, width, height);
       if (box.isEmpty()) continue;
       this.bounds.union(box);
       const x = Math.round((2 + box.min.x + box.max.x) * width / 4);
@@ -272,9 +311,32 @@ export class TransformHandles {
       dots += `M${x - r} ${y}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${r} 0 1 0 ${-r * 2} 0Z`;
       if (!small) ticks += `M${x - 4} ${y}l3 3 5-6`;
     }
+    this.shape.setAttribute('d', outline);
     this.dots.setAttribute('d', dots);
     this.ticks.setAttribute('d', ticks);
     return true;
+  }
+
+  /** Reuse the projected bounds used by the grips, including during orbit. */
+  private placeCard(box: Box2): void {
+    const { card } = this;
+    if (card.hidden || !card.offsetWidth) return;
+    const { clientWidth: width, clientHeight: height } = card.parentElement!;
+    const panel = this.sheet.getBoundingClientRect();
+    const dock = document.getElementById('object-dock')!.getBoundingClientRect();
+    const top = Math.max(document.getElementById('studio-topbar')!.getBoundingClientRect().bottom,
+      document.getElementById('touch-mode')!.getBoundingClientRect().bottom,
+      document.getElementById('scope-context')!.getBoundingClientRect().bottom) + 12;
+    const bottom = dock.top - card.offsetHeight - 10;
+    const left = panel.width && panel.x < width / 2 ? panel.right + 12 : 16;
+    const right = (panel.width && panel.x >= width / 2 ? panel.left - 12 : width - 16) - card.offsetWidth;
+    const x1 = (box.max.x + 1) * width / 2 + 49;
+    const x0 = (box.min.x + 1) * width / 2 - card.offsetWidth - 28;
+    const side = box.isEmpty() ? '' : x1 <= right && x1 >= left ? 'right' : x0 >= left && x0 <= right ? 'left' : '';
+    const y = (2 - box.min.y - box.max.y) * height / 4 - card.offsetHeight / 2;
+    card.dataset.side = side;
+    card.style.left = Math.round(side === 'right' ? x1 : side === 'left' ? x0 : right) + 'px';
+    card.style.top = Math.round(side ? clamp(y, Math.min(top, bottom), bottom) : bottom) + 'px';
   }
 
   private layout(box: Box2, center?: Vector3): boolean {
@@ -285,10 +347,10 @@ export class TransformHandles {
     const y0 = (1 - box.max.y) * height / 2, y1 = (1 - box.min.y) * height / 2;
     if (x0 >= width || x1 <= 0 || y0 >= height || y1 <= 0) return false;
     const rect = (id: string) => document.getElementById(id)!.getBoundingClientRect();
-    const rail = rect('palette');
+    const rail = !this.sheet.hidden ? rect('studio-sidebar') : rect('palette');
     this.left = margin + (rail.x < width / 2 ? rail.right : 0);
     this.right = (rail.x > width / 2 ? rail.left : width) - margin;
-    this.top = Math.max(rect('studio-topbar').bottom, rect('touch-mode').bottom, rect('scope-exit-btn').bottom) + margin;
+    this.top = Math.max(rect('studio-topbar').bottom, rect('touch-mode').bottom, rect('scope-context').bottom) + margin;
     this.bottom = (rect('object-dock').top || rect('action-banner').top || rect('editor-mode-nav').top || height) - margin;
     if (this.bottom - this.top < 65 || this.right - this.left < 65) return false;
     const cx = center ? (1 + center.x) * width / 2 : (x0 + x1) / 2;

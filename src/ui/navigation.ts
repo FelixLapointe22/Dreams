@@ -156,8 +156,6 @@ export function bindNavigation(editor: DreamsEditorController): () => void {
     app.classList.toggle('navigating', navigation.active);
     app.classList.toggle('placing-start', !!spawn);
     app.classList.toggle('flying', !!flight);
-    byId('nav-quick').hidden = !!editor.objects.draft || editor.puppet.isPossessed;
-    byId('nav-settings').hidden = !!editor.objects.draft;
     // A radius change during a Pencil stroke only refreshes the toolbar on release.
     if (!editor.drawing) {
       const { canFrame, canReturn, quickReturn } = navigation;
@@ -171,7 +169,10 @@ export function bindNavigation(editor: DreamsEditorController): () => void {
         } else button.disabled = button.dataset.frame === 'previous' ? !canReturn : !canFrame;
       }
       const disabled = !navigation.available;
-      for (const button of triggers) button.disabled = disabled;
+      for (const button of triggers) {
+        button.disabled = disabled;
+        button.hidden = !!editor.objects.draft;
+      }
     }
     byId('spawn-panel').hidden = !spawn;
     byId('flight-panel').hidden = !flight;
