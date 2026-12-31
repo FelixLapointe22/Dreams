@@ -1,4 +1,5 @@
 import type { DreamsEditorController } from '../editor/editorController';
+import { pointWarning } from './pointWarning';
 import { byId } from './controls';
 
 /** Fixed-size readouts keep live updates out of the layout and hit-testing
@@ -30,36 +31,42 @@ function setText(element: HTMLElement, value: string): void {
 }
 
 export function bindThermometer(editor: DreamsEditorController): void {
-  const hud = byId('thermometer-hud', 'details');
-  const warning = byId('capacity-warning');
-  const ring = byId('ring-splats');
-  const circumference = 2 * Math.PI * Number(ring.getAttribute('r'));
-  ring.setAttribute('stroke-dasharray', String(circumference));
-  const used = counter('stat-percent');
+  const used = counter('stat-count');
+  const overlay = byId('live-stats');
+  const warning = byId('density-alert');
+  const label = byId('density-label');
+  const advice = byId('density-advice');
+  const values = byId('live-values');
+  const show = byId('show-stats', 'input');
+  let previous: string | null | undefined;
   const splats = byId('stat-splats');
   const split = byId('stat-splat-split');
   const edits = byId('stat-edits');
   const fps = counter('stat-fps');
   const sort = byId('stat-sort');
   const fmt = new Intl.NumberFormat('fr-FR').format;
-  const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 1 }).format;
 
   editor.onStats(stats => {
     const budget = editor.objects.budget;
     const total = budget ? budget.fixed + budget.copies * stats.totalSplats : stats.totalSplats;
-    const ratio = Math.min(1, total / stats.maxSplats);
-    const offset = String(circumference * (1 - ratio));
-    if (ring.getAttribute('stroke-dashoffset') !== offset) ring.setAttribute('stroke-dashoffset', offset);
-    hud.classList.toggle('near-limit', ratio >= 0.9);
-    warning.hidden = ratio < 0.9 || stats.isPlaying;
-    if (!warning.hidden) {
-      const value = ratio === 1 ? 'Pleine' : percent(ratio);
-      if (warning.dataset.compact !== value) warning.dataset.compact = value;
-      setText(warning, ratio === 1 ? 'Scène pleine' : 'Capacité · ' + value);
+    const key = editor.presetId;
+    if (key !== previous) {
+      previous = key;
+      show.checked = key === 'horloge-des-marees' || key === 'port-des-nuages';
     }
-    used(ratio === 1 ? 'Pleine' : percent(ratio));
+    const message = pointWarning(total);
+    // Only announce transitions. Reading FPS changes aloud would make
+    // the warning unusable with VoiceOver.
+    setText(label, message);
+    advice.hidden = !message;
+    const alert = !!message && !stats.isPlaying;
+    overlay.hidden = !show.checked && !alert;
+    warning.hidden = !alert;
+    values.hidden = !show.checked;
+    if (show.checked) setText(values, fmt(total) + ' pts  ·  ' + stats.fps + ' i/s');
+    used(fmt(total));
     fps(stats.fps + ' i/s');
-    setText(splats, fmt(total) + ' / ' + fmt(stats.maxSplats) + ' splats');
+    setText(splats, fmt(total) + ' splats');
     setText(split, budget ? fmt(stats.totalSplats) + ' par exemplaire × ' + fmt(budget.copies)
       : fmt(stats.sculptSplats) + ' de sculpture · ' + fmt(stats.paintSplats) + ' de peinture');
     setText(edits, budget ? fmt(budget.fixed) + ' pour le reste de la scène' : fmt(stats.cloneSplats) + ' pour les objets');

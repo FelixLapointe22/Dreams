@@ -2,7 +2,7 @@ import type { DreamsEditorController } from '../editor/editorController';
 import type { LogicEngine } from '../logic/logicEngine';
 import { ROTATION_FIELDS, SCALE_AXES } from '../types';
 import {
-  PORTS, canConnect, type LogicGadget, type Point3,
+  MAX_LIGHTS, PORTS, canConnect, type LogicGadget, type Point3,
 } from '../logic/logicTypes';
 
 import { pressed } from './controls';
@@ -160,12 +160,16 @@ export class LogicPanel {
     }
 
     const palette = el('div', 'logic-palette');
-    for (const kind of ['trigger', 'timer', 'mover', 'keyframe', 'checkpoint', 'prize', 'sound'] as const) {
+    for (const kind of ['trigger', 'timer', 'mover', 'keyframe', 'checkpoint', 'prize', 'sound', 'light'] as const) {
       const { color, label } = PORTS[kind];
       const btn = button(label, () => {
         logic.beginAdding(kind);
       }, 'logic-tool');
       btn.dataset.gadget = kind;
+      if (kind === 'light' && logic.lights.length >= MAX_LIGHTS) {
+        btn.disabled = true;
+        btn.title = 'Limite de ' + MAX_LIGHTS + ' lumières atteinte';
+      }
       btn.style.setProperty('--gadget-color', color);
       btn.setAttribute('aria-pressed', String(logic.placing === kind));
       btn.insertAdjacentHTML('afterbegin', icon(GADGETS[kind]));
@@ -249,6 +253,9 @@ export class LogicPanel {
       add('Cible', menu(g.cloneId, targets, id => edit(() => g.cloneId = id)));
     }
     switch (g.kind) {
+      case 'light':
+        this.root.append(button('Régler la lumière', () => logic.onEditLight?.()));
+        break;
       case 'trigger': {
         add('Forme', menu(g.shape, { sphere: 'Sphère', box: 'Boîte' }, v => edit(() => g.shape = v)));
         if (g.shape === 'sphere') {

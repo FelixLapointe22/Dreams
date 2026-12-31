@@ -22,6 +22,8 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
   const multiActions = buttons('[data-clones]');
   let checks: HTMLInputElement[] = [];
   const sheet = byId('studio-sidebar');
+  const castShadow = byId('clone-cast-shadow');
+  castShadow.onclick = () => editor.updateSelectedCloneProps({ castShadow: selected()?.castShadow === false ? undefined : false });
   const tag = byId('clone-tag', 'input');
   const axes = Array.from(document.querySelectorAll<HTMLInputElement>('[data-axis]'));
   const actions = buttons('[data-assembly]');
@@ -317,6 +319,7 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
     syncScaleLock();
     reset.disabled = !clone || clone.scale === 1 && SCALE_AXES.every(axis => (clone[axis] ?? 1) === 1) &&
       ROTATION_FIELDS.every(axis => angleDegrees(clone[axis] ?? 0) === 0);
+    pressed(castShadow, clone?.castShadow !== false);
     byId('selected-clone-bar').hidden = !clone;
     byId('transform-options').hidden = !clone && tool.subTool === 'select';
     const name = clone ? selection.selectedOptions[0]?.text ?? 'Objet' : 'Prochain objet';

@@ -75,9 +75,6 @@
 #scan-samples { width: 112px; text-align: right; border: 1px solid var(--border-subtle); appearance: textfield; }
 #scan-samples::-webkit-inner-spin-button { appearance: none; }
 #scan-samples[aria-invalid=true] { border-color: #ffa18c; }
-.scan-capacity { margin: 10px 0 7px; display: flex; height: 6px; border-radius: 6px; overflow: hidden; background: #ffffff26; }
-.scan-capacity i { background: #abb9d1; }
-.scan-capacity b { background: var(--peach); }
 #scan-budget { min-height: 2.72em; }
 #scan-budget.caution, #scan-progress.caution { color: #ffbb9f; }
 #scan-dialog footer {

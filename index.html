@@ -14,10 +14,10 @@
   </head>
   <body>
     <section id="studio-start" class="floating" aria-live="polite">
-      <p>Préparation du jardin…</p>
+      <p>Préparation de la galerie…</p>
       <div id="studio-recovery" hidden>
         <button id="studio-retry" type="button">Réessayer</button>
-        <p id="recovery-status">Recherche des créations enregistrées dans ce navigateur…</p>
+        <p id="recovery-status">Recherche des créations locales…</p>
         <div id="recovery-files"></div>
       </div>
     </section>
@@ -50,11 +50,7 @@
       <header id="studio-topbar" aria-label="Commandes de l’atelier">
         <div class="cluster" id="project-actions">
           <button id="project-btn" aria-describedby="project-state" data-sheet="project" class="floating" aria-expanded="false" aria-controls="studio-sidebar" aria-label="Projet · Jardin des orbes">
-            <svg class="comet" viewBox="0 0 34 34" aria-hidden="true">
-              <path d="M26 2l1 6 5 1-5 2C26 22 12 34 5 28S9 9 22 8Z" fill="#fff"/>
-              <ellipse cx="14" cy="19" rx="11" ry="6.8" transform="rotate(-43 14 19)" fill="#ff9c46"/>
-              <ellipse cx="13" cy="20" rx="6.6" ry="3.2" transform="rotate(-43 13 20)" fill="#fff6db"/>
-            </svg>
+            <svg class="comet" viewBox="0 0 34 34" aria-hidden="true"><use href="#gallery-comet"/></svg>
             <span>Jardin des orbes</span><svg aria-hidden="true"><use href="#chevron"/></svg>
           </button>
           <label id="object-identity" class="floating" hidden>
@@ -71,7 +67,7 @@
           <button data-finger="draw">Créer</button>
           <button data-finger="view">Vue</button>
           <button id="tablet-reset" aria-label="Recentrer la vue" title="Recentrer la vue" hidden><svg aria-hidden="true"><use href="#cadrer"/></svg></button>
-          <button id="tablet-files" aria-label="Fichiers" aria-haspopup="dialog" title="Fichiers et créations" hidden><svg aria-hidden="true"><use href="#dossier"/></svg></button>
+          <button id="tablet-files" aria-label="Galerie" aria-haspopup="dialog" aria-controls="files-dialog" title="Ouvrir la galerie" hidden><svg aria-hidden="true"><use href="#dossier"/></svg></button>
           <button id="quick-pencil" aria-label="Activer le profil Tablette" title="Profil Tablette · Le Pencil crée, le doigt déplace la vue"><svg aria-hidden="true"><use href="#crayon"/></svg><span>Tablette</span></button>
         </div>
         <div class="cluster">
@@ -113,6 +109,13 @@
             <button id="twist-grip" class="tool" aria-label="Glisser pour tordre le ruban" title="Glissez verticalement pendant le trait ou utilisez R et Maj + R" hidden><svg aria-hidden="true"><use href="#torsion"/></svg><span>Tordre</span></button>
             <button id="op-add-btn" data-op="add" aria-label="Ajouter" title="Ajouter" aria-pressed="true"><span class="disc"><svg aria-hidden="true"><use href="#plus"/></svg></span></button>
             <button id="op-sub-btn" data-op="sub" aria-label="Creuser" title="Creuser" aria-pressed="false"><span class="disc"><svg aria-hidden="true"><use href="#moins"/></svg></span></button>
+            <button class="tool" id="detail-brush" data-density="1" aria-label="Détail local"><svg aria-hidden="true"><use href="#densite"/></svg>Détail</button>
+          </div>
+          <div data-rail="detail" hidden>
+            <button class="tool" data-density="1"><svg aria-hidden="true"><use href="#densite"/></svg>Affiner</button>
+            <button class="tool" data-density="-1"><svg aria-hidden="true"><use href="#clairseme"/></svg>Alléger</button>
+            <button class="tool" data-density="0" aria-label="Réinitialiser le détail local"><svg aria-hidden="true"><use href="#retour"/></svg>Réinit.</button>
+            <button class="tool" data-density="off" aria-label="Retour aux volumes"><svg aria-hidden="true"><use href="#chevron"/></svg>Volumes</button>
           </div>
           <div data-rail="paint" hidden>
             <button id="profile-btn" data-sheet="profile" aria-label="Texture"><canvas width="112" height="88" aria-hidden="true"></canvas><svg class="arrow" aria-hidden="true"><use href="#chevron"/></svg></button>
@@ -155,13 +158,28 @@
             <span id="radius-feedback" aria-hidden="true"></span>
           </label>
           <button id="radius-btn" data-sheet="radius" aria-label="Régler le rayon">0,46</button>
+          <div id="pressure-control">
+            <label class="track" title="Pression de sculpture">
+              <input id="rail-pressure" type="range" min="0.1" max="1" step="0.01" value="1" aria-label="Pression de sculpture" aria-orientation="vertical" />
+              <span id="pressure-feedback" aria-hidden="true"></span>
+            </label>
+            <button id="pressure-btn" data-sheet="pressure" aria-label="Régler la pression">
+              <span>Pression</span><strong id="pressure-level">100 %</strong>
+            </button>
+          </div>
           <button id="color-btn" data-sheet="color" aria-label="Couleur"><i></i></button>
         </div>
         <button id="fold-palette" aria-label="Replier la palette" aria-controls="rail-actions rail-brush" aria-expanded="true" hidden><svg aria-hidden="true"><use href="#plier"/></svg></button>
         <button id="compact-tool" data-sheet="tool" aria-label="Réglages de l’outil"><svg aria-hidden="true"><use href="#curseurs"/></svg></button>
       </aside>
 
-      <button id="capacity-warning" class="floating" data-sheet="settings" hidden></button>
+      <div id="live-stats" class="floating" hidden>
+        <span id="density-alert" role="status" hidden>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M9 3a1.14 1.14 0 0 1 2 0l7 12a1.17 1.17 0 0 1-1 1.8H3A1.17 1.17 0 0 1 2 15Z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 7.1v4M10 13.8v.1" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          <span id="density-label"></span>
+        </span>
+        <span id="live-values" hidden></span>
+      </div>
       <section id="spawn-panel" class="navigation-panel" aria-label="Point de départ" hidden>
         <div class="nav-heading floating">
           <svg aria-hidden="true"><use href="#placer"/></svg>Point de départ
@@ -257,6 +275,7 @@
         <button id="new-object-btn" class="object-primary"><svg aria-hidden="true"><use href="#plus"/></svg>Nouvel objet</button>
         <button id="group-shapes-btn" title="Grouper des formes sculptées et des traits de peinture"><svg aria-hidden="true"><use href="#grouper"/></svg>Grouper</button>
         <button id="edit-object-btn" hidden><svg aria-hidden="true"><use href="#crayon"/></svg><span>Modifier</span><small id="linked-count" hidden></small></button>
+        <button id="remove-floor-btn" hidden><svg aria-hidden="true"><use href="#corbeille"/></svg>Retirer le sol</button>
         <button id="duplicate-object-btn" hidden><svg aria-hidden="true"><use href="#dupliquer"/></svg>Dupliquer</button>
         <button id="my-objects-btn" data-sheet="library"><svg aria-hidden="true"><use href="#bibliotheque"/></svg>Mes objets</button>
       </section>
@@ -277,7 +296,7 @@
         <div id="sheet-body">
           <div data-pages="project" class="stack">
             <p id="project-state" role="status"></p>
-            <button id="files-btn" class="row" aria-haspopup="dialog" aria-controls="files-dialog"><svg aria-hidden="true"><use href="#pile"/></svg>Fichiers et créations</button>
+            <button id="files-btn" class="row" aria-haspopup="dialog" aria-controls="files-dialog"><svg aria-hidden="true"><use href="#dossier"/></svg>Ouvrir la galerie</button>
             <div class="segments">
               <button id="project-save">Enregistrer</button>
               <button id="project-remix">Créer un remix</button>
@@ -341,16 +360,16 @@
                     <option value="view">Pencil et caméra</option>
                   </select>
                 </label>
-                <div class="field" id="pen-settings">Taille au Pencil
-                  <div class="segments" role="group" aria-label="Taille au Pencil">
-                    <button data-pen="fixed">Taille fixe</button>
+                <div class="field" id="pen-settings">Réponse du Pencil
+                  <div class="segments" role="group" aria-label="Réponse du Pencil">
+                    <button data-pen="fixed">Fixe</button>
                     <button data-pen="pressure">Pression</button>
                   </div>
                   <label class="slider-field" id="pen-sensitivity">
                     <span>Sensibilité<output id="val-sensitivity" for="slider-sensitivity"></output></span>
                     <input id="slider-sensitivity" type="range" min="0.5" max="2" step="0.05" />
                   </label>
-                  <p id="pen-tip">Un appui léger élargit davantage le trait quand la sensibilité augmente.</p>
+                  <p id="pen-tip">La pression règle le relief sur la surface et la taille dans le vide.</p>
                 </div>
                 <label class="check"><input type="checkbox" id="pan-finger" /> En Vue, déplacer avec un doigt</label>
                 <label class="check"><input type="checkbox" id="offset-aim" /> Décaler la visée au doigt</label>
@@ -393,6 +412,7 @@
             <details id="atmosphere-popover">
               <summary id="toggle-atmo-btn">Ciel et lumière</summary>
               <div>
+                <button class="row" id="scene-lights"><svg aria-hidden="true"><use href="#lampe"/></svg>Lumières <span id="light-count"></span></button>
                 <button class="row" id="guide-lighting-btn">Éclairage de travail</button>
                 <div class="segments" role="group" aria-label="Ambiances célestes">
                   <button class="sky-theme-btn" data-theme="dusk">Crépuscule</button>
@@ -400,6 +420,10 @@
                   <button class="sky-theme-btn" data-theme="daylight">Jour</button>
                   <button class="sky-theme-btn" data-theme="biolum">Nuit</button>
                 </div>
+                <label class="slider-field" for="slider-ambient">
+                  <span>Lumière ambiante<output id="val-ambient" for="slider-ambient"></output></span>
+                  <input id="slider-ambient" type="range" min="0" max="1" step="0.01" />
+                </label>
                 <label class="slider-field" for="slider-sun-azimuth">
                   <span>Direction du soleil<output id="val-sun-azimuth" for="slider-sun-azimuth"></output></span>
                   <input id="slider-sun-azimuth" type="range" min="0" max="360" step="1" value="42" />
@@ -409,9 +433,10 @@
                   <input id="slider-sun-elevation" type="range" min="6" max="86" step="1" value="34" />
                 </label>
                 <label class="slider-field" for="slider-sun-intensity">
-                  <span>Intensité<output id="val-sun-intensity" for="slider-sun-intensity"></output></span>
-                  <input id="slider-sun-intensity" type="range" min="0.25" max="1.9" step="0.01" value="1.12" />
+                  <span>Intensité du soleil<output id="val-sun-intensity" for="slider-sun-intensity"></output></span>
+                  <input id="slider-sun-intensity" type="range" min="0" max="1.9" step="0.01" value="1.12" />
                 </label>
+                <button class="row" id="sun-shadows">Ombres du soleil</button>
                 <label class="slider-field" for="slider-fog-density">
                   <span>Brume<output id="val-fog-density" for="slider-fog-density"></output></span>
                   <input id="slider-fog-density" type="range" min="0" max="0.95" step="0.01" value="0.25" />
@@ -423,13 +448,9 @@
               </div>
             </details>
             <details id="thermometer-hud">
-              <summary title="Capacité de la scène">
-                <svg class="thermo-ring" viewBox="0 0 36 36" aria-hidden="true">
-                  <circle class="ring-bg" cx="18" cy="18" r="14.5" />
-                  <circle id="ring-splats" class="ring-fg" cx="18" cy="18" r="14.5" />
-                </svg>
-                <span>Capacité</span>
-                <canvas id="stat-percent" width="53" height="18" role="img"></canvas>
+              <summary title="Statistiques de la scène">
+                <span>Points</span>
+                <canvas id="stat-count" width="86" height="18" role="img"></canvas>
                 <canvas id="stat-fps" width="57" height="18" role="img"></canvas>
               </summary>
               <div class="scene-stats">
@@ -437,6 +458,8 @@
                 <span id="stat-splat-split"></span>
                 <span id="stat-edits"></span>
                 <span id="stat-sort"></span>
+                <span id="density-advice" hidden>Ralentissements possibles. Maximum conseillé sur iPad · 1 000 000 de points.</span>
+                <label><input id="show-stats" type="checkbox" /> Afficher dans la scène</label>
               </div>
             </details>
             <details id="controls-hint">
@@ -444,7 +467,7 @@
               <div>
                 <p>Retouchez le mode actif ou maintenez son icône pour ouvrir ses réglages. Touchez le décor pour fermer une fiche.</p>
                 <p>Tablette · En Vue, un doigt tourne la caméra. Pincez à deux doigts pour zoomer ou glissez-les pour recadrer. Pour dessiner au doigt, touchez Créer.</p>
-                <p>Le Pencil garde la priorité jusqu’au lever. Relâchez les doigts avant de reprendre la navigation. Dans Caméra et gestes, choisissez Taille fixe ou réglez la sensibilité à la pression.</p>
+                <p>Le Pencil garde la priorité jusqu’au lever. Relâchez les doigts avant de reprendre la navigation. Dans Modeler, la pression règle le relief sur la surface et la taille dans le vide. Dans Caméra et gestes, choisissez Fixe ou réglez la sensibilité à la pression.</p>
                 <p>Modeler · Touchez la miniature puis Régler la forme pour aplatir, étirer ou incliner le tampon. Choisissez Ruban pour régler la torsion par mètre.</p>
                 <p>Logique · Choisissez Horizontal ou Vue pour glisser un gadget. En mode Tester, posez la sonde au Pencil et levez la pointe pour la laisser sur place.</p>
                 <p>Jouer · Dirigez le manche d’une main et glissez de l’autre pour regarder. Touchez Sauter deux fois pour le double saut. Pause permet d’inverser les commandes.</p>
@@ -534,6 +557,7 @@
                 <button data-op="sub">Creuser</button>
               </div>
             </div>
+            <button class="row" id="local-detail-btn" data-density="1"><svg aria-hidden="true"><use href="#densite"/></svg>Détail local<svg aria-hidden="true"><use href="#chevron"/></svg></button>
             <label class="field">Forme<select id="shape-select"></select></label>
             <div class="field">Application
               <div class="segments" role="group" aria-label="Application">
@@ -560,11 +584,30 @@
             </div>
           </div>
           <label id="panel-effects" class="field" data-pages="effects">Mouvement<select id="effect-select"></select></label>
-          <div id="section-brush-radius" data-pages="sculpt paint coat effects radius">
+          <div data-pages="detail" class="stack">
+            <div class="segments" role="group" aria-label="Détail local">
+              <button data-density="1">Affiner</button>
+              <button data-density="-1">Alléger</button>
+              <button data-density="0">Réinit.</button>
+            </div>
+            <p class="advice">Passez sur une surface sculptée pour changer le nombre de points. Réinitialiser rétablit la densité d’origine sous le pinceau.</p>
+            <button class="row" data-density="off">Retour aux volumes</button>
+          </div>
+          <div id="section-brush-radius" data-pages="sculpt paint coat effects radius detail">
             <label class="slider-field" for="slider-radius">
               <span>Rayon<output id="val-radius" for="slider-radius"></output></span>
               <input id="slider-radius" type="range" min="0.01" max="2.2" step="0.01" value="0.46" />
             </label>
+          </div>
+          <div data-pages="sculpt pressure">
+            <label class="slider-field" for="slider-pressure">
+              <span>Pression<output id="val-pressure" for="slider-pressure"></output></span>
+              <input id="slider-pressure" type="range" min="0.1" max="1" step="0.01" value="1" />
+            </label>
+          </div>
+          <div class="stack" data-pages="pressure">
+            <p id="pressure-tip"></p>
+            <button id="pressure-reset" class="row"><svg aria-hidden="true"><use href="#retour"/></svg>Revenir à 100 %</button>
           </div>
           <button id="radius-reset" class="row" data-pages="radius"><svg aria-hidden="true"><use href="#retour"/></svg>Revenir à 0,46</button>
           <div data-pages="sculpt">
@@ -701,6 +744,7 @@
                 <label class="field" id="clone-tag-field">Étiquette
                   <input id="clone-tag" type="text" maxlength="32" placeholder="Ex. lanterne" />
                 </label>
+                <button class="row" id="clone-cast-shadow">Projeter une ombre</button>
                 <button class="danger" id="delete-clone-btn">Supprimer cet objet</button>
               </div>
             </div>
@@ -789,6 +833,72 @@
             </div>
           </div>
 
+          <div data-pages="lights" id="panel-lights" class="stack">
+            <div class="light-actions">
+              <button id="add-spot">＋ Spot</button>
+              <button id="add-point">＋ Lampe</button>
+            </div>
+            <p id="light-hint"></p>
+            <select id="light-select" aria-label="Lumières de la scène"></select>
+            <div class="stack tight" id="light-settings" hidden>
+              <div class="segments" role="group" aria-label="Type de lumière">
+                <button data-lamp="spot">Spot</button><button data-lamp="point">Lampe</button>
+              </div>
+              <div class="light-actions">
+                <button id="light-on">Allumé</button>
+                <button id="light-shadows">Ombres</button>
+              </div>
+              <div id="light-colors" role="group" aria-label="Couleur de la lumière">
+                <input id="light-color" type="color" aria-label="Couleur personnalisée de la lumière" />
+              </div>
+              <label class="slider-field" for="slider-lamp-intensity">
+                  <span>Intensité<output id="val-lamp-intensity" for="slider-lamp-intensity"></output></span>
+                  <input id="slider-lamp-intensity" type="range" min="0" max="6" step="0.05" />
+                </label>
+              <label class="slider-field" for="slider-lamp-range">
+                  <span>Portée<output id="val-lamp-range" for="slider-lamp-range"></output></span>
+                  <input id="slider-lamp-range" type="range" min="0.5" max="32" step="0.1" />
+                </label>
+              <div id="spot-options" class="stack tight">
+                <button id="aim-spot" class="row"><svg aria-hidden="true"><use href="#zone"/></svg>Viser dans la scène</button>
+                <label class="slider-field" for="slider-lamp-angle">
+                  <span>Ouverture<output id="val-lamp-angle" for="slider-lamp-angle"></output></span>
+                  <input id="slider-lamp-angle" type="range" min="10" max="150" step="1" />
+                </label>
+                <label class="slider-field" for="slider-lamp-softness">
+                  <span>Douceur du bord<output id="val-lamp-softness" for="slider-lamp-softness"></output></span>
+                  <input id="slider-lamp-softness" type="range" min="0" max="1" step="0.01" />
+                </label>
+                <label class="logic-row">Motif<select id="light-pattern">
+                  <option value="plain">Aucun</option><option value="window">Fenêtre</option>
+                  <option value="blinds">Stores</option><option value="leaves">Feuillage</option>
+                </select></label>
+              </div>
+              <details id="light-pose">
+                <summary>Position et orientation</summary>
+                <div>
+                  <div class="logic-vector" role="group" aria-label="Position en mètres">
+                    <label>X<input type="number" inputmode="decimal" step="0.1" aria-label="Lumière · X" /></label>
+                    <label>Y<input type="number" inputmode="decimal" step="0.1" aria-label="Lumière · Y" /></label>
+                    <label>Z<input type="number" inputmode="decimal" step="0.1" aria-label="Lumière · Z" /></label>
+                  </div>
+                  <div id="spot-aim" class="stack tight">
+                    <label class="slider-field" for="slider-lamp-yaw">
+                  <span>Direction<output id="val-lamp-yaw" for="slider-lamp-yaw"></output></span>
+                  <input id="slider-lamp-yaw" type="range" min="-180" max="180" step="1" />
+                </label>
+                    <label class="slider-field" for="slider-lamp-pitch">
+                  <span>Inclinaison<output id="val-lamp-pitch" for="slider-lamp-pitch"></output></span>
+                  <input id="slider-lamp-pitch" type="range" min="-90" max="90" step="1" />
+                </label>
+                  </div>
+                </div>
+              </details>
+              <button id="light-invert">Inverser le signal</button>
+              <button id="light-logic">Branchements dans Logique</button>
+              <button class="danger" id="remove-light">Supprimer la lumière</button>
+            </div>
+          </div>
           <div data-pages="logic gadget"><div id="panel-logic" class="stack" aria-label="Logique de la scène"></div></div>
 
           <details id="section-pigment" data-pages="sculpt paint coat assembly color">
@@ -821,16 +931,18 @@
               </label>
             </div>
           </details>
-          <details id="section-coat-material" data-pages="sculpt paint coat">
+          <details id="section-coat-material" data-pages="sculpt paint coat color">
             <summary>Matière</summary>
             <div>
+              <canvas id="finish-live" width="208" height="208" role="img" tabindex="0" title="Glisser pour tourner" aria-label="Aperçu de la matière. Glisser ou utiliser les flèches pour tourner."></canvas>
               <label class="slider-field" for="slider-wax-metal">
                 <span>Cire · Argile · Métal<output id="val-wax-metal" for="slider-wax-metal"></output></span>
                 <input id="slider-wax-metal" type="range" min="-1" max="1" step="0.01" value="0" />
               </label>
               <label class="slider-field" for="slider-roughness">
                 <span>Rugosité<output id="val-roughness" for="slider-roughness"></output></span>
-                <input id="slider-roughness" type="range" min="0.06" max="1" step="0.01" value="0.58" />
+                <input id="slider-roughness" type="range" min="0" max="1" step="0.01" value="0.58" />
+                <span class="finish-ends" aria-hidden="true"><span>Luisant</span><span>Mat</span></span>
               </label>
               <label class="slider-field" for="slider-glow">
                 <span>Lueur<output id="val-glow" for="slider-glow"></output></span>
@@ -875,16 +987,68 @@
         </form>
       </dialog>
       <dialog id="files-dialog" aria-labelledby="files-title">
-        <header class="files-header">
-          <h2 id="files-title">Fichiers et créations</h2>
-          <button type="button" id="close-files" class="icon-btn" aria-label="Fermer">
-            <svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8"><path d="M4 4l12 12M16 4 4 16"/></svg>
+        <header class="gallery-header">
+          <button type="button" id="close-files" aria-label="Revenir à l’éditeur" title="Revenir à l’éditeur">
+            <svg aria-hidden="true"><use href="#chevron"/></svg>
+          </button>
+          <h2 id="files-title" tabindex="-1" autofocus>
+            <svg viewBox="0 0 34 34" aria-hidden="true"><use href="#gallery-comet"/></svg>Galerie
+          </h2>
+          <label class="gallery-search">
+            <svg aria-hidden="true"><use href="#loupe"/></svg>
+            <input id="gallery-query" type="search" placeholder="Rechercher" autocomplete="off" spellcheck="false"
+              aria-label="Rechercher un projet ou un auteur" enterkeyhint="search" />
+          </label>
+          <button id="gallery-import" type="button" aria-label="Importer" title="Importer un projet ou un scan">
+            <svg aria-hidden="true"><use href="#importer"/></svg><span>Importer</span>
+          </button>
+          <button id="gallery-new" type="button" aria-label="Nouveau projet" title="Commencer dans un atelier vide">
+            <svg aria-hidden="true"><use href="#plus"/></svg><span>Nouveau projet</span>
           </button>
         </header>
         <div class="files-body">
-          <div class="file-tools">
-            <section>
-              <h3>Galerie locale</h3>
+          <div class="creation-gallery">
+            <div id="gallery-current" hidden>
+              <div><small>En cours</small><strong id="current-title"></strong></div>
+              <button id="gallery-save" type="button"><svg aria-hidden="true"><use href="#enregistrer"/></svg>Enregistrer</button>
+              <button id="gallery-export" type="button" aria-label="Exporter" title="Exporter">
+                <svg aria-hidden="true"><use href="#exporter"/></svg><span>Exporter</span>
+              </button>
+            </div>
+            <section id="personal-gallery" aria-labelledby="my-title">
+              <div class="gallery-heading">
+                <h3 id="my-title">Mes créations</h3><span id="library-count"></span>
+                <label id="gallery-sort" hidden>
+                  <svg aria-hidden="true"><use href="#trier"/></svg>
+                  <select id="gallery-order" aria-label="Trier mes créations">
+                    <option value="recent">Plus récentes</option>
+                    <option value="name">Nom de A à Z</option>
+                  </select>
+                </label>
+              </div>
+              <div id="gallery-empty" hidden>
+                <svg aria-hidden="true"><use href="#pile"/></svg>
+                <p>Aucun projet enregistré</p>
+              </div>
+              <p id="gallery-loading" role="status"></p>
+              <div id="creation-list" class="gallery-grid"></div>
+            </section>
+            <section id="demo-gallery" aria-labelledby="demos-title">
+              <div class="gallery-heading"><h3 id="demos-title">Démos</h3></div>
+              <div id="demo-list" class="gallery-grid"></div>
+            </section>
+            <div id="gallery-no-results" hidden>
+              <svg aria-hidden="true"><use href="#loupe"/></svg>
+              <p role="status">Aucun projet trouvé</p>
+              <button id="gallery-reset">Afficher tous les projets</button>
+            </div>
+          </div>
+          <aside class="file-tools" id="file-tools" aria-label="Fichiers du projet" hidden>
+            <button type="button" id="hide-tools" aria-label="Revenir à la galerie" title="Revenir à la galerie">
+              <svg aria-hidden="true"><use href="#croix"/></svg>
+            </button>
+            <section id="save-tools">
+              <h3>Enregistrer</h3>
               <small id="file-state"></small>
               <label>Nom<input id="project-name" required maxlength="100" autocomplete="off" /></label>
               <label>Auteur<input id="project-author" maxlength="80" placeholder="Facultatif" autocomplete="off" /></label>
@@ -893,41 +1057,54 @@
                 <button type="button" id="remix-scene" class="chip-btn" title="Créer une copie et conserver le lien avec son origine">Créer un remix</button>
               </div>
             </section>
-            <section>
+            <section id="import-tools">
               <h3>Importer</h3>
-              <input type="file" class="hidden" id="scene-file" accept=".ply,.splat,.json" />
+              <input type="file" class="hidden" id="scene-file" accept=".ply,.splat,.obj,.stl,.json" />
               <button id="choose-file" type="button">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 16V3M7 8l5-5 5 5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/>
                 </svg>
-                <span>Choisir ou déposer un fichier<small>JSON · Aperçu et résolution pour PLY et SPLAT</small></span>
+                <span>Choisir ou déposer un fichier<small>Projet JSON · PLY, SPLAT, OBJ ou STL</small></span>
               </button>
-              <button type="button" id="choose-unfiltered">Fichier grisé ? Afficher tous les fichiers</button>
+              <button type="button" id="choose-unfiltered">Afficher tous les fichiers</button>
               <label><input type="checkbox" id="scan-fit" checked /> Adapter le scan à la scène (2,4 m)</label>
-              <label><input type="checkbox" id="scan-reduce" checked /> Autoriser la réduction des nuages trop denses</label>
-              <small id="file-budget"></small>
             </section>
-            <section>
-              <h3>Exporter vers un fichier</h3>
+            <section id="export-tools">
+              <h3>Exporter</h3>
               <div class="file-buttons">
-                <button type="button" class="chip-btn" id="export-json-btn">Projet JSON</button>
-                <button type="button" class="chip-btn" id="export-ply-btn">PLY</button>
-                <button type="button" class="chip-btn" id="export-splat-btn">SPLAT</button>
+                <button type="button" class="chip-btn" id="export-json-btn" aria-description="Projet modifiable">Projet JSON</button>
+                <button type="button" class="chip-btn" id="export-ply-btn" aria-description="Géométrie visible uniquement">PLY</button>
+                <button type="button" class="chip-btn" id="export-splat-btn" aria-description="Géométrie visible uniquement">SPLAT</button>
               </div>
               <label><input type="checkbox" id="bake-light" /> Intégrer la lumière du soleil et du ciel</label>
-              <small>Pour changer d’appareil, exportez le projet JSON. PLY et SPLAT gardent uniquement la géométrie visible.</small>
             </section>
-          </div>
-          <section class="creation-gallery">
-            <div class="section-header">
-              <h3>Mes créations</h3>
-              <span id="library-count"></span>
-            </div>
-            <p>Les copies restent dans ce navigateur, à cette adresse. Exportez le JSON pour emporter votre projet.</p>
-            <div id="creation-list"></div>
-          </section>
+          </aside>
         </div>
         <footer id="file-status" role="status" aria-live="polite"></footer>
+      </dialog>
+      <template id="gallery-card">
+        <article class="project-card">
+          <button class="open-card" type="button">
+            <span class="cover"><span>Aperçu indisponible</span><img alt="" loading="lazy" decoding="async" draggable="false" /></span>
+            <strong></strong>
+            <small></small>
+          </button>
+          <button class="more-card" type="button" aria-haspopup="dialog" aria-controls="creation-actions">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>
+            </svg>
+          </button>
+        </article>
+      </template>
+      <dialog id="creation-actions" aria-labelledby="creation-title">
+        <header>
+          <h3 id="creation-title"></h3>
+          <button id="close-actions" aria-label="Fermer"><svg aria-hidden="true"><use href="#croix"/></svg></button>
+        </header>
+        <p id="creation-description"></p>
+        <button id="creation-reload"><svg aria-hidden="true"><use href="#retour"/></svg>Recharger la version enregistrée</button>
+        <button id="creation-export"><svg aria-hidden="true"><use href="#exporter"/></svg>Exporter le projet JSON</button>
+        <button id="creation-remove" class="danger"><svg aria-hidden="true"><use href="#corbeille"/></svg>Supprimer</button>
       </dialog>
       <dialog id="scan-dialog" aria-labelledby="scan-title" aria-describedby="scan-source">
         <header class="files-header">
@@ -960,7 +1137,6 @@
               <input type="number" min="1" step="1" id="scan-samples" required inputmode="numeric" autocomplete="off" aria-describedby="scan-budget" />
             </div>
             <input type="range" min="1" step="1" id="scan-slider" aria-label="Résolution en points" />
-            <div class="scan-capacity" aria-hidden="true"><i></i><b></b></div>
             <p id="scan-budget" role="status"></p>
           </section>
         </div>
@@ -974,6 +1150,18 @@
       <div id="studio-message" role="status" class="hidden"></div>
     </div>
   <svg id="icones" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="0" height="0">
+    <symbol id="gallery-comet" viewBox="0 0 34 34" stroke="none">
+      <path d="M26 2l1 6 5 1-5 2C26 22 12 34 5 28S9 9 22 8Z" fill="#fff"/>
+      <ellipse cx="14" cy="19" rx="11" ry="6.8" transform="rotate(-43 14 19)" fill="#ff9c46"/>
+      <ellipse cx="13" cy="20" rx="6.6" ry="3.2" transform="rotate(-43 13 20)" fill="#fff6db"/>
+    </symbol>
+    <symbol id="loupe" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6"/></symbol>
+    <symbol id="densite" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="3.4" d="M5 5h.1M12 5h.1M19 5h.1M5 12h.1M12 12h.1M19 12h.1M5 19h.1M12 19h.1M19 19h.1"/></symbol>
+    <symbol id="clairseme" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="3.4" d="M5 5h.1M19 5h.1M12 12h.1M5 19h.1M19 19h.1"/></symbol>
+    <symbol id="importer" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M3 15v4q0 2 2 2h14q2 0 2-2v-4"/></symbol>
+    <symbol id="exporter" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M3 12v7q0 2 2 2h14q2 0 2-2v-7"/></symbol>
+    <symbol id="enregistrer" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 3v6h8V3M7 21v-7h10v7"/></symbol>
+    <symbol id="trier" viewBox="0 0 24 24"><path d="M8 4v16m-5-5 5 5 5-5M16 20V4m-5 5 5-5 5 5"/></symbol>
     <symbol id="chevron" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
     <symbol id="retour" viewBox="0 0 24 24"><path d="M8 3 3 8l5 5M4 8h10a6 6 0 1 1 0 12h-3"/></symbol>
     <symbol id="curseurs" viewBox="0 0 24 24"><path d="M2 6h4m6 0h10M2 18h10m6 0h4"/><circle cx="9" cy="6" r="3"/><circle cx="15" cy="18" r="3"/></symbol>
@@ -1009,6 +1197,7 @@
     <symbol id="pile" viewBox="0 0 24 24"><path d="m3 8 9-5 9 5-9 5Zm0 4 9 5 9-5M3 16l9 5 9-5"/></symbol>
     <symbol id="zone" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-dasharray="2 3"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="cadrer" viewBox="0 0 24 24"><path d="M3 9V5a2 2 0 0 1 2-2h4m6 0h4a2 2 0 0 1 2 2v4m0 6v4a2 2 0 0 1-2 2h-4m-6 0H5a2 2 0 0 1-2-2v-4"/><circle cx="12" cy="12" r="4"/></symbol>
+    <symbol id="lampe" viewBox="0 0 24 24"><path d="M9 17c0-3-4-4-4-9a7 7 0 0 1 14 0c0 5-4 6-4 9H9Zm0 3h6m-5 2h4M9 8l3 3 3-3m-3 3v6"/></symbol>
     <symbol id="horloge" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
     <symbol id="moteur" viewBox="0 0 24 24"><path d="M3 12h18m-5-5 5 5-5 5M8 7l-5 5 5 5"/></symbol>
     <symbol id="pose" viewBox="0 0 24 24"><path d="m12 2 10 10-10 10L2 12Z"/><circle cx="12" cy="12" r="2"/></symbol>

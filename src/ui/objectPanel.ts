@@ -38,6 +38,8 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
   const name = byId('object-name', 'input');
   const edit = button('edit-object-btn');
   const copy = button('duplicate-object-btn');
+  const removeFloor = button('remove-floor-btn');
+  removeFloor.onclick = () => void editor.deleteSelectedClone();
   const start = button('new-object-btn');
   const group = button('group-shapes-btn');
   const partActions = buttons('[data-parts]');
@@ -265,9 +267,10 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
     group.hidden = multiple || resumeSeries || !!clone;
     byId('multi-actions').hidden = !multiple;
     button('select-series-btn').hidden = !resumeSeries;
-    edit.hidden = button('edit-model-btn').hidden = !clone || !!scan;
+    edit.hidden = button('edit-model-btn').hidden = !clone || !!scan || clone.blueprintId === 'studio-floor';
     start.classList.toggle('object-primary', edit.hidden);
     edit.classList.toggle('object-primary', !edit.hidden);
+    removeFloor.hidden = clone?.blueprintId !== 'studio-floor' || multiple;
     copy.hidden = !clone;
     const n = objects.copies;
     const badge = byId('linked-count');
@@ -278,7 +281,7 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
     describe(copy, personal ? 'Dupliquer · Créer une copie liée' : 'Dupliquer');
     byId('linked-object-info').textContent = !clone ? '' : personal ?
       n > 1 ? n + ' exemplaires liés dans la scène' : 'Modèle personnel' :
-      scan ? 'Scan importé' : 'Une variante conserve le modèle du catalogue.';
+      scan ? 'Scan importé' : clone.blueprintId === 'studio-floor' ? 'Disque de sol' : 'Une variante conserve le modèle du catalogue.';
     for (const b of [start, group, copy, edit, button('cancel-group-btn'), button('my-objects-btn')]) b.disabled = busy;
   };
 }

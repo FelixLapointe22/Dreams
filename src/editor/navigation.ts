@@ -83,7 +83,7 @@ export class EditorNavigation {
 
   get available(): boolean {
     const { logic, canManageFiles } = this.editor;
-    return canManageFiles && !logic.engine && !logic.placing && !logic.wiring && !logic.choosingSource &&
+    return canManageFiles && !logic.engine && !logic.aiming && !logic.placing && !logic.wiring && !logic.choosingSource &&
       !logic.overlaps.length;
   }
 

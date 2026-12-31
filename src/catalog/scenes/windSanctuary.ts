@@ -89,6 +89,7 @@ function temple(id: string, at: Point3, size: number, yaw: number, stone: string
 }
 
 const trace = (t: number) => ({
+  onSurface: false,
   position: new Vector3(...position([1.6 + 2.06 * Math.sin(t * 3.69), .32 + t * 1.14 + .84 * Math.sin(t * 2.92), .35 - t * 2.28])),
   normal: world([0, 0, 1]),
 });

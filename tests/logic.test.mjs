@@ -200,7 +200,7 @@ test('real SDF substeps carry a standing rider through translation, descent and 
   const camera = new PerspectiveCamera();
   puppet.setSpawnPoint(0.16, 0.2, 0);
   puppet.enterPossession(camera);
-  const distance = (x, y, z) => assembly.evaluateClonesDistance(x, y, z);
+  const distance = (x, y, z) => assembly.contactDistance(x, y, z);
   for (let i = 0; i < 60; i++) puppet.update(TICK, distance, camera);
   const start = puppet.position.clone();
   assert.equal(puppet.isGrounded, true);
@@ -244,7 +244,7 @@ test('the demo is traversable on foot through the unlocked arch', () => {
   puppet.setSpawnPoint(...scene.spawnPoint);
   puppet.enterPossession(camera);
   const pos = puppet.position;
-  const distance = (x, y, z) => Math.min(sdf.evaluateDistance(x, y, z), assembly.evaluateClonesDistance(x, y, z));
+  const distance = (x, y, z) => Math.min(sdf.contactDistance(x, y, z), assembly.contactDistance(x, y, z));
   for (let frame = 0; frame < 130; frame++) {
     if (frame === 30) puppet.handleKeyDown({ code: 'KeyW' });
     if (frame === 108) puppet.handleKeyUp({ code: 'KeyW' });
@@ -256,7 +256,7 @@ test('the demo is traversable on foot through the unlocked arch', () => {
     }
     puppet.update(TICK, distance, camera, (fraction, grounded) => {
       assembly.advanceMotion(e.targets, fraction, grounded ? pos : undefined,
-        sdf.evaluateDistance(pos.x, pos.y + 0.21, pos.z));
+        sdf.contactDistance(pos.x, pos.y + 0.21, pos.z));
     });
   }
   assert.equal(e.collected.size, 2);

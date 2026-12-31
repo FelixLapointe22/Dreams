@@ -11,7 +11,7 @@
 }
 .logic-tool svg { color: var(--gadget-color); }
 .logic-tool[aria-pressed=true] svg { color: var(--ink); }
-.logic-palette .mini-pill-btn { grid-column: span 2; font-size: 13px; }
+.logic-palette .mini-pill-btn { font-size: 13px; }
 #studio-sidebar[data-page=gadget] #panel-logic > :not(.logic-palette),
 #studio-sidebar[data-page=gadget] .logic-palette .mini-pill-btn { display: none; }
 .logic-row, .logic-wire { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
@@ -36,3 +36,16 @@
 .logic-meter meter { width: 100%; height: 20px; }
 .logic-meter output { text-align: right; font-variant-numeric: tabular-nums; }
 .section-header .record-title { color: var(--accent); }
+
+#light-count { margin-left: auto; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--text-secondary); }
+.light-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#light-settings .slider-field { margin-top: 5px; }
+#light-colors { display: flex; align-items: center; justify-content: space-between; }
+#sheet-body #light-colors button {
+  flex: 1; padding: 0; background: transparent; min-width: 0;
+}
+#light-colors button::before {
+  display: block; content: ""; width: 24px; height: 24px; border-radius: 50%; background: var(--swatch);
+}
+#light-colors button[aria-pressed=true]::before { outline: 2px solid white; outline-offset: 2px; }
+#light-color { width: 34px; height: 36px; border: 0; border-radius: 9px; padding: 2px; background: var(--card); }

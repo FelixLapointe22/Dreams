@@ -89,10 +89,6 @@
 #thermometer-hud[open] summary::after { transform: rotate(180deg); }
 #thermometer-hud canvas { font-size: 13px; font-weight: 550; color: var(--accent); }
 #thermometer-hud #stat-fps { color: var(--text-secondary); }
-.thermo-ring { width: 19px; height: 19px; transform: rotate(-90deg); stroke-width: 4; }
-.ring-bg { stroke: #ffffff29; }
-.ring-fg { stroke: var(--peach); }
-.near-limit .ring-fg { stroke: #ff8363; }
 #sheet-body .scene-stats { gap: 4px; color: var(--text-secondary); font-size: 13px; }
 #sheet-body .scene-stats strong { color: var(--text-primary); }
 @media (hover: hover) {

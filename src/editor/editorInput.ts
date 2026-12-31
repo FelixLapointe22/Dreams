@@ -1,9 +1,9 @@
 import { Vector2, Vector3 } from 'three';
 import type { DreamsEditorController } from './editorController.ts';
 import { editorShortcut } from './editorShortcuts.ts';
-import { motionSamples, pressureAt, pressureCurve } from './tools/inputSamples.ts';
+import { MIN_PEN_PRESSURE, motionSamples, pressureAt, pressureCurve } from './tools/inputSamples.ts';
 import { TouchSequence } from './tools/touchSequence.ts';
-import { effectiveRadius } from './tools/brushGeometry.ts';
+import { effectiveRadius, sculptRadius } from './tools/brushGeometry.ts';
 import type { StrokeTool } from './tools/strokeTool.ts';
 import type { TransformKind } from './tools/cloneTransform.ts';
 import type { EditorViewport } from './viewport/editorViewport.ts';
@@ -45,15 +45,19 @@ export function bindEditorInput(
   let wait = 0;
   let buffered: PointerEvent[] = [];
   const startSize = new Vector2();
-  const continuous = () => brush.mode === 'paint' || (brush.mode === 'sculpt' && brush.application === 'smear');
+  const detailing = () => brush.mode === 'sculpt' && brush.detailLevel !== undefined;
+  const continuous = () => brush.mode === 'paint' || detailing() || (brush.mode === 'sculpt' && brush.application === 'smear');
   const mouseStroke = () => active?.type === 'mouse' && !active.play && strokes.active &&
     (continuous() || strokes.movingClones);
-  const placementTool = () => brush.mode === 'sculpt' && brush.application === 'stamp'
+  const placementTool = () => brush.mode === 'sculpt' && !detailing() && brush.application === 'stamp'
     || brush.mode === 'assembly' && !editor.objects.selection && brush.assembly.subTool === 'stamp';
 
   function pressure(event: PointerEvent): number {
     if (!active) return 1;
-    return pressureAt(event.pressure, active.curve, event.type === 'pointerdown' ? 1 : viewport.pressure);
+    // Some pens report zero on initial contact. Start light instead of
+    // leaving a full-height blob before the first pressure sample arrives.
+    const initial = brush.mode === 'sculpt' ? MIN_PEN_PRESSURE : 1;
+    return pressureAt(event.pressure, active.curve, event.type === 'pointerdown' ? initial : viewport.pressure);
   }
 
   function aim(event: PointerEvent, drag = false): void {
@@ -71,7 +75,7 @@ export function bindEditorInput(
   function preview(): void {
     // SDF projection schedules the full repack. Immediate previews for
     // everything else are coalesced into a single repack per displayed frame.
-    if (!strokes.dragSurface && strokes.placement?.kind !== 'imprint') editor.scheduleStrokePreview();
+    if (!strokes.detailStroke && !strokes.dragSurface && strokes.placement?.kind !== 'imprint') editor.scheduleStrokePreview();
   }
 
   function begin(): void {
@@ -98,6 +102,8 @@ export function bindEditorInput(
       editor.hint('Seule la teinte peut être appliquée à un objet.');
     } else if (brush.mode === 'paint' && guides.surfaceSnap && !cursor.onSurface) {
       editor.hint('Aucune surface ici. Choisissez Air pour peindre dans le vide.');
+    } else if (detailing() && (!cursor.onSurface || cursor.onClone)) {
+      editor.hint(cursor.onClone ? 'Ouvrez « Modifier » pour ajuster les formes d’un objet.' : 'Visez une surface sculptée.');
     } else if (brush.mode === 'sculpt' && brush.op === 'sub' && !cursor.onSurface) {
       editor.hint('Visez une sculpture pour la creuser.');
     } else {
@@ -116,16 +122,18 @@ export function bindEditorInput(
   function draw(last: Vector2, event: PointerEvent, distance: number): void {
     const rect = dom.getBoundingClientRect();
     const from = viewport.pressure;
-    // A released Pencil reports zero pressure. Keep the last in-contact size.
+    // A released Pencil reports zero pressure. Keep the last in-contact force.
     const to = event.type === 'pointerup' ? from : pressure(event);
     const path = strokes.sculptPath;
     const scale = path ? Math.min(brush.form.scaleX, brush.form.scaleY, brush.form.scaleZ) : 1;
-    const radius = scale * effectiveRadius(brush.mode, brush.radius, Math.min(from, to));
+    const lightest = Math.min(from, to);
+    const radius = detailing() ? brush.radius : scale * (brush.mode === 'sculpt' ? sculptRadius(brush, lightest, cursor.onSurface) :
+      effectiveRadius(brush.mode, brush.radius, lightest));
     const depth = Math.max(camera.near, camera.position.distanceTo(cursor.position));
     const pixels = radius * camera.projectionMatrix.elements[5] * rect.height / (2 * depth);
     // Half a projected radius, bounded to avoid excessive raycasts on a
     // window-sized jump. StrokeTool still enforces world-space spacing.
-    const fine = scale * brush.radius < .08;
+    const fine = brush.mode === 'sculpt' ? radius < .08 : brush.radius < .08;
     const step = Math.max(fine ? .25 : 2, Math.min(10, pixels * .5));
     const count = Math.min(fine ? 512 : 64, Math.ceil(distance / step));
     // A ray can jump from a silhouette to a distant floor in one pixel.
@@ -185,7 +193,12 @@ export function bindEditorInput(
     if (strokes.active && brush.mode !== 'assembly' && distance < threshold) {
       if (active.type === 'pen' && pressure(event) !== viewport.pressure) {
         viewport.pressure = pressure(event);
-        if (strokes.placement?.kind === 'imprint') strokes.aimImprint(cursor, viewport.pressure);
+        if (strokes.placement?.kind === 'imprint') {
+          viewport.pressure = Math.max(strokes.placement.pressure, viewport.pressure);
+          strokes.aimImprint(cursor, viewport.pressure);
+        } else if (brush.mode === 'sculpt' && (brush.op === 'add' || cursor.onSurface)) {
+          strokes.press(viewport.pressure);
+        }
         viewport.syncPreview();
       }
       return;
@@ -267,9 +280,11 @@ export function bindEditorInput(
         (cursor.onSurface || (brush.mode === 'paint' ? !guides.surfaceSnap : brush.op === 'add'))) {
       if (strokes.move(cursor, viewport.pressure, true)) preview();
     }
+    const detail = strokes.detailStroke;
     strokes.finish();
     if (brush.mode === 'assembly') editor.scheduleStrokePreview();
     editor.endGesture(strokes.changed ? 'commit' : 'empty');
+    if (detail?.samples.length) void editor.objects.applyDetail(detail);
   }
 
   function capture(event: PointerEvent): void {

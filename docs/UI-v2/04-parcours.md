@@ -4,7 +4,9 @@
 
 ## Lancer l’atelier
 
-Lors d’une première ouverture sur la version complète, afficher **Jardin des orbes** en mode Modeler. Charger progressivement les commandes autour du canevas. Tant que la cible 3D ne répond pas, afficher « Préparation du jardin… » et bloquer les dépôts. Éviter un écran d’accueil supplémentaire. Une fois la scène prête, l’utilisateur peut la modeler, en ouvrir une autre ou lancer le jeu.
+Afficher la **Galerie** dès le lancement. Les créations locales les plus récentes précèdent les sept démos sur la même page. Une pression sur l’image ou le nom ouvre le projet. **Nouveau projet** crée un atelier vide. **Importer** donne accès aux documents et aux scans. Tant que l’application se prépare, afficher « Préparation de la galerie… ».
+
+En édition, le dossier de la barre d’outils ou **Nom du projet → Ouvrir la galerie** ramène à cette page. Laisser la scène en mémoire et suspendre son rendu. La flèche de retour et la carte marquée **Ouvert** conservent la caméra et l’historique de la session. Une nouvelle ouverture d’une création locale retrouve le cadrage enregistré avec sa vignette.
 
 Proposer une aide courte et refermable au premier usage d’une fonction. Une préférence **Réglages → Aide → Revoir les gestes** réactive ces indications. Aucune action n’est conditionnée à un tutoriel.
 
@@ -14,23 +16,23 @@ Proposer une aide courte et refermable au premier usage d’une fonction. Une pr
 | Premier geste au doigt | « Créer pour modeler, Vue pour tourner. Pincez pour zoomer. » | Sélecteur Créer / Vue |
 | Première utilisation de la palette | « Touchez la forme pour en changer. » | Forme courante et chevron |
 | Premier mode sélectionné | « Touchez à nouveau cet outil pour le régler. » | État actif de la barre |
-| Premier atelier vide | « Posez une forme sur le plan de départ. » | Repère de sol temporaire, désactivable |
+| Premier atelier vide | « Pour retirer le disque, touchez-le dans Objets. » | **Retirer le sol** au-dessus des modes |
 | Premier lancement du jardin en jeu | « Ramassez les deux orbes pour ouvrir le passage. » | Compteur lié à cette scène seulement |
 
 Si le chargement échoue, proposer **Réessayer** et, si possible, **Revenir à ma scène**. Si le rendu 3D est indisponible, expliquer la limite et conserver l’accès aux documents récupérables. Ne pas laisser une fenêtre noire sans issue.
 
 ## Projet · Bouton en haut à gauche
 
-Le nom de scène devient l’entrée commune aux démos, à la galerie et aux fichiers. Le menu compact permet d’**Enregistrer** immédiatement un document déjà nommé. **Fichiers** ouvre la gestion détaillée. Les commandes rapides et détaillées emploient la même logique.
+Le nom de scène devient l’entrée commune aux démos, à la galerie et aux fichiers. Le menu compact permet d’**Enregistrer** immédiatement un document déjà nommé. **Ouvrir la galerie** donne accès à la gestion détaillée. Les commandes rapides et détaillées emploient la même logique.
 
 | Destination | Contenu initial | Comportement |
 | --- | --- | --- |
 | Scène actuelle | Nom complet, état local, auteur facultatif | Renommer et identifier le projet actif |
 | Enregistrer | Nom demandé si nécessaire | Écrire une création locale et sa vignette |
 | Créer un remix | Nom proposé, auteur et origine | Créer une copie indépendante avec une nouvelle identité |
-| Mes créations | Vignettes, titres, auteur, dernière modification disponible | Ouvrir, créer un remix, supprimer une copie locale |
-| Scènes de départ | Jardin des orbes, La cascade, Archipel céleste, Temple lunaire, Atelier vide | Ouvrir un exemple ou partir de zéro |
-| Fichiers | Projet, galerie, import et export | Donner accès à toutes les opérations sur une seule surface |
+| Mes créations | Vignettes, titres, date, recherche par nom ou auteur, tri | Ouvrir, reprendre, exporter ou supprimer une sauvegarde locale |
+| Scènes de départ | Jardin des orbes, La cascade, Archipel céleste, Temple lunaire, Sanctuaire des vents, L’Horloge des marées, Le port des nuages, Atelier vide | Ouvrir un exemple ou partir de zéro |
+| Galerie | Projet, créations, démos, import et export | Donner accès à toutes les opérations sur une seule surface |
 
 Dans la base à cinq modes, présenter les scènes du catalogue réellement chargé et **Exporter le projet JSON**. Le catalogue local est la source d’autorité. Une commande future ne figure pas dans le menu tant que le service correspondant est absent.
 
@@ -58,13 +60,14 @@ Sur iPad, **Choisir un fichier** est toujours disponible dans le formulaire adap
 | --- | --- | --- |
 | JSON | Valider complètement la scène avant remplacement. Dans la version complète, accepter les documents v3 compatibles et v4. | Projet modifiable avec pose de repos, ciel, logique, instances et scans disponibles dans le format de la version active. |
 | PLY | Ajouter un scan pris en charge au catalogue Objets. Signaler clairement un PLY compressé non pris en charge. | Géométrie statique des volumes, rubans et instances, lumière facultative. |
+| OBJ et STL | Échantillonner les faces à la résolution choisie. Garder les couleurs de sommet OBJ disponibles. | Choisir PLY ou SPLAT pour la capture statique. |
 | SPLAT | Ajouter un scan valide et sa première instance. Refuser un fichier incomplet. | Capture 3D statique destinée à une visionneuse compatible. |
 
-Pour un scan, proposer **Adapter le scan à la scène** (étendue de 2,4 m) et **Autoriser la réduction des nuages trop denses**. Les deux options sont cochées au départ. Le choix d’un fichier et le dépôt direct ouvrent la même boîte d’import.
+Pour un scan, cocher par défaut **Adapter le scan à la scène** (étendue de 2,4 m). La résolution se choisit dans l’aperçu. Le choix d’un fichier et le dépôt direct ouvrent la même boîte d’import.
 
-Présenter le nom, le type détecté et les quantités d’origine. Un maillage peut produire plus de points que de sommets en répartissant les échantillons sur les faces. Un nuage ou un fichier de gaussiennes fournit au maximum son nombre de points d’origine. Dans les deux cas, la place disponible dans la scène borne le choix.
+Présenter le nom, le type détecté et les quantités d’origine. Un maillage peut produire plus de points que de sommets en répartissant les échantillons sur les faces. Un nuage ou un fichier de gaussiennes fournit au maximum son nombre de points d’origine. Le total prévu après import détermine le niveau de l’alerte de densité.
 
-À gauche, montrer le résultat de la conversion. Glisser pour tourner, pincer pour zoomer, utiliser **−**, **Recentrer** et **+** pour ajuster la vue. À droite, proposer **Léger**, **Équilibré**, **Maximum**, un curseur et le champ **Points à importer**. Sur un écran étroit, empiler l’aperçu et les réglages. Montrer en permanence la place restante et prévenir si l’import remplit la scène.
+À gauche, montrer le résultat de la conversion. Glisser pour tourner, pincer pour zoomer, utiliser **−**, **Recentrer** et **+** pour ajuster la vue. À droite, proposer **Léger**, **Équilibré**, **Maximum**, un curseur et le champ **Points à importer**. Sur un écran étroit, empiler l’aperçu et les réglages. Indiquer la taille des données brutes et prévenir si la scène atteindra un seuil de densité.
 
 Quand la résolution change, conserver le cadrage et interrompre le calcul précédent. Activer **Importer** quand le résultat correspond au choix actuel. Si un nuage est réduit, demander **Importer la version réduite**. **Annuler** revient aux fichiers en laissant le projet intact. Le personnage peut traverser les parties fines ou transparentes en jeu.
 
@@ -102,11 +105,11 @@ Les guides n’altèrent pas les créations déjà posées. L’aperçu suit les
 
 ### Capacité et fluidité
 
-Les statistiques de diagnostic quittent le canevas au repos. Conserver dans **Capacité** le total et la limite fournis par le moteur, le coût des volumes, des traits et des objets, le nombre de copies, les briques de sculpture actives, les images par seconde et le temps de tri lorsque ces données existent.
+Les statistiques de diagnostic quittent le canevas au repos. Conserver dans **Capacité** le total de points, le coût des volumes, des traits et des objets, le nombre de copies, les briques de sculpture actives, les images par seconde et le temps de tri lorsque ces données existent.
 
-- **Sous 90 %**, le détail demeure à la demande.
-- **À partir de 90 %**, conserver une alerte discrète sur Réglages, accompagnée d’un nom accessible. Une seule notification par franchissement. Revenir à l’état ordinaire après réduction du coût.
-- **À la limite**, indiquer les actions encore possibles, dont annulation, retrait et export. Ne jamais bloquer globalement l’atelier. Vérifier la capacité auprès du moteur pour chaque opération.
+- Sous 800 000 points, laisser le détail dans les réglages.
+- De 800 000 à 1 000 000 de points inclus, signaler **Scène dense**.
+- Au-dessus de 1 000 000 de points, afficher **Au-delà de 1 M**. L’ouverture, l’ajout et l’export restent disponibles. Recalculer l’avertissement après un retrait ou une annulation.
 - **Calcul en cours**, distinguer estimation et valeur confirmée. Ne pas annoncer de place libérée avant mise à jour effective. Ne jamais alléger le document silencieusement pour gagner en fluidité.
 
 ## Jouer sur iPad

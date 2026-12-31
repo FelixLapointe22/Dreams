@@ -1,7 +1,14 @@
 import * as THREE from 'three';
+import { PuppetMotion } from './puppetMotion.ts';
 import { writePuppetSplats } from '../splats/puppetSplats.ts';
 
 export type WorldDistanceFn = (x: number, y: number, z: number) => number;
+
+const CAPSULE = [
+  { yOff: .21, r: .21, isFoot: true },
+  { yOff: .46, r: .23, isFoot: false },
+  { yOff: .72, r: .19, isFoot: false },
+];
 
 interface DustPuff {
   x: number;
@@ -15,8 +22,8 @@ interface DustPuff {
 }
 
 /**
- * Dreams-style "Possess" Splat Puppet Controller:
- * - Updates the pose, scarf and particles consumed by the splat renderer.
+ * Capsule movement and motion state for the articulated puppet.
+ * - Pose and effects are transient, independent of the authored scene.
  * - Resolves sub-stepped capsule/multi-sphere collisions directly against the sculpted CSG SDF + Multi-Clones!
  * - Supports WASD / ZQSD / Arrows + Space (Jump & Double Jump) + Shift (Sprint) + Mouse 3rd-person orbit + Gamepad API!
  */
@@ -39,9 +46,9 @@ export class PuppetController {
 
   private coyoteTimer = 0;
   private jumpsRemaining = 2;
-  private walkPhase = 0;
-  private squashStretch = 1.0;
-  private scarfTrail: THREE.Vector3[] = [];
+  private jumpBuffer = 0;
+  readonly motion = new PuppetMotion(this.position);
+  private readonly normal = new THREE.Vector3();
   private puffs: DustPuff[] = [];
 
   private keys = new Set<string>();
@@ -51,12 +58,6 @@ export class PuppetController {
 
   private onUnpossessCallback?: () => void;
   public onSound?: (effect: 'step' | 'jump') => void;
-
-  constructor() {
-    for (let i = 0; i < 6; i++) {
-      this.scarfTrail.push(new THREE.Vector3());
-    }
-  }
 
   public onUnpossess(cb: () => void): void {
     this.onUnpossessCallback = cb;
@@ -73,12 +74,12 @@ export class PuppetController {
     this.isPossessed = true;
     this.paused = false;
     this.releaseInput();
-    this.respawn();
 
     // Align 3rd-person camera yaw smoothly from current editor camera azimuth
-    const offset = camera.position.clone().sub(this.position);
+    const offset = camera.position.clone().sub(this.spawnPoint);
     this.camYaw = Math.atan2(offset.x, offset.z);
     this.camPitch = 0.34;
+    this.respawn();
   }
 
   public exitPossession(): void {
@@ -94,16 +95,17 @@ export class PuppetController {
     this.velocity.set(0, 0, 0);
     this.isGrounded = false;
     this.coyoteTimer = 0;
+    this.jumpBuffer = 0;
+    this.jumpedThisStep = false;
     this.jumpsRemaining = 2;
-    this.squashStretch = 1.18;
-    for (const pt of this.scarfTrail) {
-      pt.copy(this.position).add(new THREE.Vector3(0, 0.42, 0));
-    }
+    this.yaw = this.camYaw + Math.PI;
+    this.motion.reset(this.yaw);
     this.spawnBurst(this.position.x, this.position.y + 0.2, this.position.z, [0.98, 0.76, 0.38], 10);
   }
 
   public releaseInput(): void {
     this.keys.clear();
+    this.jumpBuffer = 0;
     this.jumpedThisStep = false;
     this.stick.set(0, 0);
     this.running = false;
@@ -153,21 +155,25 @@ export class PuppetController {
     // not consume the second jump before the character leaves the ground.
     if (!this.isPossessed || this.paused || this.jumpedThisStep) return;
     this.jumpedThisStep = true;
+    this.jumpBuffer = 0;
     if (this.isGrounded || this.coyoteTimer > 0) {
       this.onSound?.('jump');
       this.velocity.y = 6.9;
       this.isGrounded = false;
       this.coyoteTimer = 0;
       this.jumpsRemaining = 1;
-      this.squashStretch = 1.32;
+      this.motion.landing = 0;
       this.spawnBurst(this.position.x, this.position.y + 0.05, this.position.z, [0.88, 0.84, 0.76], 7);
     } else if (this.jumpsRemaining > 0) {
       this.onSound?.('jump');
       // Double Jump with glowing golden Imp burst!
       this.velocity.y = 6.3;
       this.jumpsRemaining = 0;
-      this.squashStretch = 1.28;
+      this.motion.landing = 0;
       this.spawnBurst(this.position.x, this.position.y + 0.12, this.position.z, [0.98, 0.72, 0.32], 10);
+    } else if (this.velocity.y <= 0) {
+      // Retain an early tap just before landing, even at 30 fps.
+      this.jumpBuffer = .12;
     }
   }
 
@@ -195,15 +201,12 @@ export class PuppetController {
   }
 
   private evalGradient(distFn: WorldDistanceFn, x: number, y: number, z: number, out: THREE.Vector3): THREE.Vector3 {
-    const e = 0.014;
-    const d1 = distFn(x + e, y - e, z - e);
-    const d2 = distFn(x - e, y - e, z + e);
-    const d3 = distFn(x - e, y + e, z - e);
-    const d4 = distFn(x + e, y + e, z + e);
-
-    const nx = d1 - d2 - d3 + d4;
-    const ny = -d1 - d2 + d3 + d4;
-    const nz = -d1 + d2 - d3 + d4;
+    // Symmetric samples keep a horizontal edge from kicking the player
+    // sideways when two corners of a tetrahedral stencil straddle a stair.
+    const e = .007;
+    const nx = distFn(x + e, y, z) - distFn(x - e, y, z);
+    const ny = distFn(x, y + e, z) - distFn(x, y - e, z);
+    const nz = distFn(x, y, z + e) - distFn(x, y, z - e);
     const len = Math.hypot(nx, ny, nz);
     if (len < 1e-6) return out.set(0, 1, 0);
     return out.set(nx / len, ny / len, nz / len);
@@ -213,7 +216,7 @@ export class PuppetController {
     dt: number, distFn: WorldDistanceFn, camera: THREE.PerspectiveCamera,
     movePlatforms?: (fraction: number, grounded: boolean) => void
   ): void {
-    if (!this.isPossessed) return;
+    if (!this.isPossessed || this.paused || !(dt > 0)) return;
     const clampedDt = Math.min(0.05, dt);
 
     // Read Keyboard (WASD + ZQSD via physical KeyW/KeyA/KeyS/KeyD codes! In browser event.code, physical W/Z on AZERTY is KeyW, physical A/Q is KeyA!)
@@ -268,88 +271,105 @@ export class PuppetController {
     const rightX = Math.cos(this.camYaw);
     const rightZ = -Math.sin(this.camYaw);
 
-    let wishX = fwdX * moveForward + rightX * moveRight;
-    let wishZ = fwdZ * moveForward + rightZ * moveRight;
+    const wishX = fwdX * moveForward + rightX * moveRight;
+    const wishZ = fwdZ * moveForward + rightZ * moveRight;
     const wishLen = Math.hypot(wishX, wishZ);
-    if (wishLen > 1.0) {
-      wishX /= wishLen;
-      wishZ /= wishLen;
+
+    const walking = wishLen > .025;
+    const wasGrounded = this.isGrounded;
+    if (walking) {
+      const target = Math.atan2(wishX, wishZ);
+      const delta = target - this.yaw;
+      let angle = Math.atan2(Math.sin(delta), Math.cos(delta));
+      // Keep the chosen side on an almost exact U-turn with a noisy stick.
+      if (Math.abs(angle) > 3.04 && Math.abs(this.motion.turn) > .1) {
+        angle = Math.sign(this.motion.turn) * Math.abs(angle);
+      }
+      const turn = Math.min(Math.abs(angle), 14 * clampedDt, Math.abs(angle) * (1 - Math.exp(-23 * clampedDt)));
+      this.yaw += Math.sign(angle) * turn;
+      if (Math.abs(angle) - turn < .003) this.yaw += Math.sign(angle) * (Math.abs(angle) - turn);
+      // Brake, plant and pivot before accelerating into a reversal. A
+      // small steering correction keeps most of the forward momentum.
+      const remaining = Math.abs(angle) - turn;
+      const drive = wasGrounded ? THREE.MathUtils.smoothstep(Math.cos(remaining), .38, .94) : 1;
+      const speed = (sprinting ? 6.4 : 4.2) * drive;
+      const blend = wasGrounded ? 1 - Math.exp(-(drive < .5 ? 75 : 34) * clampedDt) : 1 - Math.exp(-14 * clampedDt);
+      const direction = wasGrounded ? this.yaw + .42 * Math.sign(angle) * remaining : target;
+      const magnitude = speed * Math.min(1, wishLen);
+      this.velocity.x += (Math.sin(direction) * magnitude - this.velocity.x) * blend;
+      this.velocity.z += (Math.cos(direction) * magnitude - this.velocity.z) * blend;
+    } else {
+      const coast = wasGrounded ? 0 : Math.exp(-14 * clampedDt);
+      this.velocity.x *= coast;
+      this.velocity.z *= coast;
     }
 
-    const maxSpeed = sprinting ? 6.4 : 4.2;
-    const accel = this.isGrounded ? 26.0 : 12.5;
-    const targetVx = wishX * maxSpeed;
-    const targetVz = wishZ * maxSpeed;
-
-    this.velocity.x += (targetVx - this.velocity.x) * Math.min(1, accel * clampedDt);
-    this.velocity.z += (targetVz - this.velocity.z) * Math.min(1, accel * clampedDt);
-
-    if (wishLen > 0.08) {
-      const targetYaw = Math.atan2(wishX, wishZ);
-      let diff = targetYaw - this.yaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      this.yaw += diff * Math.min(1, 14.0 * clampedDt);
-    }
-
-    // Sub-stepped SDF Capsule Physics (3 substeps for rock-solid collision against thin walls & arches)
     const subSteps = 3;
     const subDt = clampedDt / subSteps;
-    const nVec = new THREE.Vector3();
-    const wasGrounded = this.isGrounded;
+    const nVec = this.normal;
     let touchedGround = wasGrounded;
-
-    const spheres = [
-      { yOff: 0.21, r: 0.21, isFoot: true },
-      { yOff: 0.46, r: 0.23, isFoot: false },
-      { yOff: 0.72, r: 0.19, isFoot: false },
-    ];
-
+    let dx = 0, dz = 0;
     for (let s = 0; s < subSteps; s++) {
       movePlatforms?.(1 / (subSteps - s), touchedGround);
+      const x = this.position.x, z = this.position.z;
+      const supported = touchedGround;
       touchedGround = false;
       this.velocity.y -= 18.2 * subDt;
       this.position.x += this.velocity.x * subDt;
       this.position.y += this.velocity.y * subDt;
       this.position.z += this.velocity.z * subDt;
 
-      for (const sph of spheres) {
+      for (const sph of CAPSULE) {
         const sx = this.position.x;
         const sy = this.position.y + sph.yOff;
         const sz = this.position.z;
         const d = distFn(sx, sy, sz);
-
-        if (d < sph.r) {
-          this.evalGradient(distFn, sx, sy, sz, nVec);
-          const pen = sph.r - d;
-          this.position.x += nVec.x * pen;
-          this.position.y += nVec.y * pen;
-          this.position.z += nVec.z * pen;
-
-          const vn =
-            this.velocity.x * nVec.x + this.velocity.y * nVec.y + this.velocity.z * nVec.z;
-          if (vn < 0) {
-            this.velocity.x -= nVec.x * vn;
-            this.velocity.y -= nVec.y * vn;
-            this.velocity.z -= nVec.z * vn;
+        const down = sph.isFoot && this.velocity.y <= 0;
+        const snap = down && supported ? Math.min(.045, .002 + Math.hypot(sx - x, sz - z) * 1.4) : 0;
+        if (d >= sph.r + snap) continue;
+        this.evalGradient(distFn, sx, sy, sz, nVec);
+        const pen = sph.r - d;
+        const smallStep = down && supported && pen > 0 && nVec.y >= 0 && nVec.y < .5 &&
+          this.velocity.dot(nVec) < 0 && distFn(sx, sy + .135, sz) >= sph.r;
+        if (down && (nVec.y >= .5 || smallStep)) {
+          // Resolve a walkable slope vertically. Sliding the capsule along
+          // its normal would convert gravity into a sideways push every tick.
+          if (smallStep) {
+            // Locate the lip rather than launching off a near-vertical face.
+            let low = 0, high = .135;
+            for (let i = 0; i < 6; i++) {
+              const lift = (low + high) / 2;
+              if (distFn(sx, sy + lift, sz) < sph.r) low = lift;
+              else high = lift;
+            }
+            this.position.y += high;
+          } else {
+            this.position.y += pen / nVec.y;
           }
-
-          if (sph.isFoot && nVec.y > 0.5) {
-            touchedGround = true;
-          }
+          this.velocity.y = 0;
+          touchedGround = true;
+          if (!walking) this.velocity.x = this.velocity.z = 0;
+        } else if (pen > 0) {
+          this.position.addScaledVector(nVec, pen);
+          const vn = this.velocity.dot(nVec);
+          if (vn < 0) this.velocity.addScaledVector(nVec, -vn);
         }
       }
+      dx += this.position.x - x;
+      dz += this.position.z - z;
     }
 
     if (!wasGrounded && touchedGround && this.velocity.y <= 0.5) {
-      this.squashStretch = 0.76; // Soft squash on landing
+      this.motion.landing = 1;
     }
 
     this.isGrounded = touchedGround;
     if (this.isGrounded) {
       this.coyoteTimer = 0.12;
       this.jumpsRemaining = 2;
+      if (this.jumpBuffer > 0) this.triggerJump();
     } else {
+      this.jumpBuffer = Math.max(0, this.jumpBuffer - clampedDt);
       this.coyoteTimer = Math.max(0, this.coyoteTimer - clampedDt);
     }
 
@@ -359,32 +379,8 @@ export class PuppetController {
     }
 
     // Update procedural animation states
-    const horizSpeed = Math.hypot(this.velocity.x, this.velocity.z);
-    if (this.isGrounded && horizSpeed > 0.15) {
-      const step = Math.floor(this.walkPhase / Math.PI);
-      this.walkPhase += horizSpeed * clampedDt * 3.6;
-      if (Math.floor(this.walkPhase / Math.PI) !== step) this.onSound?.('step');
-    }
-    this.squashStretch += (1.0 - this.squashStretch) * Math.min(1, 14.0 * clampedDt);
-
-    // Update trailing glowing scarf
-    const neckPos = new THREE.Vector3(
-      this.position.x - Math.sin(this.yaw) * 0.1,
-      this.position.y + 0.54,
-      this.position.z - Math.cos(this.yaw) * 0.1
-    );
-    this.scarfTrail[0].copy(neckPos);
-    for (let i = 1; i < this.scarfTrail.length; i++) {
-      const prev = this.scarfTrail[i - 1];
-      const cur = this.scarfTrail[i];
-      cur.lerp(
-        new THREE.Vector3(
-          prev.x - Math.sin(this.yaw) * 0.11,
-          prev.y + 0.015,
-          prev.z - Math.cos(this.yaw) * 0.11
-        ),
-        Math.min(1, 18 * clampedDt)
-      );
+    if (this.motion.advance(clampedDt, this.yaw, dx, dz, this.isGrounded, this.velocity.y)) {
+      this.onSound?.('step');
     }
 
     // Update dust/jump puffs
@@ -421,14 +417,7 @@ export class PuppetController {
   ): number {
     return writePuppetSplats(buf, startCursor, maxSplats, {
       isPossessed: this.isPossessed,
-      preview: !!preview,
       spawnPoint: preview ?? this.spawnPoint,
-      position: preview ?? this.position,
-      yaw: preview ? 0 : this.yaw,
-      isGrounded: this.isGrounded,
-      walkPhase: preview ? 0 : this.walkPhase,
-      squashStretch: preview ? 1 : this.squashStretch,
-      scarfTrail: this.scarfTrail,
       puffs: this.puffs,
     });
   }

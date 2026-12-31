@@ -39,7 +39,7 @@ async function openBridges(page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?scene=jardin-des-orbes');
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
 });
 test.afterEach(async ({ page }) => expect((await page.pageErrors()).map(e => e.message)).toEqual([]));
@@ -113,6 +113,9 @@ test('the slope joins two groups, the live preview survives magnet release, and 
   await page.mouse.move(...goal, { steps: 10 });
   await expect(marker).toBeVisible();
   const marks = page.locator('.selection-dots');
+  // The grid is visible throughout the drag. Read its marks after the
+  // renderer has processed the final move, not the preceding frame.
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   const preview = await marks.getAttribute('d');
   await shot(page, info, 'raccord');
   await page.keyboard.press('a');

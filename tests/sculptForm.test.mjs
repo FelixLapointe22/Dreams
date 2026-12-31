@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Quaternion, Ray, Vector3 } from 'three';
-import { PRIMITIVE_TYPES, SCENE_SPLATS } from '../src/types.ts';
+import { PRIMITIVE_TYPES, SCENE_SPLAT_LIMIT } from '../src/types.ts';
 import { createBrushSettings, createGuideSettings } from '../src/editor/editorSettings.ts';
 import { EditorGuides } from '../src/editor/viewport/editorGuides.ts';
 import { SceneProject } from '../src/editor/sceneProject.ts';
@@ -20,7 +20,7 @@ function near(a, b, epsilon = 1e-7) {
 }
 
 const up = new Vector3(0, 1, 0);
-const point = (x, y = 0, z = 0) => ({ position: new Vector3(x, y, z), normal: up });
+const point = (x, y = 0, z = 0) => ({ position: new Vector3(x, y, z), normal: up, onSurface: true });
 const color = [.8, .32, .12];
 
 function fixture() {
@@ -44,11 +44,11 @@ test('the pressed, angled preview and the final additive or cutting stamp have i
     overlay.positionAt(aim, true, .36);
     sculptDab(world, aim, .36, color);
     assert.equal(edits.length, 8);
-    const r = brush.radius * (.4 + .6 * .36);
+    const r = brush.radius;
     for (const [i, edit] of edits.entries()) {
       assert.equal(edit.type, type);
       assert.equal(edit.op, op);
-      assert.deepEqual(edit.scale, [2.3 * r, .25 * r, .7 * r]);
+      assert.deepEqual(edit.scale, [2.3 * r, 2.3 * r / 17.5, .7 * r]);
       const ghost = overlay.ghost.children[i];
       ghost.updateMatrix();
       assert.deepEqual(ghost.matrix.elements, new Matrix4().compose(
@@ -62,6 +62,147 @@ test('the pressed, angled preview and the final additive or cutting stamp have i
     const b = local.clone().setX(-local.x).applyQuaternion(new Quaternion(...edits[1].quaternion)).add(new Vector3(...edits[1].position));
     near(a.setX(-a.x).distanceTo(b), 0);
   }
+});
+
+test('a single pressure setting changes signed relief on a wall, never the tangential brush radius', () => {
+  const { world, brush, edits } = fixture();
+  const hit = { position: new Vector3(), normal: new Vector3(1, 0, 0), onSurface: true };
+  Object.assign(brush, { radius: 1, primitive: 'box' });
+  sculptDab(world, point(-.82), 1, color);
+  Object.assign(brush, { primitive: 'sphere', radius: .4, sculptPressure: .8 });
+  for (const op of ['add', 'sub']) for (const pressure of [.25, .5, 1]) {
+    brush.op = op;
+    sculptDab(world, hit, pressure, color);
+    const tip = compilePrimitive(edits.pop());
+    near(primitiveDistance(tip, 0, .4, 0), 0);
+    near(primitiveDistance(tip, 0, 0, .4), 0);
+    const field = new SdfSurface([compilePrimitive(edits[0]), tip]);
+    const depth = .4 * .8 * pressure * (op === 'add' ? 1 : -1);
+    near(field.evaluateDistance(depth, 0, 0), 0);
+    assert.ok(field.evaluateDistance(depth - .01, 0, 0) < 0);
+    assert.ok(field.evaluateDistance(depth + .01, 0, 0) > 0);
+  }
+});
+
+test('empty space preserves authored proportions for stamps, ribbons, symmetry and stationary pressure', () => {
+  for (const application of ['smear', 'stamp', 'ribbon']) {
+    const project = new SceneProject();
+    project.load({ id: 'test', name: 'Air', description: '', sculptureDetail: 1, sculptEdits: [], paintStrokes: [] });
+    const tool = new StrokeTool(project, () => {});
+    const { brush, guides } = project;
+    guides.mirrorX = true;
+    Object.assign(brush, { radius: .3, sculptPressure: .8, application: application === 'stamp' ? 'stamp' : 'smear' });
+    Object.assign(brush.form, { scaleX: 1.2, scaleY: .45, scaleZ: .7, followStroke: application === 'ribbon' });
+    const start = { ...point(.6), onSurface: false };
+    tool.begin(start, new Ray(up, up.clone().negate()), up, false, .25, SCENE_SPLAT_LIMIT);
+    if (application === 'stamp') {
+      tool.park();
+      start.onSurface = true;
+      assert.equal(tool.anchor.onSurface, false);
+      brush.sculptPressure = .5;
+    } else {
+      tool.press(.75);
+      tool.press(.2);
+      tool.move({ ...point(1), onSurface: false }, .38);
+    }
+    tool.finish();
+    const shapes = project.sdf.getPrimitives();
+    assert.equal(shapes.length % 2, 0);
+    for (const p of shapes) {
+      const [x, y, z] = p.scale;
+      near(x / 1.2, y / .45);
+      near(x / 1.2, z / .7);
+      assert.equal(p.tipHeight, undefined);
+    }
+    near(shapes[0].scale[0] / 1.2, .3 * (.4 + .6 * (application === 'stamp' ? .5 * .25 : .8 * .75)));
+    if (application !== 'stamp') near(shapes.at(-1).scale[0] / 1.2, .3 * (.4 + .6 * .8 * .38));
+  }
+});
+
+test('a stationary Pencil press keeps its peak, symmetry, material, one undo and one JSON edit per copy', () => {
+  for (const kind of ['round', 'shaped', 'ribbon']) {
+    const project = new SceneProject();
+    project.load({ id: 'test', name: 'Test', description: '', sculptureDetail: 1, sculptEdits: [], paintStrokes: [] });
+    const logic = { graph: { gadgets: [], wires: [] }, selectedId: null, load() {}, select() {} };
+    const tool = new StrokeTool(project, () => project.checkpoint(logic));
+    project.guides.mirrorX = true;
+    Object.assign(project.brush, { radius: .3, sculptPressure: .8 });
+    if (kind === 'shaped') project.brush.form.scaleZ = 1.5;
+    if (kind === 'ribbon') project.brush.form.followStroke = true;
+    project.beginGesture();
+    tool.begin(point(.6), new Ray(up, up.clone().negate()), up, false, .15, SCENE_SPLAT_LIMIT);
+    const start = project.sdf.getPrimitives().slice();
+    for (const value of [.3, .75, .7, .1]) tool.press(value);
+    tool.finish();
+    project.endGesture('commit', logic);
+    const edits = project.sdf.getPrimitives();
+    assert.equal(edits.length, 2);
+    for (const [i, edit] of edits.entries()) {
+      if (kind !== 'ribbon') {
+        assert.equal(edit.id, start[i].id);
+        assert.deepEqual(edit.color, start[i].color);
+        assert.ok(start[i].scale[1] < edit.scale[1]);
+      }
+      assert.equal(edit.position[0], i ? -.6 : .6);
+      near(edit.scale[0], .3);
+      near(edit.scale[1], .3 * .8 * .75);
+      near(edit.scale[2], kind === 'shaped' ? .45 : .3);
+    }
+    const doc = parseScene(serializeScene(project.document(logic)));
+    // A reflection can contain -0, which JSON represents as 0.
+    assert.deepEqual(doc.sculptEdits, JSON.parse(JSON.stringify(edits)));
+    assert.ok(project.stepHistory('undo', logic));
+    assert.equal(project.sdf.getPrimitives().length, 0);
+    assert.equal(project.canUndo, false);
+    assert.ok(project.stepHistory('redo', logic));
+    assert.deepEqual(project.sdf.getPrimitives(), edits);
+  }
+});
+
+test('pressure on a broad brush leaves the 1x surface density stable and retains the precise relief after reload', () => {
+  const { world, brush, edits } = fixture();
+  const project = new SceneProject();
+  const doc = project.document({ graph: { gadgets: [], wires: [] } });
+  for (const target of [.15, .08, .04]) {
+    brush.sculptPressure = target / .2;
+    sculptDab(world, point(0), .2, color);
+    const edit = edits.pop();
+    doc.sculptEdits = [edit];
+    const saved = parseScene(serializeScene(doc));
+    const compiled = compilePrimitive(saved.sculptEdits[0]);
+    near(compiled.sy, edit.scale[1]);
+    assert.ok(compiled.fineStep >= .05 && compiled.fineStep <= 2 * compiled.sy);
+    const legacy = compilePrimitive({ ...edit, tipHeight: undefined });
+    assert.ok(legacy.fineStep < .05);
+    const sdf = new SdfEngine();
+    sdf.setPrimitives(saved.sculptEdits);
+    assert.ok([...sdf.getBrickChunks()].some(chunk => chunk.count));
+    near(sdf.evaluateDistance(0, edit.scale[1], 0), 0);
+    near(sdf.evaluateDistance(.46, 0, 0), 0);
+    for (const height of [0, .001, '0.46', 500]) {
+      edit.tipHeight = height;
+      assert.throws(() => parseScene(serializeScene(doc)), /hauteur du pinceau/);
+    }
+  }
+});
+
+test('the lightest pressure at each brush extreme stays resolvable, bounded and importable', () => {
+  const { world, brush, edits } = fixture();
+  brush.sculptPressure = .1;
+  for (const radius of [.01, .05, .46, 2.2]) for (const [x, y, z] of [[1,1,1], [3.5,.2,3.5], [.2,3.5,.2], [2.4,.46,1.35]]) {
+    brush.radius = radius;
+    Object.assign(brush.form, { scaleX: x, scaleY: y, scaleZ: z });
+    sculptDab(world, point(0), .15, color);
+    const tip = compilePrimitive(edits.at(-1));
+    near(tip.sx, radius * x);
+    near(tip.sz, radius * z);
+    assert.ok(tip.sy <= radius * y && tip.sy >= .002);
+    near(tip.sy, edits.at(-1).scale[1]);
+  }
+  const project = new SceneProject();
+  const doc = project.document({ graph: { gadgets: [], wires: [] } });
+  doc.sculptEdits = edits;
+  assert.deepEqual(parseScene(serializeScene(doc)).sculptEdits, edits);
 });
 
 test('cone and pyramid meshes match the compiled field, vertical rays, base and square corners', () => {
@@ -222,7 +363,7 @@ test('fine local axes survive parking, undo, JSON and resampling without thicken
   const logic = { graph: { gadgets: [], wires: [] }, selectedId: null, load() {}, select() {} };
   const tool = new StrokeTool(project, () => project.checkpoint(logic));
   Object.assign(project.brush, { application: 'stamp', primitive: 'pyramid', radius: .04 });
-  tool.begin(point(0), new Ray(up, up.clone().negate()), up, false, .5, SCENE_SPLATS);
+  tool.begin(point(0), new Ray(up, up.clone().negate()), up, false, .5, SCENE_SPLAT_LIMIT);
   tool.park();
   assert.equal(project.canUndo, false);
   Object.assign(project.brush.form, { scaleX: .25, scaleY: 1.15, scaleZ: 2, rotationX: .42 });
@@ -231,7 +372,9 @@ test('fine local axes survive parking, undo, JSON and resampling without thicken
   assert.equal(doc.version, 4);
   const p = doc.sculptEdits[0];
   assert.equal(p.type, 'pyramid');
-  near(compilePrimitive(p).sx, .007);
+  near(compilePrimitive(p).sx, .01);
+  near(compilePrimitive(p).sy, .023);
+  near(compilePrimitive(p).sz, .08);
   near(compilePrimitive({ ...p, fineAxes: undefined }).sx, .04);
   assert.ok([...project.sdf.getBrickChunks()].some(c => c.count > 0));
   assert.ok(project.stepHistory('undo', logic));

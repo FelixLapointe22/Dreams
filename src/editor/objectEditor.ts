@@ -1,10 +1,10 @@
 import { MathUtils, Vector3, type Ray } from 'three';
 import { localScale } from './instanceScale.ts';
-import type { ObjectSource, PlacedCloneInstance, Point3 } from '../types.ts';
+import { SCENE_SPLAT_LIMIT, type DetailStroke, type ObjectSource, type PlacedCloneInstance, type Point3 } from '../types.ts';
 import { validateObject } from '../io/sceneSchema.ts';
 import type { DreamsEditorController } from './editorController.ts';
 import { objectId, sameEdition, type ObjectRequest } from './objectDraft.ts';
-import { compileObject, type CompiledObject } from './objectGeometry.ts';
+import { compileObject, geometryCount, type CompiledObject } from './objectGeometry.ts';
 import { partBounds, PartSelection } from './objectParts.ts';
 import type { SceneProject } from './sceneProject.ts';
 import type { EditorViewport } from './viewport/editorViewport.ts';
@@ -138,6 +138,35 @@ export class ObjectEditor {
       if (!editor.signal.aborted) editor.refreshUi();
     }
     return;
+  }
+
+  applyDetail(stroke: DetailStroke) {
+    return this.settle(async () => {
+      const { editor, project } = this;
+      const proposal = await project.sdf.prepareDetail(stroke);
+      if (editor.signal.aborted) return;
+      if (!proposal) {
+        editor.onMessage?.('Détail inchangé.');
+        return;
+      }
+      const { delta } = proposal;
+      const budget = project.objectBudget;
+      if (delta > 0 && Number.isFinite(SCENE_SPLAT_LIMIT)) {
+        const size = geometryCount(project.sdf, project.paintStrokes) + delta;
+        const total = budget ? budget.fixed + budget.copies * size : size + project.assembly.totalSplatCost();
+        if (total > SCENE_SPLAT_LIMIT) {
+          editor.onMessage?.('Limite de la scène atteinte.');
+          return;
+        }
+      }
+      editor.pushUndoState();
+      proposal.apply();
+      editor.splats.lighting.postpone();
+      editor.syncAllStaticSplats();
+      const count = delta.toLocaleString('fr-FR', { signDisplay: 'exceptZero' });
+      const copies = budget && budget.copies > 1 ? ' par exemplaire' : '';
+      editor.onMessage?.(count + (Math.abs(delta) === 1 ? ' point' : ' points') + copies);
+    });
   }
 
   begin(kind: Exclude<ObjectRequest['kind'], 'library'> | ObjectSource): Promise<void | undefined> {

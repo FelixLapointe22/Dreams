@@ -1,24 +1,70 @@
-import { SPLATS_PER_ROW, SPLAT_STRIDE, PREVIEW_FLAG, SURFACE_PROFILE } from '../layout.ts';
+import { FINISH_GLSL } from './finish.ts';
+import { LOCAL_LIGHTS } from './lights.ts';
+import { MOTION_UNIFORM, SPLAT_FRAME } from './splatFrame.ts';
+import { ISOLATION } from './isolation.ts';
+import { MUTED_FLAG, POSE_MASK, SURFACE_PROFILE } from '../layout.ts';
+
+export const FOG = /* glsl */ `
+  uniform vec3 uFogColor;
+  uniform float uFogDensity;
+
+  vec3 fogged(vec3 litColor, vec3 worldPos, vec3 V) {
+    // Atmospheric distance fog with forward solar Mie glow.
+    if (uStudioLighting < 0.5 && uFogDensity > 0.005) {
+      float fogNear = mix(24.0, 5.5, uFogDensity);
+      float dist = length(uCameraPos - worldPos);
+      if (dist > fogNear) {
+        float fogFar = mix(72.0, 22.0, uFogDensity);
+        float fogAmt = smoothstep(fogNear, fogFar, dist) * clamp(uFogDensity * 1.15, 0.0, 0.94);
+        float sunMie = pow(max(0.0, dot(-V, uSunDir)), 6.0) * 0.45 * uSunIntensity;
+        vec3 tintedFog = mix(uFogColor, uSunColor, clamp(sunMie, 0.0, 0.65));
+        litColor = mix(litColor, tintedFog, fogAmt);
+      }
+    }
+    return litColor;
+  }
+`;
+
+// Negative values exist only in the shader. Reuse the flat profile tag
+// and the normal and lighting varyings without increasing bandwidth.
+const PATCHES = /* glsl */ `
+  const float LIT_ROUND = -1.0;
+  const float LIT_SURFACE = -2.0;
+  const float LIT_CURVED = -3.0;
+`;
 
 export const VERTEX_SHADER = /* glsl */ `
   attribute uint aIndex;
+  ${MOTION_UNIFORM}
   uniform highp sampler2D uSplats;
   uniform vec3 uCameraPos;
   uniform vec3 uTranslation;
   uniform mat3 uSelectionLinear;
   uniform float uTime;
   uniform float uWindStrength;
+  uniform bool uPlay;
+  ${FINISH_GLSL}
+  ${FOG}
+  ${PATCHES}
+  #include <colorspace_pars_fragment>
+  #define PLAYER_SHADOWS
+  ${LOCAL_LIGHTS}
 
   varying vec2 vUv;
   flat varying vec3 vColor;
-  flat varying vec3 vNormal;
+  varying vec3 vNormal;
   varying vec3 vWorldPos;
+  varying vec4 vLocalLights;
+  varying float vContact;
   flat varying float vOpacity;
   flat varying float vProfile;
   flat varying float vSeed;
   flat varying float vRoughness;
   flat varying float vGlow;
   flat varying float vWaxMetal;
+  #ifdef ISOLATE_GROUP
+    flat varying float vMuted;
+  #endif
 
   vec3 rotateHue(vec3 col, float angle) {
     const vec3 k = vec3(0.577350269);
@@ -26,21 +72,16 @@ export const VERTEX_SHADER = /* glsl */ `
     return col * cosA + cross(k, col) * sin(angle) + k * dot(k, col) * (1.0 - cosA);
   }
 
+  vec3 patchColor(vec3 normal, vec3 view, vec3 settings, vec4 lights) {
+    vec3 V = normalize(view);
+    vec3 lit = litFinish(vColor, normal, V, settings, lights);
+    return sRGBTransferOETF(vec4(fogged(vContact * lit, vWorldPos, V), 1.)).rgb;
+  }
+
   void main() {
-    // Each pair of records shares one texel between the even effect and
-    // the odd center. Swizzle its two halves without padding the CPU data.
-    int id = int(aIndex & ~${PREVIEW_FLAG}u);
-    ivec2 uv = ivec2((id % ${SPLATS_PER_ROW}) * ${SPLAT_STRIDE} / 4, id / ${SPLATS_PER_ROW});
-    vec4 a = texelFetch(uSplats, uv, 0);
-    vec4 b = texelFetch(uSplats, uv + ivec2(1, 0), 0);
-    vec4 c = texelFetch(uSplats, uv + ivec2(2, 0), 0);
-    vec4 d = texelFetch(uSplats, uv + ivec2(3, 0), 0);
+    ${SPLAT_FRAME}
     vec4 e = texelFetch(uSplats, uv + ivec2(4, 0), 0);
     vec4 f = texelFetch(uSplats, uv + ivec2(5, 0), 0);
-    bool odd = (id & 1) != 0;
-    vec4 aCenter = odd ? vec4(a.zw, b.xy) : a;
-    vec4 aAxisU = odd ? vec4(b.zw, c.xy) : b;
-    vec4 aAxisV = odd ? vec4(c.zw, d.xy) : c;
     vec4 aColor = odd ? vec4(d.zw, e.xy) : d;
     vec4 aMaterial = odd ? vec4(e.zw, f.xy) : e;
     vec2 aEffect = odd ? f.zw : f.xy;
@@ -48,7 +89,7 @@ export const VERTEX_SHADER = /* glsl */ `
     vec3 center = aCenter.xyz;
     vec3 axisU = aAxisU.xyz;
     vec3 axisV = aAxisV.xyz;
-    if ((aIndex & ${PREVIEW_FLAG}u) != 0u) {
+    if (slot == ${POSE_MASK}) {
       center = uSelectionLinear * center + uTranslation;
       axisU = uSelectionLinear * axisU;
       axisV = uSelectionLinear * axisV;
@@ -117,11 +158,9 @@ export const VERTEX_SHADER = /* glsl */ `
     }
 
     vec3 toCam = normalize(uCameraPos - center);
-    float ndotv = dot(surfNormal, toCam);
-    if (ndotv < 0.0) {
-      surfNormal = -surfNormal;
-      ndotv = -ndotv;
-    }
+    float facing = dot(surfNormal, toCam);
+    float ndotv = abs(facing);
+    if (facing < 0.0) surfNormal = -surfNormal;
 
     float grazing = pow(1.0 - clamp(ndotv, 0.0, 1.0), 2.2) * clamp(aMaterial.y, 0.0, 0.85);
     vec3 camRight = normalize(cross(vec3(0.0, 1.0, 0.0), toCam + vec3(1e-5)));
@@ -147,13 +186,25 @@ export const VERTEX_SHADER = /* glsl */ `
         finalV = axisV + lift * dot(along, axisV);
         if (dot(cross(dirU, dirV), toCam) < 0.0) finalV = -finalV;
       }
+    } else if (!isOrthographic && effId != 1 && dot(cross(finalU, finalV), toCam) < -.045 * lenU * lenV) {
+      // These triangles would be back-face culled after lighting. Test
+      // the final axes, since grazing dabs can turn towards the eye.
+      // Wind bends the two tips differently, so leave it to the GPU.
+      gl_Position = vec4(0., 0., 2., 1.);
+      return;
     }
 
     vec3 worldPos = center + finalU * position.x + finalV * position.y;
 
+    #ifdef ISOLATE_GROUP
+      vMuted = (aIndex & ${MUTED_FLAG}u) != 0u ? 1.0 : 0.0;
+    #endif
     vUv = position.xy;
     vColor = aColor.rgb;
     vNormal = surfNormal;
+    if (seed < 0.0 && aAxisU.w == 0.0) {
+      vNormal += (dirU * position.x + dirV * position.y) * (-seed * sign(facing));
+    }
     vWorldPos = worldPos;
     vOpacity = aCenter.w * opacityMul;
     vProfile = aAxisU.w;
@@ -165,6 +216,45 @@ export const VERTEX_SHADER = /* glsl */ `
       vColor = clamp(rotateHue(vColor, uTime * aMaterial.w * 3.8 + seed * 0.8), 0.0, 1.0);
     }
 
+    vContact = contact(worldPos);
+    vec3 settings = vec3(vWaxMetal, vRoughness, vGlow);
+    vLocalLights = sampleLights(worldPos, normalize(vNormal), toCam, vColor, settings, uSunDir);
+    // Interpolate the finish only for small, softly lit marks. Keep
+    // close-ups, strong metallic reflections and sharper glints per pixel.
+    float radius = max(lenU, lenV);
+    float eyeDistance = distance(uCameraPos, center);
+    if (uPlay && vProfile == 0.0 && vRoughness >= .12 && seed >= -.12 &&
+        abs(vWaxMetal) < .85 && radius < .025 * eyeDistance) {
+      vec3 spec = reflect(-toCam, surfNormal);
+      bool panel = dot(spec, PANEL_FACE) > .42 && abs(dot(spec, PANEL_AXIS)) < .23;
+      float bump = .22 * mix(.06, .55, smoothstep(.04, .66, vRoughness));
+      vec3 slope = vNormal - surfNormal - vec3(position.xy, 0.) * bump;
+      // A polished rim can cross the horizon, panel or solar highlight
+      // within a single mark. Interpolate only away from these transitions.
+      bool sharp = vRoughness < .22 && (abs(spec.y) <= .18 ||
+        abs(spec.y + .65) <= .1 || dot(spec, uSunDir) >= .93);
+      if (seed >= -.035 && radius < .02 * eyeDistance && !sharp && (!panel || vRoughness >= .42)) {
+        vProfile = LIT_ROUND;
+        vec3 N = normalize(surfNormal + .56 * slope);
+        vLocalLights = vec4(patchColor(N, uCameraPos - worldPos, settings, vLocalLights), 1.);
+      } else if (seed < -.035 && vRoughness >= .22 && vWaxMetal <= 0. && !panel) {
+        // A curved dab needs its centre highlight. Symmetric samples inside
+        // the dense core give the linear term and a radial correction.
+        vProfile = LIT_CURVED;
+        const float t = .42;
+        vec3 v = uCameraPos - center;
+        vec3 d = t * (worldPos - center);
+        vec3 mid = patchColor(surfNormal, v, settings, vLocalLights);
+        vec3 positive = patchColor(normalize(surfNormal + t * slope), v - d, settings, vLocalLights);
+        vec3 negative = patchColor(normalize(surfNormal - t * slope), v + d, settings, vLocalLights);
+        vLocalLights = vec4(mid + (positive - negative) * (.5 / t), 1.);
+        vNormal = (positive + negative - 2. * mid) * (.25 / (t * t));
+      }
+    } else if (vProfile == ${SURFACE_PROFILE}.0 && vWaxMetal == 0.0 && vRoughness >= .8 &&
+        radius < .055 * eyeDistance) {
+      vProfile = LIT_SURFACE;
+      vLocalLights = vec4(patchColor(vNormal, uCameraPos - worldPos, vec3(0., vRoughness, vGlow), vLocalLights), 1.);
+    }
     gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
   }
 `;
@@ -173,28 +263,56 @@ export const FRAGMENT_SHADER = /* glsl */ `
   precision highp float;
 
   uniform vec3 uCameraPos;
-  uniform vec3 uSunDir;
-  uniform vec3 uSunColor;
-  uniform vec3 uSkyColor;
-  uniform vec3 uGroundColor;
-  uniform vec3 uFogColor;
-  uniform float uSunIntensity;
-  uniform float uFogDensity;
-  uniform float uStudioLighting;
+
 
   varying vec2 vUv;
   flat varying vec3 vColor;
-  flat varying vec3 vNormal;
+  varying vec3 vNormal;
   varying vec3 vWorldPos;
+  varying vec4 vLocalLights;
+  varying float vContact;
   flat varying float vOpacity;
   flat varying float vProfile;
   flat varying float vSeed;
   flat varying float vRoughness;
   flat varying float vGlow;
   flat varying float vWaxMetal;
+  #ifdef ISOLATE_GROUP
+    flat varying float vMuted;
+  #endif
+
+  ${FINISH_GLSL}
+  ${FOG}
+  ${PATCHES}
+  #ifdef ISOLATE_GROUP
+    ${ISOLATION}
+  #endif
+
+  vec4 painted(vec3 color, float a) {
+    a *= step(.012, a);
+    #ifdef ISOLATE_GROUP
+      if (vMuted > .5) color = quiet(color);
+    #endif
+    return vec4(color * a, a);
+  }
 
   void main() {
     vec2 u = vUv;
+    // Keep the alpha falloff and cutoff of the original profile.
+    // Zero premultiplied colour is a no-op in this depth-read-only pass.
+    if (vProfile == LIT_SURFACE) {
+      float a = vOpacity * (1.0 - smoothstep(.18, 1.0, dot(u, u)));
+      gl_FragColor = painted(vLocalLights.rgb, a);
+      return;
+    }
+    if (vProfile < 0.) {
+      float r2 = dot(u, u);
+      float a = vOpacity * (exp(-2.35 * r2) * smoothstep(1.0, .72, r2));
+      vec3 color = vLocalLights.rgb;
+      if (vProfile == LIT_CURVED) color += vNormal * r2;
+      gl_FragColor = painted(color, a);
+      return;
+    }
     float alpha = 0.0;
     vec3 normalPerturb = vec3(0.0);
 
@@ -247,72 +365,18 @@ export const FRAGMENT_SHADER = /* glsl */ `
     alpha *= vOpacity;
     if (alpha < 0.012) discard;
 
-    vec3 baseCol = vColor;
-
-    vec3 N = normalize(vNormal + normalPerturb * 0.55);
+    vec3 N = normalize(vNormal + normalPerturb * mix(0.06, 0.55, smoothstep(0.04, 0.66, vRoughness)));
     vec3 V = normalize(uCameraPos - vWorldPos);
-    vec3 L = uSunDir;
+    vec3 litColor = vContact * litFinish(vColor, N, V, vec3(vWaxMetal, vRoughness, vGlow), vLocalLights);
 
-    vec3 litColor = baseCol;
-
-    if (uStudioLighting > 0.5) {
-      float form = 0.82 + 0.18 * max(0.0, dot(N, normalize(V + vec3(0.0, 0.45, 0.0))));
-      litColor = baseCol * form + baseCol * vGlow * 0.75;
-    } else {
-      float wax = clamp(-vWaxMetal, 0.0, 1.0);
-      float metal = clamp(vWaxMetal, 0.0, 1.0);
-
-      float ndl = dot(N, L);
-      float wrap = mix(0.18, 0.66, wax);
-      float wrapDiffuse = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);
-
-      float hemi = N.y * 0.5 + 0.5;
-      vec3 ambient = mix(uGroundColor, uSkyColor, hemi) * 0.44;
-      vec3 direct = uSunColor * (wrapDiffuse * 0.88 * uSunIntensity);
-
-      vec3 sss = vec3(0.);
-      vec3 metalTerm = vec3(0.);
-      float fresnel = pow(clamp(1.0 - dot(N, V), 0.0, 1.0), 3.2);
-      // Wax transmission and metallic reflection are mutually exclusive.
-      if (wax > 0.0) {
-        float back = clamp(dot(V, -L) * 0.5 + 0.5, 0.0, 1.0);
-        float backScatter = back * back * back * (1.0 - max(0.0, ndl) * 0.5);
-        sss = baseCol * uSunColor * (wax * backScatter * 0.62 * uSunIntensity);
-      } else if (metal > 0.0) {
-        vec3 R = reflect(-V, N);
-        vec3 envSky = mix(uGroundColor, uSkyColor, smoothstep(-0.25, 0.6, R.y));
-        float envSun = pow(max(0.0, dot(R, L)), mix(64.0, 6.0, vRoughness));
-        vec3 envColor = envSky * mix(1.0, 0.45, vRoughness) + uSunColor * envSun * uSunIntensity * 0.75;
-        metalTerm = mix(vec3(1.0), baseCol, 0.78) * envColor * (metal * (0.65 + 0.35 * fresnel));
-      }
-
-      vec3 H = normalize(L + V);
-      float shininess = mix(110.0, 7.0, clamp(vRoughness, 0.04, 1.0));
-      float specStrength = mix(0.62, 0.04, clamp(vRoughness, 0.0, 1.0));
-      vec3 specTint = mix(vec3(1.0), baseCol, metal * 0.85);
-      vec3 spec = specTint * uSunColor * (pow(max(0.0, dot(N, H)), shininess) * specStrength * uSunIntensity * max(0.0, ndl + 0.2));
-
-      vec3 diffuseTerm = baseCol * (ambient + direct) * (1.0 - metal * 0.78);
-      vec3 rim = uSkyColor * (fresnel * 0.065 * (1.0 - metal * 0.5));
-
-      litColor = diffuseTerm + sss + metalTerm + spec + rim;
-      litColor += baseCol * (vGlow * 1.32);
-
-      // Atmospheric distance fog with forward solar Mie glow
-      float fogNear = mix(24.0, 5.5, uFogDensity);
-      float dist = length(uCameraPos - vWorldPos);
-      if (uFogDensity > 0.005 && dist > fogNear) {
-        float fogFar = mix(72.0, 22.0, uFogDensity);
-        float fogAmt = smoothstep(fogNear, fogFar, dist) * clamp(uFogDensity * 1.15, 0.0, 0.94);
-        float sunMie = pow(max(0.0, dot(-V, L)), 6.0) * 0.45 * uSunIntensity;
-        vec3 tintedFog = mix(uFogColor, uSunColor, clamp(sunMie, 0.0, 0.65));
-        litColor = mix(litColor, tintedFog, fogAmt);
-      }
-    }
+    litColor = fogged(litColor, vWorldPos, V);
 
     // Match Three's sRGB output (including gadget colours) before premultiplication.
     gl_FragColor = vec4(litColor, alpha);
     #include <colorspace_fragment>
+    #ifdef ISOLATE_GROUP
+      if (vMuted > .5) gl_FragColor.rgb = quiet(gl_FragColor.rgb);
+    #endif
     gl_FragColor.rgb *= alpha;
   }
 `;

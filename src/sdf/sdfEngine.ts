@@ -1,9 +1,9 @@
 import type * as THREE from 'three';
-import type { CoatChannels, SculptPrimitive, SplatBufferChunk, SplatEffectId } from '../types.ts';
+import type { CoatChannels, DetailStroke, SculptPrimitive, SplatBufferChunk, SplatEffectId } from '../types.ts';
 import { SurfaceBrick } from './surfaceBrick.ts';
 import { projectBricks, type BrickPatch } from './projection.ts';
 import type { ProjectionQueue } from './projectionQueue.ts';
-import { compilePrimitive, evaluateField, MaterialWeights, primitiveDistance } from './field.ts';
+import { compilePrimitive, evaluateField, primitiveDistance } from './field.ts';
 import { SdfSurface } from './surface.ts';
 
 export type { SdfSampleResult } from './field.ts';
@@ -21,6 +21,7 @@ function sampleStep(detail: number): number {
 
 function sameShape(a: SculptPrimitive, b: SculptPrimitive): boolean {
   return a.type === b.type && a.op === b.op && a.blend === b.blend && a.fineAxes === b.fineAxes &&
+    a.tipHeight === b.tipHeight &&
     a.position.every((value, i) => value === b.position[i]) &&
     a.scale.every((value, i) => value === b.scale[i]) &&
     a.quaternion.every((value, i) => value === b.quaternion[i]);
@@ -29,8 +30,11 @@ function sameShape(a: SculptPrimitive, b: SculptPrimitive): boolean {
 /** Owns authored primitives, their compiled representation and the sparse brick cache. */
 export class SdfEngine extends SdfSurface {
   private primitives: SculptPrimitive[] = [];
+  private density: readonly DetailStroke[] = [];
+  get detailStrokes(): readonly DetailStroke[] { return this.density; }
+
   private bricks = new Map<string, SurfaceBrick>();
-  private previous?: { step: number; primitives: SculptPrimitive[]; bricks: Map<string, SurfaceBrick> };
+  private previous?: { step: number; density: readonly DetailStroke[]; primitives: SculptPrimitive[]; bricks: Map<string, SurfaceBrick> };
   private readonly changedMaterials = new Set<number>();
   private baseStep = DEFAULT_STEP;
   private queue?: ProjectionQueue;
@@ -48,7 +52,7 @@ export class SdfEngine extends SdfSurface {
    * Projection replaces tiles. Existing ones can be shared and re-shaded. */
   private rememberSurface(): void {
     if (!this.queue || this.pending) return;
-    this.previous = { step: this.baseStep, primitives: this.primitives.slice(), bricks: new Map(this.bricks) };
+    this.previous = { step: this.baseStep, density: this.density, primitives: this.primitives.slice(), bricks: new Map(this.bricks) };
   }
 
   beginStroke(): SdfSurface {
@@ -71,15 +75,16 @@ export class SdfEngine extends SdfSurface {
   }
 
   /** Resolve a hit on a blended or carved boundary in the same order as the renderer. */
-  primitiveAt({ x, y, z }: THREE.Vector3): SculptPrimitive | undefined {
-    const weights = new MaterialWeights(new Map(this.compiled.map((p, index) => [p, index])));
-    evaluateField(this.compiled, x, y, z, undefined, weights);
-    const { values } = weights.pack();
-    let index = values[0];
-    for (let i = 1; i < values.length; i += 2) {
-      if (values[i + 1] >= .5) index = values[i];
-    }
-    return this.primitives[index];
+  primitiveAt({ x, y, z }: THREE.Vector3, tolerance = Infinity): SculptPrimitive | undefined {
+    // A brush needs only the dominant contributor. Avoid building a whole
+    // primitive map and packing a material buffer for each pointer sample.
+    let picked: (typeof this.compiled)[number] | undefined;
+    const distance = evaluateField(this.compiled, x, y, z, undefined, {
+      replace: p => { picked = p; },
+      blend: (p, weight) => { if (weight >= .5) picked = p; },
+    });
+    if (picked && Math.abs(distance) <= tolerance) return this.primitives[this.compiled.indexOf(picked)];
+    return;
   }
 
   public getBrickChunks(): IterableIterator<SplatBufferChunk> {
@@ -102,11 +107,12 @@ export class SdfEngine extends SdfSurface {
     return this.bricks.size;
   }
 
-  public setPrimitives(next: SculptPrimitive[], detail?: number): void {
+  public setPrimitives(next: SculptPrimitive[], detail?: number, density: readonly DetailStroke[] = []): void {
+    const sameDensity = this.density === density || (!this.density.length && !density.length);
     const step = detail === undefined ? this.baseStep : sampleStep(detail);
-    if (step === this.baseStep && next.length === this.primitives.length &&
+    if (sameDensity && step === this.baseStep && next.length === this.primitives.length &&
         next.every((p, i) => p === this.primitives[i])) return;
-    const keepSurface = step === this.baseStep && next.length === this.primitives.length &&
+    const keepSurface = sameDensity && step === this.baseStep && next.length === this.primitives.length &&
       next.every((p, i) => sameShape(p, this.primitives[i]));
     if (keepSurface) {
       // Keep the list identity for an in-flight projection. Material edits
@@ -122,9 +128,11 @@ export class SdfEngine extends SdfSurface {
       const cached = this.previous;
       this.rememberSurface();
       this.baseStep = step;
+      this.density = density;
       this.primitives = next.map((p) => structuredClone(p));
       this.compiled = this.primitives.map(compilePrimitive);
-      if (cached && cached.step === step && cached.primitives.length === next.length &&
+      if (cached && cached.step === step && (cached.density === density || !cached.density.length && !density.length) &&
+          cached.primitives.length === next.length &&
           next.every((p, i) => sameShape(p, cached.primitives[i]))) {
         this.queue?.reset();
         this.bricks = cached.bricks;
@@ -146,6 +154,19 @@ export class SdfEngine extends SdfSurface {
       this.compiled.push(compilePrimitive(copy));
     }
     this.project(from);
+  }
+
+  /** A stationary press changes only the latest dab and its symmetry copies.
+   * Keep prior poses immutable for undo, picking and in-flight projections. */
+  replaceLastDab(next: SculptPrimitive[]): void {
+    const from = this.primitives.length - next.length;
+    if (!next.length || from < 0 || next.some((p, i) => p.id !== this.primitives[from + i].id)) return;
+    const replaced = this.queue?.available ? undefined : this.compiled.slice(from);
+    for (const [i, p] of next.entries()) {
+      this.primitives[from + i] = structuredClone(p);
+      this.compiled[from + i] = compilePrimitive(p);
+    }
+    this.project(from, false, replaced);
   }
 
   /** Material edits leave the surface intact, even for a wide floor under the brush. */
@@ -177,10 +198,12 @@ export class SdfEngine extends SdfSurface {
     brushRadius: number,
     channels: CoatChannels,
     target: CoatTarget,
-    strength = 0.55
+    strength = 0.55,
+    finishStrength = strength
   ): boolean {
     return this.editUnderBrush(center, brushRadius, 'all', (prim, d) => {
-      const falloff = Math.max(0.18, Math.min(1, 1 - d / Math.max(0.05, brushRadius * 1.35))) * strength;
+      const weight = Math.max(0.18, Math.min(1, 1 - d / Math.max(0.05, brushRadius * 1.35)));
+      const falloff = weight * strength;
 
       if (channels.applyTint) {
         prim.color[0] = prim.color[0] * (1 - falloff) + target.color[0] * falloff;
@@ -188,10 +211,12 @@ export class SdfEngine extends SdfSurface {
         prim.color[2] = prim.color[2] * (1 - falloff) + target.color[2] * falloff;
       }
       if (channels.applyFinish) {
-        prim.roughness = prim.roughness * (1 - falloff) + target.roughness * falloff;
-        const prevWM = prim.waxMetal ?? 0;
-        prim.waxMetal = prevWM * (1 - falloff) + target.waxMetal * falloff;
-        prim.glow = prim.glow * (1 - falloff) + target.glow * falloff;
+        // Reach the selected finish in one pass at the contact, including
+        // the raycast tolerance. Keep a soft transition to adjacent shapes.
+        const coat = Math.min(1, weight / .9) * finishStrength;
+        prim.roughness = prim.roughness * (1 - coat) + target.roughness * coat;
+        prim.waxMetal = (prim.waxMetal ?? 0) * (1 - coat) + target.waxMetal * coat;
+        prim.glow = prim.glow * (1 - coat) + target.glow * coat;
       }
       if (channels.applyStyle) {
         prim.profile = target.profile;
@@ -219,16 +244,53 @@ export class SdfEngine extends SdfSurface {
     });
   }
 
+  /** Reproject a brush stroke in isolation. The caller can inspect the
+   * exact cost before checkpointing history or replacing any visible tile.
+   * A cancellation, full scene or no-op therefore cannot truncate a layer. */
+  async prepareDetail(stroke: DetailStroke) {
+    if (this.pending || !this.primitives.length || !stroke.samples.length) return;
+    const previous = this.density, primitives = this.primitives, step = this.baseStep;
+    const density = [...previous, stroke];
+    let patch: BrickPatch | undefined;
+    if (this.queue?.available) {
+      this.queue.append(primitives, primitives.length, step, result => { patch = result; }, true, density, true);
+      await this.queue.whenReady();
+    } else {
+      patch = projectBricks(this.compiled, step, this.compiled.length, [], 0, 1, density, stroke);
+    }
+    if (!patch || this.density !== previous || this.primitives !== primitives || this.baseStep !== step) return;
+    const changes = new Map<string, SurfaceBrick | null>();
+    let delta = 0;
+    for (const [key, projection] of patch) {
+      const before = this.bricks.get(key);
+      if (!projection && !before) continue;
+      const after = projection && new SurfaceBrick(projection, this.compiled);
+      if (before && after && before.count === after.count &&
+          before.data.every((value, i) => value === after.data[i])) continue;
+      changes.set(key, after);
+      delta += (after?.count ?? 0) - (before?.count ?? 0);
+    }
+    if (!changes.size) return;
+    return { delta, apply: () => {
+      this.rememberSurface();
+      this.density = density;
+      for (const [key, brick] of changes) {
+        if (brick) this.bricks.set(key, brick);
+        else this.bricks.delete(key);
+      }
+    } };
+  }
+
   public rebuildAllBricks(): void {
     this.queue?.reset();
     this.project(0, true);
   }
 
-  private project(from: number, rebuild = false): void {
-    if (this.queue && this.primitives.length) {
-      this.queue.append(this.primitives, from, this.baseStep, this.commit, rebuild);
+  private project(from: number, rebuild = false, replaced?: typeof this.compiled): void {
+    if (this.queue?.available && this.primitives.length) {
+      this.queue.append(this.primitives, from, this.baseStep, this.commit, rebuild, this.density);
     } else {
-      this.commit(projectBricks(this.compiled, this.baseStep, from), rebuild);
+      this.commit(projectBricks(this.compiled, this.baseStep, from, replaced, 0, 1, this.density), rebuild);
     }
   }
 

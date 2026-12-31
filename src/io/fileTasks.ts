@@ -1,11 +1,13 @@
 import type { SplatBufferChunk } from '../types.ts';
 import type { BakeLighting, SplatFormat } from './splatExporter.ts';
+import type { ScanFormat, ScanInfo } from './splatReader.ts';
 import type { ImportedScan, ScanOptions } from './splatImporter.ts';
 import type { LoadedScene, SceneDocument } from './sceneFile.ts';
 
 /** One contract for the caller, worker dispatch and replies in both directions. */
 interface Tasks {
-  scan: { request: { file: File; format: SplatFormat; options: ScanOptions }; result: ImportedScan };
+  inspect: { request: { file: File; format: ScanFormat }; result: ScanInfo };
+  scan: { request: { file: File; format: ScanFormat; options: ScanOptions }; result: ImportedScan };
   open: { request: { file: Blob }; result: LoadedScene };
   save: { request: { scene: SceneDocument }; result: Blob };
   bake: { request: { chunk: SplatBufferChunk; format: SplatFormat; light?: BakeLighting }; result: ArrayBuffer };

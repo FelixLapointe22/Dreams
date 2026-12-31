@@ -1,6 +1,7 @@
 import type { FileReply, FileTask } from './fileTasks.ts';
 import type { ScanAsset } from './scanCollision.ts';
 import { parseScene, serializeScene } from './sceneFile.ts';
+import { inspectScan } from './splatReader.ts';
 import { importSplats } from './splatImporter.ts';
 import { encodeSplats } from './splatExporter.ts';
 
@@ -18,6 +19,9 @@ self.onmessage = async ({ data }: MessageEvent<FileTask>) => {
   try {
     const { action } = data;
     switch (action) {
+      case 'inspect':
+        reply({ action, result: await inspectScan(data.file, data.format) });
+        break;
       case 'scan': {
         const result = importSplats(await data.file.arrayBuffer(), data.format, data.file.name, data.options);
         reply({ action, result }, buffers(result.asset));

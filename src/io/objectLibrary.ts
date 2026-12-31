@@ -27,6 +27,6 @@ export class ObjectLibrary {
       if (current && JSON.stringify(current) === JSON.stringify(previous)) replaced = previous.id;
     }
     const file = new Blob([JSON.stringify(source)], { type: 'application/json' });
-    await this.files.save(source.name, { id: source.id, author: '' }, count, image, file, false, replaced);
+    await this.files.save(source.name, { id: source.id, author: '' }, count, image, file, { previousId: replaced });
   }
 }

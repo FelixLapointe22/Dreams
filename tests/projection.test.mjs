@@ -137,6 +137,71 @@ test('material contributions keep their global indices when a tile drops distant
   assert.equal(sources.size, shapes.length);
 });
 
+test('parallel tile batches agree with a single projection, including a stationary tip while busy', async t => {
+  const previous = globalThis.self;
+  t.after(() => {
+    if (previous === undefined) delete globalThis.self;
+    else globalThis.self = previous;
+  });
+  const workers = [];
+  // Isolated worker modules have their own compiled geometry, as in WebKit.
+  for (let i = 0; i < 3; i++) {
+    globalThis.self = {};
+    await import('../src/sdf/projectionWorker.ts?lane=' + i);
+    const run = self.onmessage;
+    workers.push({
+      postMessage(request) {
+        const data = structuredClone(request);
+        assert.equal(data.lane, i);
+        assert.equal(data.lanes, 3);
+        this.send = () => {
+          self.postMessage = patch => this.onmessage({ data: patch });
+          run({ data });
+        };
+      },
+      terminate() {},
+    });
+  }
+  let next = 0, updates = 0;
+  const queue = new ProjectionQueue(() => updates++, () => workers[next++], 3);
+  const sdf = new SdfEngine();
+  sdf.useProjectionQueue(queue);
+  const base = sphere(0, { scale: [.6,.6,.6] });
+  const tip = sphere(.57, { scale: [.32,.031,.32], fineAxes: true, blend: .015 });
+  const edits = [base, tip];
+  sdf.appendPrimitives(edits);
+  workers[2].send();
+  assert.equal(sdf.getActiveBrickCount(), 0);
+  const ready = queue.whenReady();
+  for (const h of [.09, .19, .27]) {
+    edits[1] = sphere(.57, { scale: [.32,h,.32], blend: h * .4 });
+    sdf.replaceLastDab([edits[1]]);
+  }
+  workers[0].send();
+  assert.equal(updates, 0);
+  workers[1].send();
+  assert.equal(queue.previewFrom, 1);
+  assert.equal(updates, 1);
+  const finish = () => { for (const i of [1, 2, 0]) workers[i].send(); };
+  finish();
+  await ready;
+  assert.equal(updates, 2);
+  assert.equal(sdf.pending, false);
+  assert.deepEqual(tiles(sdf), reference(sdf));
+  const cut = sphere(-.4, { op: 'sub' });
+  sdf.appendPrimitives([cut]);
+  finish();
+  assert.deepEqual(tiles(sdf), reference(sdf));
+  // A full scene rebuild must retain serial key order even for empty tiles.
+  sdf.setDetail(.8);
+  finish();
+  const serial = new SdfEngine();
+  serial.setPrimitives(sdf.getPrimitives(), .8);
+  const ordered = engine => Array.from(engine.getBrickChunks(), chunk => chunk.data);
+  assert.deepEqual(ordered(sdf), ordered(serial));
+  queue.dispose();
+});
+
 test('a busy projection worker batches dabs, transfers weights and respects newer materials', async t => {
   const previous = globalThis.self;
   t.after(() => {

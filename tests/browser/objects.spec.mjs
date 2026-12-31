@@ -4,7 +4,7 @@ import { exportProject, openFiles } from './project.mjs';
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?scene=jardin-des-orbes');
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
 });
 
@@ -200,6 +200,7 @@ test('Mes objets persists in this browser, and project files can restore a remov
   await page.locator('#my-objects-btn').tap();
   await page.getByRole('button', { name: 'Retirer Petit nuage de Mes objets' }).tap();
   await page.locator('#decision-dialog').getByText('Retirer de la bibliothèque').tap();
+  await expect(page.locator('#object-library-info')).toHaveText('Aucun modèle enregistré');
   await expect(page.locator('#object-library-list')).toContainText('Dans cette scène uniquement');
   await page.locator('#close-sheet').tap();
   expect(await exportProject(page)).toEqual(placed);
@@ -368,7 +369,8 @@ test('finishing a quick stroke waits for projection and restores the scene worke
     await route.continue();
   });
   try {
-    await page.reload();
+    // WebKit may defer "load" until the deliberately blocked worker starts.
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await expect.poll(() => requested).toBe(true);
     await create(page, 'Trait rapide');
     await page.locator('#finish-object-btn').tap();

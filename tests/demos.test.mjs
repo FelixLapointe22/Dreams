@@ -61,7 +61,7 @@ for (const id of ['clairiere-hybride', 'archipel-celeste']) {
     const assembly = new AssemblySystem();
     assembly.setClones(preset.clones);
     const terrain = new SdfSurface(preset.sculptEdits.map(compilePrimitive));
-    const distance = (x, y, z) => Math.min(terrain.evaluateDistance(x, y, z), assembly.evaluateClonesDistance(x, y, z));
+    const distance = (x, y, z) => Math.min(terrain.contactDistance(x, y, z), assembly.contactDistance(x, y, z));
     const player = new PuppetController();
     player.setSpawnPoint(...preset.spawnPoint);
     player.enterPossession(camera);

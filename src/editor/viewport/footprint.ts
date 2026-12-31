@@ -1,34 +1,50 @@
-import { Color, DoubleSide, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import { Color, DoubleSide, Mesh, PlaneGeometry, ShaderMaterial, Vector3 } from 'three';
+import { LOCAL_LIGHTS } from '../../splats/shaders/lights.ts';
+import { FINISH_GLSL } from '../../splats/shaders/finish.ts';
+import type { FinishLighting } from '../../splats/splatRenderer.ts';
 
-/** A fixed view-space key light keeps the tilt readable against every sky,
- * including on the underside of a cut. NormalMatrix accounts for unequal
- * tip axes. A small rim separates a pale stamp from a pale surface. */
-export function createVolumeMaterial() {
+/** One lighting model for the translucent stamp and the instanced dabs
+ * still awaiting their surface. Instance normals include nonuniform scale. */
+export function createVolumeMaterial(lighting: FinishLighting, ghost: boolean) {
   return new ShaderMaterial({
-    transparent: true, depthWrite: false, depthTest: false,
-    uniforms: { pigment: { value: new Color() } },
+    transparent: ghost, depthWrite: !ghost, depthTest: !ghost,
+    uniforms: { ...lighting, pigment: { value: new Color() }, settings: { value: new Vector3() } },
     vertexShader: `
       varying vec3 viewNormal, toEye;
+      flat varying vec3 tint, finishSettings;
+      #ifdef USE_INSTANCING
+        attribute vec3 instanceFinish;
+      #else
+        uniform vec3 pigment, settings;
+      #endif
       void main() {
-        vec4 view = modelViewMatrix * vec4(position, 1.0);
-        viewNormal = normalMatrix * normal;
-        toEye = -view.xyz;
-        gl_Position = projectionMatrix * view;
+        #include <beginnormal_vertex>
+        #include <defaultnormal_vertex>
+        #include <begin_vertex>
+        #include <project_vertex>
+        viewNormal = transformedNormal;
+        toEye = -mvPosition.xyz;
+        #ifdef USE_INSTANCING
+          tint = instanceColor;
+          finishSettings = instanceFinish;
+        #else
+          tint = pigment;
+          finishSettings = settings;
+        #endif
       }
     `,
     fragmentShader: `
+      ${FINISH_GLSL}
+      ${LOCAL_LIGHTS}
       varying vec3 viewNormal, toEye;
-      uniform vec3 pigment;
+      flat varying vec3 tint, finishSettings;
       void main() {
-        vec3 n = normalize(viewNormal);
-        vec3 v = normalize(toEye);
-        vec3 key = normalize(vec3(-.58, .78, .42));
-        float diffuse = max(dot(n, key), 0.0);
-        float specular = pow(max(dot(n, normalize(key + v)), 0.0), 32.0);
+        vec3 n = normalize(viewNormal) * mat3(viewMatrix);
+        vec3 v = normalize(toEye) * mat3(viewMatrix);
+        vec3 light = litFinish(tint, n, v, finishSettings,
+          sampleLights(cameraPosition - toEye * mat3(viewMatrix), n, v, tint, finishSettings, uSunDir));
         float rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
-        vec3 light = pigment * (.29 + 1.13 * diffuse) + vec3(.022, .026, .035);
-        light += vec3(1.0, .91, .76) * (.23 * specular + .34 * rim);
-        gl_FragColor = vec4(light, .68 + .18 * rim);
+        gl_FragColor = vec4(light, ${ghost ? '.73 + .18 * rim' : '1.0'});
         #include <colorspace_fragment>
       }
     `,

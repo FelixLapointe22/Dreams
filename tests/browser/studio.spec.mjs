@@ -4,7 +4,7 @@ import { download, exportProject, openFiles } from './project.mjs';
 // Exercise the production bundle through its public controls, including workers and IndexedDB.
 test.beforeEach(async ({ page }) => {
   await page.route('https://**/*', route => route.abort());
-  await page.goto('/');
+  await page.goto('/?scene=jardin-des-orbes');
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
 });
 
@@ -171,7 +171,7 @@ test('tint and animation change the surface without consuming extra scene space'
   await page.locator('#settings-btn').click();
   await page.locator('#thermometer-hud summary').click();
   const count = page.locator('#stat-splats');
-  await expect(count).toContainText(/500\s000/);
+  await expect(count).toHaveText(/^[\d\s]+ splats$/);
   const before = await count.textContent();
   for (const [mode, tool] of [['coat', '#swatch-btn-5'], ['effects', '#effect-flow-btn']]) {
     await page.locator('#mode-' + mode + '-btn').click();
@@ -267,18 +267,17 @@ test('3D export, scan import, thumbnail, remix and local reload', async ({ page 
   await page.locator('#project-name').fill('Jardin');
   await page.locator('#save-scene').click();
   await expect(row).toHaveCount(1);
-  await expect(row.locator('img')).toHaveJSProperty('naturalWidth', 384);
+  await expect(row.locator('img')).toHaveJSProperty('naturalWidth', 640);
   const original = JSON.parse(await download(page, 'json'));
   expect(original.scans).toHaveLength(1);
   expect(original.scans[0].sourceCount).toBe(count);
   await page.locator('#remix-scene').click();
   await expect(row).toHaveCount(2);
-  await page.reload();
+  await page.goto('/');
 
   await page.setViewportSize({ width: 390, height: 740 });
-  await openFiles(page);
   await expect(row).toHaveCount(2);
-  await row.filter({ hasText: 'Remix' }).getByText('Ouvrir').click();
+  await row.filter({ hasText: 'Remix' }).locator('.open-card').click();
   await expect(page.locator('#files-dialog')).not.toBeVisible();
   const remix = await exportProject(page);
   expect(remix.genealogy.id).not.toBe(original.genealogy.id);
@@ -297,8 +296,8 @@ test('a delayed sculpt projection leaves the editor responsive and exports the f
   });
   let original, before, result;
   try {
-    // The editor prepares the worker during startup, before the first dab.
-    await page.reload();
+    // WebKit may defer "load" until the deliberately blocked worker starts.
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.locator('#viewport-container canvas')).toBeVisible();
     await expect.poll(() => requested).toBe(true);
     original = await exportProject(page);

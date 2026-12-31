@@ -6,7 +6,7 @@ import { SCENE_PRESETS } from '../src/editor/presets.ts';
 import { StrokeTool } from '../src/editor/tools/strokeTool.ts';
 import { PartSelection } from '../src/editor/objectParts.ts';
 import { parseScene, serializeScene } from '../src/io/sceneFile.ts';
-import { SCENE_SPLATS } from '../src/types.ts';
+const FORMER_LIMIT = 500_000;
 
 const blank = { id: 'empty', name: 'Vide', description: '', sculptureDetail: 1, sculptEdits: [], paintStrokes: [] };
 const down = new Vector3(0, -1, 0);
@@ -26,7 +26,7 @@ function studio(preset = blank) {
   const tools = new StrokeTool(scene, () => scene.checkpoint(logic));
   const stroke = (x, y, z, mode = 'sculpt', end) => {
     scene.brush.mode = mode;
-    tools.begin(point(x, y, z), rayAt(x, z), up, false, 1, SCENE_SPLATS);
+    tools.begin(point(x, y, z), rayAt(x, z), up, false, 1, FORMER_LIMIT);
     if (end !== undefined) tools.move(point(end, y, z), 1);
     tools.finish();
   };
@@ -253,24 +253,26 @@ test('mixed selection moves chosen copies and a wired platform without changing 
   assert.deepEqual(assembly.selection.ids, ids);
 });
 
-test('the budget includes every linked copy before committing, with the draft intact on failure', () => {
+test('all linked copies grow past the old ceiling without losing the draft or any instances', () => {
   const { scene, assembly, stroke, begin, save } = studio();
   begin();
   stroke(0, 0, 0);
   const first = scene.finishObject(true).compiled;
   const original = assembly.getSelectedClone();
-  const count = Math.floor(SCENE_SPLATS / first.baseSplatCount);
+  const count = Math.floor(FORMER_LIMIT / first.baseSplatCount);
   assembly.addClones(Array.from({ length: count - 1 }, (_, i) => ({ ...original, id: 'copy-' + i })));
   assembly.selectedCloneId = original.id;
-  assert.ok(assembly.totalSplatCost() <= SCENE_SPLATS);
+  assert.ok(assembly.totalSplatCost() <= FORMER_LIMIT);
   const before = save();
   begin('all');
   stroke(1.5, 0, 0);
-  assert.throws(() => scene.finishObject(true), /capacité/);
-  assert.equal(scene.objectDraft.targets.length, count);
-  assert.equal(scene.sdf.getPrimitives().length, 2);
-  scene.finishObject(false);
-  assert.equal(save(), before);
+  const next = scene.finishObject(true);
+  assert.equal(next.compiled.source.sculptEdits.length, 2);
+  assert.equal(assembly.getClones().length, count);
+  assert.equal(assembly.totalSplatCost(), count * next.compiled.baseSplatCount);
+  assert.ok(assembly.totalSplatCost() > FORMER_LIMIT);
+  assert.notEqual(save(), before);
+  assert.equal(parseScene(save()).clones.length, count);
 });
 
 test('embedded sources are self-contained and invalid ids, broken links and duplicate editions fail validation', () => {
@@ -325,19 +327,20 @@ test('a library edition never replaces an imported model merely because its id m
   assert.equal(save(), before);
 });
 
-test('a full scene can save a library variant after rejecting a linked update', () => {
+test('a dense scene can still save a separate variant or update all linked copies', () => {
   const { scene, assembly, begin, stroke, save } = studio();
   begin();
   stroke(0, 0, 0);
   const first = scene.finishObject(true).compiled;
-  const copies = Math.floor(SCENE_SPLATS / first.baseSplatCount);
+  const copies = Math.floor(FORMER_LIMIT / first.baseSplatCount);
   const original = assembly.getSelectedClone();
   assembly.addClones(Array.from({ length: copies - 1 }, (_, i) => ({ ...original, id: 'linked-' + i })));
   const before = save();
   begin('library', { source: structuredClone(first.source) });
   assert.equal(scene.objectDraft.targets.length, copies);
   stroke(1.5, 0, 0);
-  assert.throws(() => scene.prepareObject(), /capacité/);
+  const linked = scene.prepareObject();
+  assert.ok(linked.compiled.baseSplatCount * linked.change.clones.length > FORMER_LIMIT);
   const variant = scene.prepareObject(true);
   assert.equal(variant.previous, undefined);
   assert.equal(variant.change, undefined);

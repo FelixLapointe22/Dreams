@@ -1,10 +1,11 @@
 import { runFileTask } from '../io/fileTasks';
 import { scanResolution, type ScanOptions } from '../io/scanResolution';
-import type { SplatFormat } from '../io/splatExporter';
+import type { ScanFormat } from '../io/splatReader';
 import type { ImportedScan } from '../io/splatImporter';
 import { inspectScan } from '../io/splatReader';
-import { SCENE_SPLATS } from '../types';
+import { SPLAT_STRIDE } from '../splats/layout';
 import { byId, fillTrack, pressed } from './controls';
+import { pointWarning, RECOMMENDED_POINTS } from './pointWarning';
 import { scanPreview } from './scanPreview';
 
 const fmt = (n: number) => n.toLocaleString('fr-FR');
@@ -13,9 +14,11 @@ const quantity = (n: number, unit: string) => fmt(n) + ' ' + unit + (n === 1 ? '
 /** Convert only the latest requested resolution. Accepting commits the exact
  * asset on display without reading or converting the file again. */
 export async function prepareScan(
-  file: File, format: SplatFormat, options: ScanOptions, parent: AbortSignal,
+  file: File, format: ScanFormat, options: ScanOptions, parent: AbortSignal, sceneCount = 0,
 ): Promise<ImportedScan | undefined> {
-  const info = await inspectScan(file, format);
+  const info = format === 'obj' || format === 'stl'
+    ? await runFileTask('inspect', { file, format }, parent)
+    : await inspectScan(file, format);
   if (parent.aborted) return;
   const mesh = info.kind === 'mesh';
   const sizes = scanResolution(info.count, mesh, options);
@@ -26,10 +29,13 @@ export async function prepareScan(
   const budget = byId('scan-budget');
   const progress = byId('scan-progress');
   const view = dialog.querySelector<HTMLElement>('.scan-view')!;
+  // A triangle surface has no intrinsic maximum. The slider is a shortcut,
+  // while the numeric field accepts larger custom resolutions.
+  const high = Number.isFinite(sizes.max) ? sizes.max : RECOMMENDED_POINTS;
+  byId('scan-max').firstChild!.textContent = mesh ? 'Fin' : 'Original';
   const choices = ['light', 'balanced', 'max'].map((name, i) => ({
-    button: byId('scan-' + name, 'button'), value: [sizes.light, sizes.balanced, sizes.max][i],
+    button: byId('scan-' + name, 'button'), value: [sizes.light, sizes.balanced, high][i],
   }));
-  const capacity = dialog.querySelector<HTMLElement>('.scan-capacity')!;
   const lifetime = new AbortController();
   const { signal } = lifetime;
   let timer = 0, pending: AbortController | undefined;
@@ -39,17 +45,20 @@ export async function prepareScan(
 
   byId('scan-title').textContent = file.name;
   byId('scan-source').textContent = mesh
-    ? 'Maillage PLY · ' + quantity(info.count, 'sommet') + ' · ' + quantity(info.faces, 'face')
+    ? 'Maillage ' + format.toUpperCase() + ' · ' + quantity(info.count, 'sommet') + ' · ' + quantity(info.faces, 'face')
     : info.kind === 'points' ? 'Nuage PLY · ' + quantity(info.count, 'point')
     : format.toUpperCase() + ' · ' + quantity(info.count, 'gaussienne');
   byId('scan-method').textContent = mesh
-    ? 'Les points couvrent le maillage. Augmentez la résolution pour affiner les contours.'
+    ? format === 'obj' ? 'Couleurs des sommets uniquement. Les textures et fichiers MTL sont ignorés.'
+    : format === 'stl' ? 'Maillage sans couleur. Utilisez Teinter après l’import.'
+    : 'Les points couvrent le maillage. Augmentez la résolution pour affiner les contours.'
     : info.kind === 'points' ? 'La taille suit la densité du nuage. L’orientation est estimée si nécessaire.'
     : 'Les gaussiennes gardent leurs proportions et leur orientation.';
-  field.max = slider.max = String(sizes.max);
+  slider.max = String(high);
+  if (Number.isFinite(sizes.max)) field.max = String(sizes.max);
+  else field.removeAttribute('max');
   field.disabled = slider.disabled = sizes.max === 1;
   dialog.querySelector<HTMLElement>('.scan-presets')!.hidden = sizes.max < 3;
-  capacity.querySelector('i')!.style.width = 100 * (1 - options.budget / SCENE_SPLATS) + '%';
 
   function status(message: string, error = false): void {
     view.setAttribute('aria-busy', String(!!message && !error));
@@ -87,26 +96,27 @@ export async function prepareScan(
     preview?.clear();
     scan = undefined;
     accept.disabled = true;
-    const valid = Number.isInteger(count) && count >= 1 && count <= sizes.max;
+    const valid = Number.isSafeInteger(count) && count >= 1 && count <= sizes.max;
     field.setAttribute('aria-invalid', String(!valid));
     for (const choice of choices) pressed(choice.button, choice.value === count);
-    const free = options.budget - count;
-    capacity.querySelector('b')!.style.width = valid ? 100 * count / SCENE_SPLATS + '%' : '0';
-    budget.classList.toggle('caution', !valid || free === 0);
+    const warning = pointWarning(sceneCount + count);
+    budget.classList.toggle('caution', !valid || !!warning);
     if (!valid) {
-      budget.textContent = 'Entrez un nombre entier de 1 à ' + fmt(sizes.max) + '.';
+      budget.textContent = Number.isFinite(sizes.max) ? 'Entrez un nombre entier de 1 à ' + fmt(sizes.max) + '.'
+        : 'Entrez un nombre entier positif.';
       status('Résolution hors limites', true);
       return;
     }
     if (field.valueAsNumber !== count) field.value = String(count);
+    slider.max = String(Math.max(high, count));
     slider.value = String(count);
     if (sizes.max > 1) fillTrack(slider, quantity(count, 'point'));
     else slider.style.setProperty('--progress', '100%');
     const reduced = !mesh && count < info.count;
     accept.textContent = reduced ? 'Importer la version réduite' : 'Importer';
-    budget.textContent = free
-      ? quantity(free, 'point') + (free === 1 ? ' disponible' : ' disponibles') + ' après import'
-      : 'La scène sera pleine après import.';
+    budget.textContent = quantity(count, 'point') + ' · ' +
+      (count * SPLAT_STRIDE * Float32Array.BYTES_PER_ELEMENT / 1_000_000).toLocaleString('fr-FR', { maximumFractionDigits: 1 }) + ' Mo de données brutes' +
+      (warning ? ' · ' + warning + ' après import (' + fmt(sceneCount + count) + ' pts)' : '');
     status('Calcul de l’aperçu…');
     timer = window.setTimeout(() => void convert(count), delay);
   }

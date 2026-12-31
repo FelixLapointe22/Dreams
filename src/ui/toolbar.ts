@@ -1,29 +1,31 @@
 import type { DreamsEditorController } from '../editor/editorController';
-import { SCENE_PRESETS } from '../editor/presets';
+import { GALLERY_PRESETS } from '../editor/presets';
 import { buttons, byId, describe, pressed } from './controls';
 import { decide } from './decision';
 import { FilePanel } from './filePanel';
 import { ToolSheet } from './toolSheet';
+import { bindLights } from './lights';
 import { bindObjectPanel } from './objectPanel';
 
-export function bindToolbar(editor: DreamsEditorController): () => void {
+export function bindToolbar(editor: DreamsEditorController) {
   const sheet = new ToolSheet(editor);
   const files = new FilePanel(editor, () => sheet.close(true));
   const objects = bindObjectPanel(editor, sheet);
+  const lights = bindLights(editor, sheet);
   const project = byId('project-btn', 'button');
   const name = project.querySelector('span')!;
   const preset = byId('preset-select', 'select');
   const localScene = new Option('', '');
   localScene.disabled = true;
-  for (const scene of SCENE_PRESETS) preset.add(new Option(scene.name, scene.id));
+  for (const scene of GALLERY_PRESETS) preset.add(new Option(scene.name, scene.id));
   preset.onchange = () => {
-    const found = SCENE_PRESETS.find(scene => scene.id === preset.value);
+    const found = GALLERY_PRESETS.find(scene => scene.id === preset.value);
     preset.value = editor.presetId ?? '';
     if (found) void files.openPreset(found);
   };
   const reload = byId('reload-preset');
   reload.onclick = () => {
-    const current = SCENE_PRESETS.find(scene => scene.id === editor.presetId);
+    const current = GALLERY_PRESETS.find(scene => scene.id === editor.presetId);
     if (current) void files.openPreset(current);
   };
 
@@ -51,7 +53,7 @@ export function bindToolbar(editor: DreamsEditorController): () => void {
   const selectionActions = buttons('[data-assembly], [data-application], #application-btn, [data-series], [data-form-preset=ribbon]');
 
   // Do not invalidate the whole dock while a frame is being drawn. Capture
-  // competing contacts here. The thumb can still move the brush-size slider.
+  // competing contacts here. The thumb can still adjust radius and pressure.
   const blocked = new Set<number>();
   app.addEventListener('pointerdown', event => {
     blocked.delete(event.pointerId);
@@ -102,12 +104,13 @@ export function bindToolbar(editor: DreamsEditorController): () => void {
     const locked = !editor.canManageFiles;
     project.disabled = tabletFiles.disabled = files.button.disabled = play.disabled = locked;
     const dirty = editor.dirty;
-    const state = dirty ? 'Modifications non enregistrées' : 'Aucune modification en attente';
     project.classList.toggle('dirty', dirty);
-    byId('project-state').textContent = state;
-    byId('file-state').textContent = state + ' · Enregistrement dans ce navigateur';
-    byId('project-state').classList.toggle('advice', dirty);
-    byId('file-state').classList.toggle('advice', dirty);
+    for (const id of ['project-state', 'file-state']) {
+      const state = byId(id);
+      state.hidden = !dirty;
+      state.textContent = dirty ? 'Modifications non enregistrées' : '';
+      state.classList.toggle('advice', dirty);
+    }
     const historyLocked = locked && !editor.objects.draft || !!editor.pendingPlacement || editor.objects.busy;
     undo.disabled = historyLocked || !editor.canUndo();
     redo.disabled = historyLocked || !editor.canRedo();
@@ -120,7 +123,7 @@ export function bindToolbar(editor: DreamsEditorController): () => void {
   }
   editor.onStrokeSync(syncActions);
 
-  return () => {
+  function sync(): void {
     const { mode } = editor.brush;
     const playing = editor.puppet.isPossessed;
     syncActions();
@@ -133,7 +136,7 @@ export function bindToolbar(editor: DreamsEditorController): () => void {
     name.textContent = editor.projectName;
     describe(project, 'Projet · ' + editor.projectName);
     preset.value = editor.presetId ?? '';
-    byId('preset-description').textContent = SCENE_PRESETS.find(scene => scene.id === editor.presetId)?.description ?? '';
+    byId('preset-description').textContent = GALLERY_PRESETS.find(scene => scene.id === editor.presetId)?.description ?? '';
     if (playing && !app.classList.contains('playing')) byId('studio-message').classList.add('hidden');
     app.classList.toggle('playing', playing);
     const { tablet, paletteFolded } = editor.interaction;
@@ -149,6 +152,8 @@ export function bindToolbar(editor: DreamsEditorController): () => void {
     playBanner.classList.toggle('hidden', !playing);
     for (const node of editOnly) node.hidden = playing;
     objects();
+    lights();
     for (const tab of tabs) pressed(tab, tab.dataset.mode === mode);
-  };
+  }
+  return { sync, files };
 }

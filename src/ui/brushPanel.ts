@@ -1,7 +1,8 @@
 import type { DreamsEditorController } from '../editor/editorController';
 import { DEFAULT_RADIUS, MAX_RADIUS, MIN_RADIUS } from '../editor/tools/brushGeometry';
-import { SPLAT_EFFECTS, SPLAT_PROFILES, type CoatChannels, type PrimitiveType } from '../types';
+import { SPLAT_EFFECTS, SPLAT_PROFILES, type CoatChannels, type DetailLevel, type PrimitiveType } from '../types';
 import { bindSlider, buttons, byId, createCard, decimal, describe, fillTrack, multiplier, percent, pressed, symbol } from './controls';
+import { bindFinishes } from './finishes';
 import { bindSculptForm } from './sculptForm';
 import { icon, MOVEMENTS } from './icons';
 import { drawThumbnail, thumbnail } from './thumbnails';
@@ -85,6 +86,40 @@ function bindRadius(editor: DreamsEditorController): () => void {
   };
 }
 
+function bindPressure(editor: DreamsEditorController): () => void {
+  const rail = byId('rail-pressure', 'input');
+  const button = byId('pressure-btn');
+  const level = byId('pressure-level');
+  const feedback = byId('pressure-feedback');
+  const tip = byId('pressure-tip');
+  const draw = bindSlider('pressure', () => editor.brush.sculptPressure, value => editor.setSculptPressure(value), percent);
+  rail.oninput = () => editor.setSculptPressure(rail.valueAsNumber);
+  byId('pressure-reset').onclick = () => editor.setSculptPressure(1);
+
+  // Show the active force without moving the thumb away from its maximum
+  // or refreshing the entire tool sheet for every Pencil sample.
+  let shown = -1;
+  const show = editor.onSculptPressure = value => {
+    const current = Math.round(value * 100);
+    if (shown === current) return;
+    shown = current;
+    level.textContent = percent(value);
+  };
+  return () => {
+    draw();
+    const { sculptPressure } = editor.brush;
+    const text = percent(sculptPressure);
+    rail.value = String(sculptPressure);
+    fillTrack(rail, text);
+    describe(button, 'Régler la pression · ' + text);
+    if (!editor.drawing && !editor.pendingPlacement) show(sculptPressure);
+    feedback.textContent = 'Pression · ' + text;
+    feedback.style.top = 71 - 62 * (sculptPressure - .1) / .9 + 'px';
+    tip.textContent = 'Sur une surface, la pression règle le relief ou la profondeur à largeur constante. Dans le vide, elle règle la taille de la forme.' +
+      (editor.interaction.constantRadius ? '' : ' Le curseur fixe le maximum au Pencil.');
+  };
+}
+
 function brushAdvice({ brush, guides, interaction }: DreamsEditorController): string {
   const pen = interaction.tablet && interaction.fingerMode === 'view';
   switch (brush.mode) {
@@ -113,19 +148,30 @@ function brushAdvice({ brush, guides, interaction }: DreamsEditorController): st
 
 export function bindBrushPanel(editor: DreamsEditorController): () => void {
   const { brush } = editor;
+  const drawFinishes = bindFinishes(editor);
   const sliders = brushSliders.map(([name, key, format]) => bindSlider(
     name, () => brush[key], value => {
       brush[key] = value;
       if (key === 'effectAmount' || key === 'hueCycle') drawEffect();
+      if (key === 'waxMetal' || key === 'roughness' || key === 'glow') {
+        drawFinishes();
+        if (editor.pendingPlacement) editor.refreshPlacement();
+      }
     }, format,
   ));
-  sliders.push(bindRadius(editor), bindSculptForm(editor));
+  sliders.push(bindRadius(editor), bindPressure(editor), bindSculptForm(editor));
   sliders.push(bindSlider('detail', () => brush.sculptureDetail,
     value => editor.setSculptureDetail(value), multiplier, 'change'));
 
+  const density = buttons('[data-density]');
+  for (const button of density) {
+    const value = button.dataset.density;
+    button.onclick = () => editor.setDetailBrush(value === 'off' ? undefined : Number(value) as DetailLevel);
+  }
   const operations = buttons('[data-op]');
   for (const button of operations) {
     button.onclick = () => {
+      brush.detailLevel = undefined;
       brush.op = button.dataset.op === 'sub' ? 'sub' : 'add';
       editor.rebuildGhostMeshes();
       editor.refreshUi();
@@ -218,6 +264,12 @@ export function bindBrushPanel(editor: DreamsEditorController): () => void {
   }
 
   return () => {
+    for (const button of density) {
+      button.disabled = editor.objects.busy || !!editor.pendingPlacement;
+      if (button.dataset.density !== 'off' && button.id !== 'detail-brush' && button.id !== 'local-detail-btn') {
+        pressed(button, brush.detailLevel === Number(button.dataset.density));
+      }
+    }
     for (const button of operations) pressed(button, brush.op === button.dataset.op);
     for (const button of applications) pressed(button, brush.application === button.dataset.application);
     for (const { key, button } of channels) pressed(button, brush.coatChannels[key]);
@@ -234,5 +286,6 @@ export function bindBrushPanel(editor: DreamsEditorController): () => void {
     describe(profile, 'Texture · ' + SPLAT_PROFILES[brush.profile].label);
     drawEffect();
     for (const draw of sliders) draw();
+    drawFinishes();
   };
 }

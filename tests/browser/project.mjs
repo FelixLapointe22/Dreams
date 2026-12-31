@@ -1,7 +1,9 @@
+import { sculptedStudio } from '../fixtures/sculptedStudio.mjs';
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 export async function download(page, format) {
+  if (!await page.locator('#file-tools').isVisible()) await page.locator('#gallery-export').click();
   const pending = page.waitForEvent('download');
   await page.locator('#export-' + format + '-btn').click();
   const file = await pending;
@@ -11,7 +13,15 @@ export async function download(page, format) {
 
 export async function openFiles(page) {
   await page.locator('#project-btn').click();
-  await page.locator('#files-btn').click();
+  await page.locator('#project-import').click();
+}
+
+// Known clay surface for local density, carving and selection tests.
+export async function loadSculptedStudio(page) {
+  await openFiles(page);
+  await page.locator('#scene-file').setInputFiles({ name: 'plateau.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(sculptedStudio)) });
+  await expect(page.locator('#files-dialog')).toBeHidden();
 }
 
 export async function exportProject(page) {

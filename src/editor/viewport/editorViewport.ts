@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { GalleryView, Point3 } from '../../types.ts';
 import type { BrushPoint } from '../tools/brushGeometry.ts';
 import { gridLabel } from '../tools/placementGrid.ts';
+import type { FinishLighting } from '../../splats/splatRenderer.ts';
 import type { SceneProject } from '../sceneProject.ts';
 import { EditorCursor, type CursorDrag } from './editorCursor.ts';
 import { EditorGuides } from './editorGuides.ts';
@@ -10,6 +12,7 @@ import { selectionFrame } from './selectionFrame.ts';
 
 const ORBIT_LIMIT = 36;
 const FAR = 160;
+let thumbnailType: string | undefined;
 interface OrbitView {
   position: THREE.Vector3;
   target: THREE.Vector3;
@@ -41,7 +44,7 @@ export class EditorViewport {
   private readonly projected = new THREE.Vector3();
   private readonly lastAim = new THREE.Vector2();
 
-  constructor(container: HTMLElement, project: SceneProject) {
+  constructor(container: HTMLElement, project: SceneProject, lighting: FinishLighting) {
     this.project = project;
     this.renderer = new THREE.WebGLRenderer({
       // The splat shader smooths its own edges. Multisampling all overlapping
@@ -65,7 +68,7 @@ export class EditorViewport {
       RIGHT: THREE.MOUSE.ROTATE,
     };
     this.cursor = new EditorCursor(project);
-    this.overlays = new EditorGuides(project.brush, project.guides);
+    this.overlays = new EditorGuides(project.brush, project.guides, lighting);
     this.scene.add(this.overlays.root);
     void this.renderer.compileAsync(this.overlays.sculpt, this.camera, this.scene);
 
@@ -110,8 +113,19 @@ export class EditorViewport {
     controls.enableDamping = true;
   }
 
-  resetCamera(): void {
+  resetCamera(view?: GalleryView): void {
     this.previous.length = 0;
+    // Older projects have no view. Ignore an invalid bookmark independently
+    // of the scene itself, so a user can always open it and recenter.
+    const valid = (p: Point3) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+    if (view && valid(view.position) && valid(view.target) && Number.isFinite(view.far)) {
+      const position = new THREE.Vector3(...view.position), target = new THREE.Vector3(...view.target);
+      const distance = position.distanceTo(target);
+      if (distance >= this.controls.minDistance && distance < view.far) {
+        this.setOrbit({ position, target, limit: Math.max(ORBIT_LIMIT, distance), far: Math.max(FAR, view.far) });
+        return;
+      }
+    }
     // Leave the lower edge of the floating island clear of the creation dock.
     this.setOrbit({ position: new THREE.Vector3(7.2, 3.96, 7.96), target: new THREE.Vector3(0, 0, .46),
       limit: ORBIT_LIMIT, far: FAR });
@@ -199,8 +213,9 @@ export class EditorViewport {
 
   syncPreview(): void {
     const { brush, interaction, guides } = this.project;
-    const needsSurface = brush.mode === 'sculpt' && brush.op === 'sub' || brush.mode === 'paint' && guides.surfaceSnap;
-    const valid = (!needsSurface || this.cursor.onSurface) &&
+    const detail = brush.mode === 'sculpt' && brush.detailLevel !== undefined;
+    const needsSurface = detail || brush.mode === 'sculpt' && brush.op === 'sub' || brush.mode === 'paint' && guides.surfaceSnap;
+    const valid = (!needsSurface || this.cursor.onSurface) && !(detail && this.cursor.onClone) &&
       !(brush.mode === 'assembly' && brush.assembly.subTool === 'select') &&
       !(brush.mode === 'coat' && (this.cursor.onClone
         ? !brush.coatChannels.applyTint : !Object.values(brush.coatChannels).some(Boolean)));
@@ -214,7 +229,7 @@ export class EditorViewport {
     const { marker, cursor, anchor } = this;
     const { guides, brush } = this.project;
     const stamp = brush.mode === 'assembly' && brush.assembly.subTool === 'stamp' ||
-      brush.mode === 'sculpt' && brush.application === 'stamp';
+      brush.mode === 'sculpt' && brush.detailLevel === undefined && brush.application === 'stamp';
     const placement = anchor ?? cursor;
     const step = pivot ? guides.gridStep : stamp && this.previewVisible && placement.snapStep;
     if (!step || !guides.snapToGrid || !this.overlays.root.visible) {
@@ -232,8 +247,15 @@ export class EditorViewport {
 
   captureThumbnail(logicView: THREE.Object3D): Promise<Blob> {
     const canvas = document.createElement('canvas');
-    canvas.width = 384;
-    canvas.height = 240;
+    // An unsupported WebP request silently produces a much larger PNG
+    // in WebKit. Probe a blank canvas once, before copying the GPU frame.
+    if (!thumbnailType) {
+      canvas.width = canvas.height = 1;
+      thumbnailType = canvas.toDataURL('image/webp').startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg';
+    }
+    // A 320-point gallery card at 2×.
+    canvas.width = 640;
+    canvas.height = 400;
     const ctx = canvas.getContext('2d')!;
     const source = this.renderer.domElement;
     const hidden = [this.overlays.root, logicView];
@@ -251,7 +273,7 @@ export class EditorViewport {
     return new Promise((resolve, reject) => canvas.toBlob(blob => {
       if (blob) resolve(blob);
       else reject(new Error('Capture de la vignette impossible.'));
-    }, 'image/webp', 0.82));
+    }, thumbnailType, 0.87));
   }
 
   dispose(): void {

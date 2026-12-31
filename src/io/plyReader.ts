@@ -4,6 +4,7 @@ export type Reader = (row: number) => number;
 export type FaceVisitor = (indices: readonly number[]) => void;
 export interface Records {
   count: number;
+  sourceCount?: number;
   select(row: number): void;
   read(name: string): Reader | undefined;
   type?(name: string): string | undefined;

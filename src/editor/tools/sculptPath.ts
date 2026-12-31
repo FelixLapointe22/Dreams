@@ -1,6 +1,6 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
 import type { BrushSettings } from '../../types.ts';
-import { effectiveRadius, type BrushPoint } from './brushGeometry.ts';
+import { sculptRadius, type BrushPoint } from './brushGeometry.ts';
 
 const up = new Vector3(0, 1, 0);
 const forward = new Vector3(0, 0, 1);
@@ -12,8 +12,8 @@ type Deposit = (point: BrushPoint, pressure: number, frame?: Quaternion) => void
 export class SculptPath {
   private readonly brush: BrushSettings;
   private readonly snap: boolean;
-  private readonly last = { position: new Vector3(), normal: new Vector3() };
-  private readonly sample = { position: new Vector3(), normal: new Vector3() };
+  private readonly last = { position: new Vector3(), normal: new Vector3(), onSurface: false };
+  private readonly sample = { position: new Vector3(), normal: new Vector3(), onSurface: false };
   private readonly tangent = new Vector3();
   private readonly frame = new Quaternion();
   private readonly roll = new Quaternion();
@@ -58,6 +58,7 @@ export class SculptPath {
   private remember(point: BrushPoint, pressure: number): void {
     this.last.position.copy(point.position);
     this.last.normal.copy(point.normal);
+    this.last.onSurface = point.onSurface;
     this.pressure = pressure;
   }
 
@@ -81,10 +82,18 @@ export class SculptPath {
   private place(point: BrushPoint, pressure: number, put: Deposit): void {
     put(point, pressure, this.orientation);
     const { radius, form } = this.brush;
-    const width = effectiveRadius('sculpt', radius, pressure) * Math.min(form.scaleX, form.scaleY, form.scaleZ);
+    const width = sculptRadius(this.brush, pressure, point.onSurface) * Math.min(form.scaleX, form.scaleY, form.scaleZ);
     const angular = form.followStroke && form.twist ? 9 / Math.abs(form.twist) : Infinity;
     this.deposited = this.length;
     this.next = this.length + Math.min(width * .7, Math.max(.06, radius * .34), angular);
+  }
+
+  /** A still ribbon may be waiting for its first tangent or its endpoint.
+   * In that case the next deposit, not an earlier one, owns this pressure. */
+  press(pressure: number): boolean {
+    if (this.gap) return false;
+    this.pressure = Math.max(this.pressure, pressure);
+    return this.length - this.deposited <= 1e-7;
   }
 
   move(point: BrushPoint, pressure: number, put: Deposit): void {
@@ -104,6 +113,7 @@ export class SculptPath {
       this.length = Math.min(end, this.next);
       const t = (this.length - start) / distance;
       sample.position.lerpVectors(last.position, point.position, t);
+      sample.onSurface = t < .5 ? last.onSurface : point.onSurface;
       sample.normal.lerpVectors(last.normal, point.normal, t).normalize();
       if (!sample.normal.lengthSq()) sample.normal.copy(point.normal);
       this.place(sample, MathUtils.lerp(this.pressure, pressure, t), put);

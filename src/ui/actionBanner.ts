@@ -46,6 +46,12 @@ export function bindActionBanner(editor: DreamsEditorController): () => void {
       } else {
         show('Empreinte', 'Annuler', cancel, editor.brush.op === 'sub' ? 'Creuser' : 'Poser', commit);
       }
+    } else if (editor.brush.mode === 'sculpt' && editor.brush.detailLevel !== undefined &&
+        !editor.puppet.isPossessed && !editor.navigation.active) {
+      const level = editor.brush.detailLevel;
+      const action = level === 1 ? 'Affiner' : level === -1 ? 'Alléger' : 'Réinitialiser';
+      const count = editor.splats.getCounts().sculpt.toLocaleString('fr-FR');
+      show(action + (editor.objects.busy ? ' · Calcul…' : ' · ' + count + ' points'), 'Terminé', () => editor.setDetailBrush());
     } else if (logic.recording) {
       show('Enregistrement de pose', 'Annuler', () => logic.finishRecording(false),
         'Valider la pose', () => logic.finishRecording(true));
@@ -62,8 +68,15 @@ export function bindActionBanner(editor: DreamsEditorController): () => void {
     } else if (logic.wiring || logic.choosingSource) {
       show(logic.wiring ? 'Choisissez la destination' : 'Choisissez la source',
         'Annuler le fil', () => logic.select(logic.selectedId));
+    } else if (logic.aiming || logic.placing === 'light') {
+      const verb = logic.aiming ? 'Visez la cible' : 'Touchez la zone à éclairer';
+      show(verb + (pen ? ' au Pencil' : ''), 'Annuler', () => logic.select(logic.selectedId));
     } else if (logic.placing) {
       show(pen ? 'Placez le gadget au Pencil' : 'Touchez la scène pour placer le gadget', 'Annuler', () => logic.select(logic.selectedId));
+    } else if (editor.brush.mode === 'logic' && logic.selected?.kind === 'light' &&
+        byId('studio-sidebar').hidden && !editor.puppet.isPossessed) {
+      show(logic.selected.type === 'spot' ? 'Spot' : 'Lampe', 'Fermer', () => logic.select(null),
+        'Régler', () => logic.onEditLight?.());
     } else {
       root.hidden = true;
     }

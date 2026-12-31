@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Line2 } from 'three/examples/jsm/lines/Line2.js';
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js';
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
-import { PORTS, type LogicGadget, type LogicGraph, type LogicWire, type Point3 } from './logicTypes';
+import { PORTS, type LightGadget, type LogicGadget, type LogicGraph, type LogicWire, type Point3 } from './logicTypes';
 import type { LogicEngine } from './logicEngine';
 
 // Keep the 100 × 32 artwork compact, with transparent padding around it
@@ -59,6 +59,34 @@ function makeWire(wire?: LogicWire) {
     new THREE.MeshBasicMaterial({ color: 0xfff6ca, transparent: true, depthTest: false, depthWrite: false }));
   pulse.renderOrder = 8;
   return { wire, line, pulse, curve: new THREE.CubicBezierCurve3() };
+}
+
+/** A sparse wire guide only on the selected lamp, never in play. */
+function beam(g: LightGadget) {
+  const points: THREE.Vector3[] = [];
+  const ring = (axis: number, radius: number, depth = 0) => {
+    const at = (i: number) => {
+      const a = i * Math.PI / 24;
+      return new THREE.Vector3().setComponent((axis + 1) % 3, radius * Math.cos(a))
+        .setComponent((axis + 2) % 3, radius * Math.sin(a)).setComponent(axis, depth);
+    };
+    for (let i = 0; i < 48; i++) {
+      points.push(at(i), at(i + 1));
+      if (depth && i % 12 === 0) points.push(new THREE.Vector3(), at(i));
+    }
+  };
+  if (g.type === 'point') {
+    for (let i = 0; i < 3; i++) ring(i, g.range);
+  } else {
+    const angle = g.angle * Math.PI / 360;
+    ring(2, g.range * Math.sin(angle), -g.range * Math.cos(angle));
+    points.push(new THREE.Vector3(), new THREE.Vector3(0, 0, -g.range));
+  }
+  const line = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points),
+    new THREE.LineBasicMaterial({ color: g.color, opacity: .52, transparent: true, depthWrite: false }));
+  line.rotation.set(THREE.MathUtils.degToRad(g.pitch), -THREE.MathUtils.degToRad(g.yaw), 0, 'YXZ');
+  line.renderOrder = 5;
+  return line;
 }
 
 function region(g: LogicGadget, extra: number) {
@@ -133,14 +161,17 @@ export class WireRenderer {
     }
   }
 
-  private showRegion(g?: LogicGadget): void {
+  showRegion(g?: LogicGadget): void {
     for (const line of this.regions) {
       this.root.remove(line);
       line.geometry.dispose();
       (line.material as THREE.Material).dispose();
     }
     this.regions.length = 0;
-    if (g && (g.kind === 'trigger' || g.kind === 'checkpoint' || g.kind === 'prize')) {
+    if (g?.kind === 'light') {
+      this.regions.push(beam(g));
+      this.root.add(...this.regions);
+    } else if (g && (g.kind === 'trigger' || g.kind === 'checkpoint' || g.kind === 'prize')) {
       this.regions.push(region(g, 0));
       if (g.kind === 'trigger' && g.falloff > 0) this.regions.push(region(g, g.falloff));
       this.root.add(...this.regions);

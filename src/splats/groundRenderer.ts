@@ -1,0 +1,118 @@
+import * as THREE from 'three';
+import { FLOOR_HEIGHT, FLOOR_RADIUS } from '../catalog/studioFloor.ts';
+import { rotationMatrix } from '../editor/instanceRotation.ts';
+import { localScale } from '../editor/instanceScale.ts';
+import { Field, SPLAT_STRIDE } from './layout.ts';
+import { FINISH_GLSL } from './shaders/finish.ts';
+import { ISOLATION } from './shaders/isolation.ts';
+import { LOCAL_LIGHTS } from './shaders/lights.ts';
+import { FOG } from './shaders/splat.ts';
+import type { SplatRange } from './splatRanges.ts';
+
+const VERTEX = /* glsl */ `
+  attribute float aMuted;
+  varying vec3 vWorld, vNormal, vPigment;
+  flat varying float vMuted;
+  void main() {
+    vec4 world = instanceMatrix * vec4(position, 1.);
+    vWorld = world.xyz;
+    vNormal = transpose(inverse(mat3(instanceMatrix))) * normal;
+    vPigment = instanceColor;
+    vMuted = aMuted;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`;
+
+const FRAGMENT = /* glsl */ `
+  uniform vec3 uCameraPos;
+  varying vec3 vWorld, vNormal, vPigment;
+  flat varying float vMuted;
+  #define PLAYER_SHADOWS
+  ${FINISH_GLSL}
+  ${LOCAL_LIGHTS}
+  ${FOG}
+  ${ISOLATION}
+  void main() {
+    vec3 n = normalize(vNormal), v = normalize(uCameraPos - vWorld);
+    vec3 settings = vec3(0., .95, 0.);
+    vec4 lights = sampleLights(vWorld, n, v, vPigment, settings, uSunDir);
+    vec3 color = litFinish(vPigment, n, v, settings, lights) * contact(vWorld);
+    gl_FragColor = vec4(fogged(color, vWorld, v), 1.);
+    #include <colorspace_fragment>
+    if (vMuted > .5) gl_FragColor.rgb = quiet(gl_FragColor.rgb);
+  }
+`;
+
+/** A thin, opaque floor shares the scene lighting, but writes real depth.
+ * The export samples alone would need a very high density to avoid holes
+ * near the camera. All floor instances share a single draw. */
+export class GroundRenderer {
+  readonly root = new THREE.Group();
+  private mesh?: THREE.InstancedMesh;
+  private readonly uniforms: THREE.ShaderMaterial['uniforms'];
+  private readonly matrix = new THREE.Matrix4();
+  private readonly extra = new THREE.Matrix4();
+  private readonly size = new THREE.Vector3();
+  private readonly color = new THREE.Color();
+
+  constructor(uniforms: THREE.ShaderMaterial['uniforms']) {
+    this.uniforms = uniforms;
+    this.root.visible = false;
+  }
+
+  get occluders(): THREE.InstancedMesh | undefined {
+    return this.root.visible ? this.mesh : undefined;
+  }
+
+  private reserve(count: number): THREE.InstancedMesh {
+    if (this.mesh && this.mesh.instanceMatrix.count >= count) return this.mesh;
+    this.dispose();
+    const geometry = new THREE.CylinderGeometry(FLOOR_RADIUS, FLOOR_RADIUS, FLOOR_HEIGHT, 192);
+    geometry.translate(0, -FLOOR_HEIGHT * .5, 0);
+    const capacity = THREE.MathUtils.ceilPowerOfTwo(count);
+    geometry.setAttribute('aMuted', new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1));
+    const mat = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: FRAGMENT });
+    const mesh = this.mesh = new THREE.InstancedMesh(geometry, mat, capacity);
+    mesh.frustumCulled = false;
+    this.root.add(mesh);
+    return mesh;
+  }
+
+  update(ranges: readonly SplatRange[], data: Float32Array, count: number): void {
+    this.root.visible = count > 0;
+    if (!count) return;
+    const mesh = this.reserve(count);
+    const muted = mesh.geometry.getAttribute('aMuted');
+    let i = 0;
+    for (const range of ranges) {
+      const pose = range.floor;
+      if (!pose) continue;
+      const world = rotationMatrix(pose, this.matrix).scale(localScale(pose, this.size)).setPosition(...pose.position);
+      // Runtime poses already include the current animation. A selection
+      // drag is separate and only exists on the preview draw ranges.
+      if (!range.slot && range.translation) {
+        if (range.linear) this.extra.setFromMatrix3(range.linear);
+        else this.extra.identity();
+        world.premultiply(this.extra.setPosition(range.translation));
+      }
+      const p = range.start * SPLAT_STRIDE;
+      this.color.fromArray(data, p + Field.red).multiplyScalar(1 + data[p + Field.glow] * 1.32);
+      mesh.setMatrixAt(i, world);
+      mesh.setColorAt(i, this.color);
+      muted.setX(i++, range.muted ? 1 : 0);
+    }
+    mesh.count = i;
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    muted.needsUpdate = true;
+  }
+
+  dispose(): void {
+    if (!this.mesh) return;
+    this.root.remove(this.mesh);
+    this.mesh.dispose();
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.ShaderMaterial).dispose();
+    this.mesh = undefined;
+  }
+}

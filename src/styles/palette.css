@@ -55,11 +55,14 @@
 #palette .arrow { width: 12px; height: 12px; }
 #palette canvas { width: 32px; height: 28px; pointer-events: none; }
 #palette.actions-only { padding: 5px 0; }
+#palette [data-density="off"] { font-size: 10px; }
+#palette [data-density="off"] svg { transform: rotate(90deg); }
+/* The Modeler sheet keeps the same entry on shorter windows. */
+@media (max-height: 759px) {
+  #palette #detail-brush { display: none; }
+}
 #palette #application-btn { font-size: 10px; }
 #palette #twist-grip { color: var(--accent); touch-action: none; cursor: ns-resize; }
-@media (max-height: 610px) {
-  #palette:has(#twist-grip:not([hidden])) #application-btn { display: none; }
-}
 #palette.actions-only button { height: 53px; }
 #palette.actions-only .tool[aria-pressed=true]::before { top: 17px; }
 #palette #compact-tool { display: none; }
@@ -76,15 +79,32 @@
 #rail-brush { padding-top: 1px; position: relative; }
 #rail-brush::before { content: ""; height: 1px; position: absolute; top: 0; left: 12px; right: 12px; background: #ffffff30; }
 .track { height: 79px; display: grid; place-items: center; }
-#rail-radius { position: absolute; top: 18px; width: 80px; max-width: none; transform: rotate(-90deg); left: -13px; }
-#radius-btn { font-size: 13px; font-variant-numeric: tabular-nums; }
+#rail-radius, #rail-pressure { position: absolute; top: 18px; width: 80px; max-width: none; transform: rotate(-90deg); left: -13px; }
+#radius-btn, #pressure-level { font-size: 13px; font-variant-numeric: tabular-nums; }
+#pressure-control { position: relative; padding-top: 1px; }
+#rail-pressure, #slider-pressure { --peach: #84e0d2; }
+#palette #pressure-btn { flex-direction: column; font-size: 10.5px; gap: 0; }
+#pressure-level { font-weight: 600; color: #9de7dc; }
+@media (max-height: 699px) {
+  /* The percentage still opens the full-width slider in a short window. */
+  #pressure-control .track { display: none; }
+}
+@media (max-height: 748px) {
+  #palette:has(#twist-grip:not([hidden])) #pressure-control .track { display: none; }
+}
+@media (max-height: 655px) {
+  #palette:has(#twist-grip:not([hidden])) #application-btn { display: none; }
+}
+@media (max-height: 549px) {
+  #pressure-control { display: none; }
+}
 #color-btn i { margin-top: -8px; }
 .right-handed #palette { left: auto; right: calc(var(--right) + 2px); }
 .right-handed #palette button[aria-expanded=true]::after { right: auto; left: -2px; }
 @media (hover: hover) {
   #palette button:hover:not(:disabled) { background-color: #3a455c; }
 }
-#radius-feedback {
+#radius-feedback, #pressure-feedback {
   display: none;
   position: absolute;
   left: calc(100% + 9px);
@@ -98,8 +118,9 @@
   padding: 5px 10px;
   pointer-events: none;
 }
-.right-handed #radius-feedback { right: calc(100% + 9px); left: auto; }
-#rail-radius:active + #radius-feedback { display: block; }
+.right-handed :is(#radius-feedback, #pressure-feedback) { right: calc(100% + 9px); left: auto; }
+#pressure-feedback { color: #9de7dc; }
+#rail-radius:active + #radius-feedback, #rail-pressure:active + #pressure-feedback { display: block; }
 
 .touch-aim {
   position: absolute;

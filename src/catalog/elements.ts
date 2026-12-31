@@ -1,5 +1,6 @@
 import type { ElementBlueprint } from '../types.ts';
 import { beacon, padGarden, pillarTrim, portal } from './ornaments.ts';
+import { STUDIO_FLOOR } from './studioFloor.ts';
 import { elementPrimitive } from './primitives.ts';
 
 export const ELEMENT_CATALOG: ElementBlueprint[] = [
@@ -135,4 +136,5 @@ export const ELEMENT_CATALOG: ElementBlueprint[] = [
       }),
     ],
   },
+  STUDIO_FLOOR,
 ];

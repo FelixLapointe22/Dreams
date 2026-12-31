@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
-import { AVATAR_SPLATS, SCENE_SPLATS, SPLAT_STRIDE } from '../src/types.ts';
+import { AVATAR_SPLATS, SPLAT_STRIDE } from '../src/types.ts';
 import { Field, SCAN_ENCODING, SPLATS_PER_ROW, PREVIEW_FLAG } from '../src/splats/layout.ts';
 import { SplatAtlas } from '../src/splats/splatAtlas.ts';
 import { DepthSorter } from '../src/splats/depthSorter.ts';
@@ -30,7 +30,7 @@ test('the v1 stored scan layout fits whole pairs into rows within the WebGL2 tex
   assert.equal(SPLAT_STRIDE * 2, 11 * 4);
   assert.equal(SPLATS_PER_ROW % 2, 0);
   assert.ok(SPLATS_PER_ROW * SPLAT_STRIDE / 4 <= 2048);
-  assert.ok(Math.ceil((SCENE_SPLATS + AVATAR_SPLATS) / SPLATS_PER_ROW) <= 2048);
+  assert.ok(Math.ceil((500_000 + AVATAR_SPLATS) / SPLATS_PER_ROW) <= 2048);
 });
 
 test('depth sort keeps complete records, stable ties and the authored source across camera changes', () => {
@@ -102,6 +102,69 @@ function sphere(id, x, overrides = {}) {
   };
 }
 
+test('play filters padded sculpture and paint, keeps animated margins, and restores an editable scene', () => {
+  const renderer = new HybridSplatRenderer();
+  const camera = new PerspectiveCamera(90, 1, .1, 40);
+  const chunk = (x, effect = 0, r = .01) => {
+    const data = new Float32Array(512 * SPLAT_STRIDE);
+    for (let p = 0; p < data.length; p += SPLAT_STRIDE) {
+      data.set([x, 0, -4, .96], p);
+      data[p + Field.ux] = data[p + Field.vy] = r;
+      data[p + Field.effect] = effect;
+      data[p + Field.effectAmount] = effect ? 1 : 0;
+    }
+    return { data, count: 512, revision: 1 };
+  };
+  const chunks = Array.from({ length: 28 }, (_, i) => chunk(i % 2 ? 12 : 0));
+  // The centres are off screen, but a wave, current, throb or boil can
+  // bring the tips across the edge. Evaporation has world-space drift.
+  for (const effect of [1, 2, 3, 4, 5]) chunks.push(chunk(effect === 4 ? 12 : 4.36, effect, .1));
+  const samples = Array.from({ length: 512 }, (_, i) => ({
+    position: [i < 256 ? 12 : 0, 0, -4], normal: [0, 0, 1], tangent: [1, 0, 0],
+    radius: .02, opacity: .9, color: [1, .2, .3],
+  }));
+  const paint = [{ ...sphere('paint', 1), samples, anisotropy: 1 }];
+  const sync = motion => renderer.syncSplats(chunks.values(), paint, null, undefined, 0, motion);
+  const draw = time => { renderer.update(camera, time); return renderer.mesh.geometry.instanceCount; };
+  const total = 34 * 512, visible = 19 * 512 + 256;
+  sync();
+  assert.equal(draw(0), total);
+  const full = renderer.captureScene(() => {});
+  sync([]);
+  assert.equal(draw(1), visible);
+  const geometry = renderer.mesh.geometry;
+  const version = geometry.attributes.aIndex.version;
+  assert.equal(draw(2), visible);
+  assert.equal(geometry.attributes.aIndex.version, version);
+  assert.equal(renderer.mesh.material.uniforms.uTime.value, 2);
+  assert.deepEqual(renderer.captureScene(() => {}), full);
+  assert.equal(renderer.sceneCount, total);
+  renderer.updateDynamicTail((_, start) => 3);
+  assert.equal(draw(3), visible + 3);
+  renderer.updateDynamicTail(() => 0);
+  assert.equal(draw(4), visible);
+  camera.position.x = 12;
+  assert.equal(draw(5), 15 * 512 + 256);
+  camera.fov = 160;
+  camera.updateProjectionMatrix();
+  assert.equal(draw(6), total);
+  camera.fov = 90;
+  camera.updateProjectionMatrix();
+  camera.position.x = 0;
+  assert.equal(draw(7), visible);
+  renderer.mesh.material.uniforms.uWindStrength.value = 3;
+  assert.equal(draw(8), total);
+  renderer.mesh.material.uniforms.uWindStrength.value = 1;
+  assert.equal(draw(9), visible);
+  sync();
+  assert.equal(draw(10), total);
+  assert.deepEqual(renderer.captureScene(() => {}), full);
+  chunks[1] = chunk(0);
+  sync([]);
+  assert.equal(draw(11), visible + 512);
+  renderer.dispose();
+});
+
 test('renderer grows beyond 120k without reserving the full scene up front or losing the avatar', () => {
   const renderer = new HybridSplatRenderer();
   const initial = renderer.mesh.geometry;
@@ -111,7 +174,7 @@ test('renderer grows beyond 120k without reserving the full scene up front or lo
   const data = new Float32Array(count * SPLAT_STRIDE);
   data[(count - 1) * SPLAT_STRIDE + Field.red] = 0.75;
   renderer.syncSplats([{ data, count }].values(), [], null, (out, start, limit) => {
-    assert.ok(limit >= start + cloneCount && limit <= SCENE_SPLATS);
+    assert.ok(limit >= start + cloneCount && limit === out.length / SPLAT_STRIDE - AVATAR_SPLATS);
     out[(start + cloneCount - 1) * SPLAT_STRIDE] = 17;
     return cloneCount;
   }, cloneCount);
@@ -155,6 +218,26 @@ test('tint, finish, flow and density replay the original blends without projecti
   }
   field.setPrimitives(original);
   assert.deepEqual(chunks(), initial);
+});
+
+test('smooth static tips curve their highlights without changing the scan stride or animation seeds', () => {
+  const field = new SdfEngine();
+  const seeds = () => [...field.getBrickChunks()].flatMap(chunk =>
+    Array.from({ length: chunk.count }, (_, i) => record(chunk.data, i)[Field.seed]));
+  for (const scale of [[.5, .5, .5], [.4, .12, .55]]) {
+    const polished = sphere('metal', 0, { scale, waxMetal: 1, roughness: 0 });
+    field.setPrimitives([polished]);
+    const curved = seeds();
+    assert.ok(curved.length > 200);
+    assert.ok(curved.every(k => k < 0 && k >= -.401));
+    const original = structuredClone(field.getPrimitives());
+    field.applyEffectsToPrimitives(new Vector3(), 1, 1, .8, .3);
+    assert.ok(seeds().every(seed => seed >= 0 && seed <= 1));
+    field.setPrimitives(original);
+    assert.deepEqual(seeds(), curved);
+    field.setPrimitives([{ ...polished, roughness: 1 }]);
+    assert.ok(seeds().every(seed => seed >= 0 && seed <= 1));
+  }
 });
 
 test('primitive compilation preserves shape radii, inverse orientation and nonuniform scale', () => {
@@ -406,6 +489,58 @@ test('atlas uploads only touched texels, including an odd record that crosses a 
   atlas.dispose();
 });
 
+test('streamed sculpture groups dirty rows without uploading the whole view or losing a texel', () => {
+  const atlas = new SplatAtlas(16 * SPLATS_PER_ROW);
+  const { texture, data } = atlas;
+  const row = SPLATS_PER_ROW * SPLAT_STRIDE;
+  const gpu = data.slice();
+  const copies = [];
+  const renderer = {
+    copyTextureToTexture(source, target, region, { x, y }) {
+      assert.equal(target, texture);
+      assert.equal(region, null);
+      const { data: view, width, height } = source.image;
+      assert.equal(view.length, width * height * 4);
+      assert.equal(view.buffer, data.buffer);
+      assert.ok(x + width <= row / 4 && y + height <= 16);
+      gpu.set(view, y * row + 4 * x);
+      copies.push({ x, y, width, height });
+    },
+  };
+  const edit = (start, count, value) => {
+    data.fill(value, start * SPLAT_STRIDE, (start + count) * SPLAT_STRIDE);
+    atlas.changed(start, count);
+  };
+  atlas.upload(renderer);
+  texture.onUpdate(texture);
+  const version = texture.version;
+  edit(12 * SPLATS_PER_ROW + 1, 1, .8);
+  edit(3 * SPLATS_PER_ROW - 2, 5, .25);
+  edit(5 * SPLATS_PER_ROW + 4, 25, 1);
+  edit(3 * SPLATS_PER_ROW, 9, .1);
+  atlas.upload(renderer);
+  atlas.upload(renderer);
+  assert.equal(texture.version, version);
+  assert.deepEqual(copies, [
+    { x: 0, y: 2, width: row / 4, height: 4 },
+    { x: 5, y: 12, width: 6, height: 1 },
+  ]);
+  assert.deepEqual(texture.updateRanges, []);
+  assert.deepEqual(gpu, data);
+  // A full refresh after a large change still initializes the next draw.
+  edit(0, SPLATS_PER_ROW * 9, .65);
+  atlas.upload(renderer);
+  assert.equal(copies.length, 2);
+  assert.equal(texture.version, version + 1);
+  gpu.set(data);
+  texture.onUpdate(texture);
+  edit(16 * SPLATS_PER_ROW - 1, 1, 1);
+  atlas.upload(renderer);
+  assert.deepEqual(gpu, data);
+  assert.equal(copies.length, 3);
+  atlas.dispose();
+});
+
 test('an orbit uploads just the order, a tint just the changed brick, and a pan neither', () => {
   const renderer = new HybridSplatRenderer();
   const camera = new PerspectiveCamera();
@@ -439,23 +574,31 @@ test('an orbit uploads just the order, a tint just the changed brick, and a pan 
   renderer.dispose();
 });
 
-test('all 500k scene records and the separate avatar remain addressable at the limit', () => {
+test('over a million scene records and the separate avatar remain addressable, then release the large atlas', () => {
+  const count = 1_000_087;
   const renderer = new HybridSplatRenderer();
   const camera = new PerspectiveCamera();
-  const data = new Float32Array(SCENE_SPLATS * SPLAT_STRIDE);
-  record(data, SCENE_SPLATS - 1)[Field.red] = 0.75;
-  renderer.syncSplats([{ data, count: SCENE_SPLATS }].values(), [], null);
+  const data = new Float32Array(count * SPLAT_STRIDE);
+  record(data, count - 1)[Field.red] = 0.75;
+  renderer.syncSplats([{ data, count }].values(), [], null);
   renderer.updateDynamicTail((target, start, limit) => {
-    assert.ok(start >= SCENE_SPLATS);
+    assert.ok(start >= count);
     assert.equal(limit, start + AVATAR_SPLATS);
     record(target, limit - 1)[Field.z] = -10;
     return AVATAR_SPLATS;
   });
   renderer.update(camera, 0);
   const geometry = renderer.mesh.geometry;
-  assert.equal(geometry.instanceCount, SCENE_SPLATS + AVATAR_SPLATS);
-  assert.equal(geometry.getAttribute('aIndex').array.byteLength, geometry.instanceCount * 4);
+  assert.equal(geometry.instanceCount, count + AVATAR_SPLATS);
+  assert.ok(geometry.getAttribute('aIndex').array.length >= geometry.instanceCount);
   assert.equal(drawnRecord(renderer, 0)[Field.z], -10);
-  assert.equal(drawnRecord(renderer, SCENE_SPLATS)[Field.red], 0.75);
+  assert.equal(drawnRecord(renderer, count)[Field.red], 0.75);
+  assert.equal(renderer.captureScene(() => {}).count, count);
+  const large = renderer.mesh.material.uniforms.uSplats.value;
+  assert.ok(large.image.width <= 4096 && large.image.height <= 4096);
+  renderer.syncSplats([].values(), [], null);
+  renderer.update(camera, 0);
+  assert.equal(renderer.mesh.geometry.instanceCount, 0);
+  assert.ok(renderer.mesh.material.uniforms.uSplats.value.image.data.length < large.image.data.length / 8);
   renderer.dispose();
 });

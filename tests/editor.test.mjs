@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { sculptedStudio } from './fixtures/sculptedStudio.mjs';
 import assert from 'node:assert/strict';
 import { Quaternion, Ray, Vector3 } from 'three';
 import { SceneProject } from '../src/editor/sceneProject.ts';
@@ -7,7 +8,7 @@ import { brushOrientation, symmetryTransforms } from '../src/editor/tools/brushG
 import { createBrushSettings, createGuideSettings } from '../src/editor/editorSettings.ts';
 import { SCENE_PRESETS } from '../src/editor/presets.ts';
 import { parseScene, serializeScene } from '../src/io/sceneFile.ts';
-import { SCENE_SPLATS, SPLAT_STRIDE } from '../src/types.ts';
+import { SCENE_SPLAT_LIMIT, SPLAT_STRIDE } from '../src/types.ts';
 
 const up = new Vector3(0, 1, 0);
 const ray = new Ray(new Vector3(0, 6, 0), up.clone().negate());
@@ -25,7 +26,7 @@ function setup(preset = blank) {
   scene.load(preset);
   scene.markSaved(logic);
   const tools = new StrokeTool(scene, () => scene.checkpoint(logic));
-  const begin = (p, budget = SCENE_SPLATS) => tools.begin(p, ray, up, false, 1, budget);
+  const begin = (p, budget = SCENE_SPLAT_LIMIT) => tools.begin(p, ray, up, false, 1, budget);
   const step = direction => scene.stepHistory(direction, logic);
   return { scene, logic, tools, begin, step };
 }
@@ -196,7 +197,7 @@ test('coat and effects respect the selected channels and only affect touched str
 });
 
 test('a continuous stroke follows the initial surface and the next one picks the new relief', () => {
-  const { scene, tools, begin } = setup(SCENE_PRESETS.find(p => p.id === 'scene-vierge'));
+  const { scene, tools, begin } = setup(sculptedStudio);
   const pick = (field, x) => field.raycast(new Vector3(x, 4, 0), new Vector3(0, -1, 0));
   const first = pick(scene.sdf, 0);
   const neighbour = pick(scene.sdf, 0.25);

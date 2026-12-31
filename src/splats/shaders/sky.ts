@@ -1,3 +1,5 @@
+import { ISOLATION } from './isolation.ts';
+
 export const SKYDOME_VERT = /* glsl */ `
   varying vec3 vWorldDir;
   void main() {
@@ -9,13 +11,15 @@ export const SKYDOME_VERT = /* glsl */ `
 
 export const SKYDOME_FRAG = /* glsl */ `
   precision highp float;
+  ${ISOLATION}
+  uniform bool uIsolation;
   uniform vec3 uSunDir;
   uniform vec3 uSunColor;
   uniform vec3 uZenithColor;
   uniform vec3 uHorizonColor;
   uniform vec3 uGroundColor;
   uniform float uSunIntensity;
-  uniform float uStudioLighting;
+  uniform float uStudioLighting, uAmbient;
 
   varying vec3 vWorldDir;
 
@@ -37,7 +41,7 @@ export const SKYDOME_FRAG = /* glsl */ `
     if (uStudioLighting > 0.5) {
       float g = smoothstep(-0.35, 0.65, dir.y);
       vec3 studioCol = mix(vec3(0.12, 0.115, 0.11), vec3(0.20, 0.195, 0.185), g);
-      gl_FragColor = vec4(studioCol, 1.0);
+      gl_FragColor = vec4(uIsolation ? quiet(studioCol) : studioCol, 1.0);
       return;
     }
 
@@ -75,7 +79,8 @@ export const SKYDOME_FRAG = /* glsl */ `
     float disc = smoothstep(0.9982, 0.9994, sunCos);
     vec3 sunDisc = uSunColor * disc * 1.8 * uSunIntensity;
 
-    gl_FragColor = vec4(sky + halo + sunDisc, 1.0);
+    gl_FragColor = vec4(sky * uAmbient + halo + sunDisc, 1.0);
     #include <colorspace_fragment>
+    if (uIsolation) gl_FragColor.rgb = quiet(gl_FragColor.rgb);
   }
 `;

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ProjectionQueue } from '../sdf/projectionQueue.ts';
 import { HybridSplatRenderer } from '../splats/splatRenderer.ts';
 import {
-  SCENE_SPLATS, SPLAT_STRIDE, type AtmosphereSettings, type EditorMode,
+  SCENE_SPLAT_LIMIT, SPLAT_STRIDE, type AtmosphereSettings, type DetailLevel, type EditorMode, type GalleryView,
   type PlacedCloneInstance, type ScenePreset, type ThermometerStats,
 } from '../types.ts';
 import { serializeScene, type LoadedScene, type SceneDocument } from '../io/sceneFile.ts';
@@ -10,7 +10,8 @@ import type { ImportedScan } from '../io/splatImporter.ts';
 import { bindEditorInput } from './editorInput.ts';
 import { LogicEditor } from './logicEditor.ts';
 import { EditorNavigation } from './navigation.ts';
-import { SCENE_PRESETS } from './presets.ts';
+import { BLANK_STUDIO } from './presets.ts';
+import { WoodenPuppet } from './viewport/woodenPuppet.ts';
 import { PuppetController } from './puppetController.ts';
 import { SceneProject } from './sceneProject.ts';
 import { ObjectEditor } from './objectEditor.ts';
@@ -45,31 +46,32 @@ export class DreamsEditorController {
   readonly atmosphere = this.project.atmosphere;
   readonly splats = new HybridSplatRenderer();
   readonly puppet = new PuppetController();
+  private readonly player = new WoodenPuppet(this.splats.finishLighting);
   readonly logic: LogicEditor;
   readonly navigation: EditorNavigation;
 
   confirmRemoval?: (kind: 'object' | 'gadget', count: number, objects?: number) => Promise<boolean>;
   releasePointers?: () => void;
   afterRender?: () => void;
+  onSculptPressure?: (fraction: number) => void;
   onMessage?: (message: string, duration?: number) => void;
   private onUiSyncCallback?: () => void;
   private onStrokeSyncCallback?: () => void;
   private onStatsCallback?: (stats: ThermometerStats) => void;
   private onMixerTickCallback?: (angle: number) => void;
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, initial: ScenePreset = BLANK_STUDIO) {
     // Parse the projection module in parallel with WebGL setup and the
     // first, synchronous surface. Both paths start from the same edits.
-    const initial = SCENE_PRESETS[0];
     this.projections.prepare(initial.sculptEdits);
     try {
-      this.viewport = new EditorViewport(container, this.project);
+      this.viewport = new EditorViewport(container, this.project, this.splats.finishLighting);
     } catch (error) {
       this.projections.dispose();
       this.splats.dispose();
       throw error;
     }
-    this.scene.add(this.splats.skyDome, this.splats.mesh);
+    this.scene.add(this.splats.skyDome, this.splats.floors.root, this.splats.mesh, this.player.root);
     this.logic = new LogicEditor(this);
     this.navigation = new EditorNavigation(this, this.project, this.viewport);
     this.objects = new ObjectEditor(this, this.project, this.viewport);
@@ -81,6 +83,14 @@ export class DreamsEditorController {
     this.timer.connect(document);
     this.timer.reset();
     this.renderer.setAnimationLoop(this.animate);
+  }
+
+  /** The opaque gallery covers the entire canvas. Keep the scene and its
+   * history alive without rendering a second, invisible animation. */
+  setGalleryVisible(visible: boolean): void {
+    if (this.signal.aborted) return;
+    if (!visible) this.timer.reset();
+    this.renderer.setAnimationLoop(visible ? null : this.animate);
   }
 
   get signal() { return this.lifetime.signal; }
@@ -98,6 +108,7 @@ export class DreamsEditorController {
     this.projections.dispose();
     this.timer.dispose();
     this.logic.audio.dispose();
+    this.player.dispose();
     this.splats.dispose();
     this.viewport.dispose();
   }
@@ -162,6 +173,7 @@ export class DreamsEditorController {
 
   endGesture(status: 'commit' | 'empty' | 'cancel'): void {
     this.pointerActive = false;
+    if (this.brush.mode !== 'logic') this.splats.lighting.postpone();
     const changed = this.project.endGesture(status, this.logic);
     if (status === 'cancel') this.restoreTool?.();
     this.restoreTool = undefined;
@@ -197,6 +209,7 @@ export class DreamsEditorController {
     this.logic.cancelTool();
     if (mode === 'assembly' && this.brush.mode !== 'assembly') this.brush.assembly.subTool = 'select';
     if ((this.assembly.selection.ids.size || this.assembly.groups.scope) && mode !== this.brush.mode) this.scheduleStrokePreview();
+    if (mode !== 'sculpt') this.brush.detailLevel = undefined;
     this.brush.mode = mode;
     this.notifyUi();
   }
@@ -220,6 +233,7 @@ export class DreamsEditorController {
 
   toggleApplication(): void {
     if (this.drawing || this.pendingPlacement || this.brush.mode !== 'sculpt') return;
+    this.brush.detailLevel = undefined;
     this.brush.application = this.brush.application === 'smear' ? 'stamp' : 'smear';
     this.updateGuides();
     this.refreshUi();
@@ -232,6 +246,14 @@ export class DreamsEditorController {
     this.viewport.strokeFrame = path.orientation;
     this.viewport.syncPreview();
     return turn;
+  }
+
+  setSculptPressure(value: number): void {
+    if (!Number.isFinite(value)) return;
+    this.brush.sculptPressure = THREE.MathUtils.clamp(Math.round(value * 100) / 100, .1, 1);
+    if (this.drawing) this.strokes.press(this.viewport.pressure);
+    this.viewport.syncPreview();
+    this.refreshUi();
   }
 
   setRadius(radius: number): void {
@@ -280,6 +302,13 @@ export class DreamsEditorController {
 
   evaluateMixerColorAtAngle(angle: number): THREE.Color {
     return this.strokes.mixer.colorAt(angle);
+  }
+
+  setDetailBrush(level?: DetailLevel): void {
+    if (this.editingLocked || this.brush.mode !== 'sculpt') return;
+    this.brush.detailLevel = level;
+    this.updateGuides();
+    this.refreshUi();
   }
 
   setSculptureDetail(detail: number): void {
@@ -349,14 +378,14 @@ export class DreamsEditorController {
   get selectionPreview() { return this.strokes.translation ?? this.handles.collectivePreview; }
   get canManageFiles(): boolean { return !this.editingLocked && !this.objects.draft; }
 
-  loadPreset(preset: ScenePreset | LoadedScene): void {
+  loadPreset(preset: ScenePreset | LoadedScene, view?: GalleryView): void {
     if (this.navigation.active || this.strokes.active || this.drawing || this.objects.draft || this.objects.selection || this.objects.busy) return;
     if (this.puppet.isPossessed) this.togglePlayPossess(false);
     this.project.load(preset);
     this.logic.load(preset.logic);
     this.project.markSaved(this.logic);
     this.syncAllStaticSplats();
-    this.resetCameraView();
+    this.viewport.resetCamera(view ?? ('genealogy' in preset ? undefined : preset.view));
     this.notifyUi();
   }
 
@@ -377,9 +406,10 @@ export class DreamsEditorController {
   }
 
   get remainingSplats(): number {
+    if (!Number.isFinite(SCENE_SPLAT_LIMIT)) return Infinity;
     const { sculpt, paint } = this.splats.getCounts();
     const used = this.assembly.totalSplatCost();
-    return Math.max(0, SCENE_SPLATS - sculpt - paint - used);
+    return Math.max(0, SCENE_SPLAT_LIMIT - sculpt - paint - used);
   }
 
   placeScan({ asset, position }: ImportedScan, fit: boolean, drop?: [number, number]): void {
@@ -429,19 +459,23 @@ export class DreamsEditorController {
   captureThumbnail(): Promise<Blob> {
     const highlighted = (this.assembly.selection.ids.size || this.assembly.groups.scope) && !this.logic.engine;
     if (highlighted) this.syncAllStaticSplats(false);
+    // A thumbnail records the project's lighting, without the studio guide.
+    if (this.guides.studioLighting) this.splats.setStudioLighting(false);
     try {
       this.splats.update(this.camera, this.effectClock);
+      this.splats.updateLights(this.renderer, this.assembly, this.logic, false, true);
       this.viewport.updateResolution(this.splats.sceneCount, this.splats.coverage);
       return this.viewport.captureThumbnail(this.logic.root);
     } finally {
       // The viewport copies the frame synchronously before WebP encoding.
+      if (this.guides.studioLighting) this.splats.setStudioLighting(true);
       if (highlighted) this.scheduleStrokePreview();
     }
   }
 
   evaluateWorldDistance = (x: number, y: number, z: number): number => Math.min(
-    this.sdf.evaluateDistance(x, y, z),
-    this.assembly.evaluateClonesDistance(x, y, z),
+    this.sdf.contactDistance(x, y, z),
+    this.assembly.contactDistance(x, y, z),
   );
 
   togglePlayPossess(forceState?: boolean): void {
@@ -454,6 +488,7 @@ export class DreamsEditorController {
     if (playing) {
       if (this.navigation.flight) this.navigation.finish();
       this.logic.cancelTool();
+      this.splats.setStudioLighting(false);
       this.viewport.setPlaying(true);
       this.puppet.enterPossession(this.camera);
       this.logic.start();
@@ -472,22 +507,28 @@ export class DreamsEditorController {
 
   syncAllStaticSplats(highlight = true): void {
     this.strokePending = false;
+    const selecting = highlight && this.brush.mode === 'assembly' && !this.logic.engine && !this.navigation.active;
+    const group = selecting && !!this.assembly.groups.scope;
+    const draft = this.handles.preview ?? this.cloneDraft;
     this.splats.syncSplats(
       this.sdf.getBrickChunks(), this.project.paintStrokes, this.strokes.paintPreview,
       (buf, start, max, retained) => this.assembly.writeCloneSplatsToBuffer(
         buf, start, max, this.strokes.clonePreview, false,
-        highlight && this.brush.mode === 'assembly' && !this.logic.engine && !this.navigation.active, retained,
-        this.handles.preview ?? this.cloneDraft,
+        selecting, retained, draft,
       ),
       this.assembly.totalSplatCost(this.strokes.clonePreview),
+      this.assembly.motion?.runs,
     );
+    this.splats.setContext(!!this.objects.draft, group, this.assembly.displayMarks(group, draft));
     this.syncPuppet();
   }
 
   syncPuppet(): void {
     if (!this.puppet.isPossessed) this.puppet.setSpawnPoint(...this.project.spawnPoint);
+    const visible = !this.objects.draft && (this.puppet.isPossessed || this.navigation.spawn);
+    this.player.sync(visible ? this.puppet.motion : undefined, this.navigation.spawn);
     this.splats.updateDynamicTail(
-      (buf, start, max) => this.objects.draft ? 0 : this.puppet.writePuppetSplatsToBuffer(buf, start, max, this.navigation.spawn),
+      (buf, start, max) => this.splats.isolated ? 0 : this.puppet.writePuppetSplatsToBuffer(buf, start, max, this.navigation.spawn),
     );
   }
 
@@ -503,7 +544,6 @@ export class DreamsEditorController {
       sculptSplats: counts.sculpt,
       paintSplats: counts.paint,
       cloneSplats: counts.clones,
-      maxSplats: SCENE_SPLATS,
       sculptCount: this.sdf.getPrimitives().length,
       strokeCount: this.project.paintStrokes.length + (this.strokes.paintPreview ? 1 : 0),
       cloneCount: this.assembly.getClones().length,
@@ -525,6 +565,7 @@ export class DreamsEditorController {
     }
 
     const { cursor, overlays } = this.viewport;
+    if (this.brush.mode === 'sculpt') this.onSculptPressure?.(this.brush.sculptPressure * this.viewport.pressure);
     overlays.sculpt.sync(this.sdf.getPrimitives(), this.projections.previewFrom);
     if (this.strokePending) this.syncAllStaticSplats();
     if (this.navigation.flight) this.navigation.flight.update(dt);
@@ -533,6 +574,8 @@ export class DreamsEditorController {
     if (this.puppet.isPossessed) this.syncPuppet();
     this.reportStats(dt);
     this.splats.update(this.camera, this.effectClock, this.selectionPreview);
+    this.splats.updateLights(this.renderer, this.assembly, this.objects.draft ? undefined : this.logic,
+      this.sdf.pending || (this.drawing && this.brush.mode !== 'logic'));
     this.viewport.updateResolution(this.splats.sceneCount, this.splats.coverage);
     this.renderer.render(this.scene, this.camera);
     this.afterRender?.();

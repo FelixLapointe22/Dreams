@@ -1,0 +1,2 @@
+// Optional, machine-local team for automatic signing.
+#include? "Signing.local.xcconfig"

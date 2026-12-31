@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { download, exportProject, openFiles } from './project.mjs';
+import { download, exportProject, openFiles, loadSculptedStudio } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?scene=jardin-des-orbes');
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
 });
 test.afterEach(async ({ page }) => {
@@ -26,8 +26,8 @@ test('iPad shell matches the planche and reflows without clipping or collisions'
   const targets = [
     ['#project-btn', 32, 29, 200, 36], ['#history', 244, 29, 88, 36],
     ['#settings-btn', 998, 27, 44, 40], ['#possess-play-btn', 1058, 29, 104, 36],
-    ['#editor-mode-nav', 341, 729, 512, 68], ['#palette', 34, 220, 54, 344],
-    ['#rail-radius', 39, 396, 44, 80],
+    ['#editor-mode-nav', 341, 729, 512, 68], ['#palette', 34, 136, 54, 512],
+    ['#detail-brush', 34, 312, 54, 44], ['#rail-radius', 39, 356, 44, 80], ['#rail-pressure', 39, 480, 44, 80],
   ];
   for (const [id, x, y, width, height] of targets) {
     const box = await page.locator(id).boundingBox();
@@ -307,8 +307,7 @@ test('place a two-point series, select by name and edit a single clone without t
 });
 
 async function bridge(page, repeated = false) {
-  await page.locator('#project-btn').tap();
-  await page.locator('#preset-select').selectOption('scene-vierge');
+  await loadSculptedStudio(page);
   await mode(page, 'assembly').tap();
   if (repeated) await page.locator('#asm-tool-stamp').tap();
   else {
@@ -510,7 +509,7 @@ test('the gadget palette adds a timer, wires a destination, tests and records a 
   const original = await exportProject(page);
   await mode(page, 'logic').tap();
   await page.locator('#gadget-btn').tap();
-  await expect(page.locator('[data-gadget]:visible')).toHaveCount(7);
+  await expect(page.locator('[data-gadget]:visible')).toHaveCount(8);
   await page.locator('[data-gadget=timer]').tap();
   await expect(page.locator('#studio-sidebar')).toBeHidden();
   await page.touchscreen.tap(832, 404);
@@ -595,7 +594,7 @@ test('changing demos offers cancel, save and discard, with a recoverable local c
   await openFiles(page);
   const row = page.locator('.creation-row');
   await expect(row).toHaveCount(1);
-  await row.getByText('Ouvrir').tap();
+  await row.locator('.open-card').tap();
   await expect(page.locator('#files-dialog')).toBeHidden();
   expect(await exportProject(page)).toEqual(edited);
   await page.touchscreen.tap(...garden);
@@ -603,11 +602,12 @@ test('changing demos offers cancel, save and discard, with a recoverable local c
   await preset.selectOption('scene-vierge');
   await decision.getByText('Continuer sans enregistrer').tap();
   await openFiles(page);
-  await row.getByText('Supprimer').tap();
+  await row.locator('.more-card').tap();
+  await page.locator('#creation-remove').tap();
   await expect(decision).toContainText('Jardin des orbes');
   await page.keyboard.press('Escape');
   await expect(row).toHaveCount(1);
-  await row.getByText('Ouvrir').tap();
+  await row.locator('.open-card').tap();
   await expect(page.locator('#files-dialog')).toBeHidden();
   expect(await exportProject(page)).toEqual(edited);
 });
@@ -638,7 +638,8 @@ test('the Pencil owns its stroke while a palm and the size slider are active', {
   const drawing = await exportProject(page);
   const dabs = drawing.sculptEdits.slice(original.sculptEdits.length);
   expect(dabs.length).toBeGreaterThanOrEqual(2);
-  expect(dabs[0].scale[0]).toBeCloseTo(.46 * .7);
+  expect(dabs[0].scale[0]).toBeCloseTo(.46);
+  expect(dabs[0].scale[1]).toBeCloseTo(.46 * .5);
   expect(dabs.at(-1).scale[0]).toBeGreaterThan(dabs[0].scale[0]);
   await page.locator('#undo-btn').tap();
   await expect(page.locator('#undo-btn')).toBeDisabled();
@@ -835,7 +836,7 @@ test('the rail distinguishes air, surface and disabled retouch channels without 
   expect(await exportProject(page)).toEqual(original);
 });
 
-test('a scan over the limit needs explicit approval and can be undone as one operation', async ({ page }) => {
+test('a scan larger than 500k keeps every point by default and can be undone as one operation', async ({ page }) => {
   const original = await exportProject(page);
   await openFiles(page);
   const splat = await download(page, 'splat');
@@ -846,28 +847,23 @@ test('a scan over the limit needs explicit approval and can be undone as one ope
   const input = page.locator('#scene-file');
   const choose = () => input.setInputFiles(fixture);
   const dialog = page.locator('#scan-dialog');
-  await page.locator('#scan-reduce').uncheck();
-  await choose();
-  await expect(page.locator('#file-status')).toContainText('Activez la réduction');
-  await page.locator('#scan-reduce').check();
   await choose();
   await expect(dialog).toContainText('Jardin dense.splat');
-  const budget = (await page.locator('#file-budget').innerText()).replace(/\D/g, '');
-  expect((await dialog.innerText()).replace(/\D/g, '')).toContain(budget);
-  await expect(page.locator('#scan-samples')).toHaveValue(budget);
+  const count = fixture.buffer.length / 32;
+  await expect(page.locator('#scan-samples')).toHaveValue(String(count));
   await expect(page.locator('#scan-max')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('#scan-budget')).toContainText('pleine');
+  await expect(page.locator('#scan-budget')).toContainText(count.toLocaleString('fr-FR'));
   await dialog.getByText('Annuler').tap();
   await expect(page.locator('#files-dialog')).toBeVisible();
   await expect(page.locator('#file-status')).toContainText('Import annulé');
   await expect(page.locator('#undo-btn')).toBeDisabled();
   await choose();
-  await dialog.getByText('Importer la version réduite').tap();
+  await page.locator('#scan-import').tap();
   await expect(page.locator('#files-dialog')).toBeHidden();
-  await expect(page.locator('#capacity-warning')).toHaveText('Scène pleine');
+  await expect.poll(async () => Number((await page.locator('#stat-splats').textContent()).replace(/\D/g, ''))).toBeGreaterThan(count);
   await expect(mode(page, 'assembly')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#undo-btn').tap();
-  await expect(page.locator('#capacity-warning')).toBeHidden();
+  await expect.poll(async () => Number((await page.locator('#stat-splats').textContent()).replace(/\D/g, ''))).toBeLessThan(count);
   expect(await exportProject(page)).toEqual(original);
 });
 test('pinching while placing a gadget rolls back the edit and keeps the same tool armed', { tag: '@cdp' }, async ({ page }) => {
@@ -910,7 +906,8 @@ test('an imported copy cannot replace a local project silently, and deleted loca
   await expect(row).toHaveCount(2);
   const remix = JSON.parse(await download(page, 'json'));
   expect(remix.id).not.toEqual(JSON.parse(buffer).id);
-  await row.filter({ hasText: 'Remix' }).getByText('Supprimer').click();
+  await row.filter({ hasText: 'Remix' }).locator('.more-card').click();
+  await page.locator('#creation-remove').click();
   await modal.getByRole('button', { name: 'Supprimer' }).click();
   await expect(row).toHaveCount(1);
   await expect(page.locator('#file-status')).toContainText('reste à enregistrer');
@@ -921,7 +918,7 @@ test('an imported copy cannot replace a local project silently, and deleted loca
   await expect(page.locator('#project-btn')).toHaveAccessibleName(/vide/);
   await openFiles(page);
   await expect(row).toHaveCount(2);
-  await row.filter({ hasText: 'Remix' }).getByText('Ouvrir').click();
+  await row.filter({ hasText: 'Remix' }).locator('.open-card').click();
   await expect(page.locator('#files-dialog')).toBeHidden();
   expect(await exportProject(page)).toEqual(remix);
 });

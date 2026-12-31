@@ -10,6 +10,14 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+
+# Xcode and the generated, offline copy of the editor
+ios/SplatShaper/StudioWeb/
+ios/build/
+ios/DerivedData/
+ios/Signing.local.xcconfig
+**/xcuserdata/
+*.xcuserstate
 test-results/
 playwright-report/
 *.local

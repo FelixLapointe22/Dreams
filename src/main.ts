@@ -1,4 +1,5 @@
 import { DreamsEditorController } from './editor/editorController';
+import { GALLERY_PRESETS, preparePreset } from './editor/presets';
 import { bindActionBanner } from './ui/actionBanner';
 import { bindAssemblyPanel } from './ui/assemblyPanel';
 import { bindBrushPanel } from './ui/brushPanel';
@@ -14,18 +15,28 @@ import { bindThermometer } from './ui/thermometer';
 import { bindToolbar } from './ui/toolbar';
 import { bindVisualViewport } from './ui/visualViewport';
 
-function bootstrap(): void {
+async function bootstrap(): Promise<void> {
+  // Known demo links can still take a browser straight to a specific example.
+  const requested = new URLSearchParams(location.search).get('scene');
+  const selected = GALLERY_PRESETS.find(scene => scene.id === requested);
+  let initial;
+  if (selected) {
+    try { initial = 'load' in selected ? await preparePreset(selected) : selected; }
+    catch (error) { console.error(error); }
+  }
   let editor: DreamsEditorController;
   try {
-    editor = new DreamsEditorController(byId('viewport-container'));
+    editor = new DreamsEditorController(byId('viewport-container'), initial);
   } catch (error) {
     void offerRecovery();
     if (!(error instanceof Error && /WebGL/i.test(error.message))) throw error;
     return;
   }
+  const logic = bindLogic(editor);
+  const toolbar = bindToolbar(editor);
   const panels = [
-    bindLogic(editor),
-    bindToolbar(editor),
+    logic,
+    toolbar.sync,
     bindGuides(editor),
     bindBrushPanel(editor),
     bindAssemblyPanel(editor),
@@ -46,6 +57,7 @@ function bootstrap(): void {
   bindVisualViewport(editor.signal);
   byId('studio-start').hidden = true;
   byId('app').inert = false;
+  if (!initial) toolbar.files.open('welcome');
 }
 
-bootstrap();
+void bootstrap();

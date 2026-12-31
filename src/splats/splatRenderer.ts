@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { BakeLighting } from '../io/splatExporter.ts';
 import {
-  AVATAR_SPLATS, MAX_SPLATS, SCENE_SPLATS,
+  AVATAR_SPLATS,
   type AtmosphereSettings,
   type CloneReuse,
   type PaintStroke,
@@ -9,10 +9,15 @@ import {
   type SplatBufferChunk,
   SPLAT_STRIDE,
 } from '../types.ts';
+import { SceneLighting, lightUniforms, type LightSources } from './sceneLighting.ts';
+import type { Casters } from './shadowAtlas.ts';
+import { MOTION_SLOTS } from './layout.ts';
+import { SplatBounds, VisibleRanges } from './visibility.ts';
 import { screenCoverage } from './coverage.ts';
 import { BrickPacking } from './brickPacking.ts';
 import { SplatAtlas } from './splatAtlas.ts';
-import { SplatRanges, type ClonePreview } from './splatRanges.ts';
+import { GroundRenderer } from './groundRenderer.ts';
+import { SplatRanges, type SplatRange, type ClonePreview, type PlaybackRun } from './splatRanges.ts';
 import { writePaintSplats, type PackedStroke } from './paintSplats.ts';
 import { SKYDOME_VERT, SKYDOME_FRAG } from './shaders/sky.ts';
 import { VERTEX_SHADER, FRAGMENT_SHADER } from './shaders/splat.ts';
@@ -58,7 +63,23 @@ const SKY_THEMES: Record<SkyThemeId, SkyPalette> = {
 
 type CloneWriter = (data: Float32Array, start: number, limit: number, reuse: CloneReuse) => number;
 
-export function createSplatMaterial(texture: THREE.DataTexture): THREE.ShaderMaterial {
+// Bind the same live uniforms to the scene, the brush and the finish swatch.
+export function createFinishLighting() {
+  return {
+    ...lightUniforms(),
+    uSunDir: { value: new THREE.Vector3(0.62, 0.78, 0.44).normalize() },
+    uSunColor: { value: SKY_THEMES.dusk.sun.clone() },
+    uSkyColor: { value: new THREE.Color('#6f8aa3') },
+    uGroundColor: { value: new THREE.Color('#3b2c23') },
+    uSunIntensity: { value: 1.05 },
+    uStudioLighting: { value: 0.0 },
+  };
+}
+
+export type FinishLighting = ReturnType<typeof createFinishLighting>;
+
+export function createSplatMaterial(texture: THREE.DataTexture, lighting = createFinishLighting(),
+  poses?: THREE.Matrix4[]): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,
@@ -72,19 +93,16 @@ export function createSplatMaterial(texture: THREE.DataTexture): THREE.ShaderMat
     blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
     uniforms: {
       uSplats: { value: texture },
+      uMotion: { value: poses ?? Array.from({ length: MOTION_SLOTS }, () => new THREE.Matrix4()) },
       uSelectionLinear: { value: new THREE.Matrix3() },
       uTranslation: { value: new THREE.Vector3() },
       uCameraPos: { value: new THREE.Vector3() },
       uTime: { value: 0 },
       uWindStrength: { value: 0.85 },
-      uSunDir: { value: new THREE.Vector3(0.62, 0.78, 0.44).normalize() },
-      uSunColor: { value: SKY_THEMES.dusk.sun.clone() },
-      uSkyColor: { value: new THREE.Color('#6f8aa3') },
-      uGroundColor: { value: new THREE.Color('#3b2c23') },
+      uPlay: { value: false },
+      ...lighting,
       uFogColor: { value: SKY_THEMES.dusk.fog.clone() },
-      uSunIntensity: { value: 1.05 },
       uFogDensity: { value: 0.28 },
-      uStudioLighting: { value: 0.0 },
     },
   });
 }
@@ -92,6 +110,13 @@ export function createSplatMaterial(texture: THREE.DataTexture): THREE.ShaderMat
 export class HybridSplatRenderer {
   public readonly mesh: THREE.Mesh;
   public readonly skyDome: THREE.Mesh;
+  readonly floors: GroundRenderer;
+  private floorCount = 0;
+  private marks: readonly SplatRange[] = [];
+  private display?: readonly SplatRange[];
+  private group = false;
+  readonly finishLighting = createFinishLighting();
+  readonly lighting = new SceneLighting(this.finishLighting);
   private readonly material: THREE.ShaderMaterial;
   private readonly skyMaterial: THREE.ShaderMaterial;
 
@@ -99,9 +124,13 @@ export class HybridSplatRenderer {
   private atlas = new SplatAtlas(this.capacity);
   private packedBricks = new BrickPacking();
   private readonly ranges = new SplatRanges();
+  private visible?: VisibleRanges;
   private readonly packedStrokes: PackedStroke[] = [];
 
   private readonly cameraDirection = new THREE.Vector3();
+  private readonly lastView = new THREE.Matrix4();
+  private readonly lastProjection = new THREE.Matrix4();
+  private reusableView = false;
   public lastSortMs = 0;
   public coverage = 0;
   get sceneCount(): number { return this.ranges.sceneCount; }
@@ -121,17 +150,21 @@ export class HybridSplatRenderer {
         uGroundColor: { value: SKY_THEMES.dusk.ground.clone() },
         uSunIntensity: { value: 1.05 },
         uStudioLighting: { value: 0.0 },
+        uAmbient: { value: 1 },
+        uIsolation: { value: false },
       },
     });
     this.skyDome = new THREE.Mesh(new THREE.SphereGeometry(95, 32, 20), this.skyMaterial);
     this.skyDome.frustumCulled = false;
     this.skyDome.renderOrder = -10;
 
-    this.material = createSplatMaterial(this.atlas.texture);
+    this.material = createSplatMaterial(this.atlas.texture, this.finishLighting, this.ranges.matrices);
 
+    this.floors = new GroundRenderer(this.material.uniforms);
     this.mesh = new THREE.Mesh(this.atlas.geometry, this.material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
+    this.mesh.onBeforeRender = renderer => this.atlas.upload(renderer);
   }
 
   public setStudioLighting(enabled: boolean): void {
@@ -151,11 +184,14 @@ export class HybridSplatRenderer {
       Math.sin(az) * cosEl
     ).normalize();
 
+    const ambient = atmo.ambient ?? 1;
+    this.skyMaterial.uniforms.uAmbient.value = ambient;
+    this.lighting.sunShadows = !!atmo.sunShadows;
     this.material.uniforms.uSunDir.value.copy(sunDir);
     this.material.uniforms.uSunColor.value.copy(palette.sun);
-    this.material.uniforms.uSkyColor.value.copy(palette.horizon).lerp(palette.zenith, 0.4);
-    this.material.uniforms.uGroundColor.value.copy(palette.ground).multiplyScalar(1.45);
-    this.material.uniforms.uFogColor.value.copy(palette.fog);
+    this.material.uniforms.uSkyColor.value.copy(palette.horizon).lerp(palette.zenith, 0.4).multiplyScalar(ambient);
+    this.material.uniforms.uGroundColor.value.copy(palette.ground).multiplyScalar(1.45 * ambient);
+    this.material.uniforms.uFogColor.value.copy(palette.fog).multiplyScalar(ambient);
     this.material.uniforms.uSunIntensity.value = atmo.sunIntensity;
     this.material.uniforms.uFogDensity.value = atmo.fogDensity;
     this.material.uniforms.uWindStrength.value = atmo.windStrength;
@@ -191,11 +227,17 @@ export class HybridSplatRenderer {
   }
 
   private reserve(count: number): void {
-    const required = Math.min(MAX_SPLATS, count + AVATAR_SPLATS);
-    if (required <= this.capacity) return;
-    while (this.capacity < required) this.capacity *= 2;
+    const required = count + AVATAR_SPLATS;
+    if (required <= this.capacity && (this.capacity <= 524_288 || required > this.capacity / 4)) return;
+    // Keep some headroom for editing. Crossing a million by a few dabs
+    // shouldn't allocate another million records. Release large project
+    // buffers when returning to a small scene.
+    const capacity = required < 524_288 ? Math.max(32_768, THREE.MathUtils.ceilPowerOfTwo(required))
+      : Math.ceil(required / 65_536) * 65_536;
+    const atlas = new SplatAtlas(capacity);
     this.atlas.dispose();
-    this.atlas = new SplatAtlas(this.capacity);
+    this.capacity = capacity;
+    this.atlas = atlas;
     this.mesh.geometry = this.atlas.geometry;
     this.material.uniforms.uSplats.value = this.atlas.texture;
     this.packedBricks = new BrickPacking();
@@ -207,7 +249,10 @@ export class HybridSplatRenderer {
     activeStroke: PaintStroke | null,
     cloneWriter?: CloneWriter,
     cloneCount?: number,
+    motion?: readonly PlaybackRun[],
   ): void {
+    this.reusableView = false;
+    this.lighting.invalidate();
     const chunks = Array.from(bricks);
     const sculpture = chunks.reduce((sum, chunk) => sum + chunk.count, 0);
     const samples = strokes.reduce((sum, stroke) => sum + stroke.samples.length, activeStroke?.samples.length ?? 0);
@@ -243,8 +288,38 @@ export class HybridSplatRenderer {
     });
     if (movedPaint) this.atlas.changed(paint.start, paint.count);
 
-    const limit = Math.min(avatar.start, clones.start + SCENE_SPLATS - sculpt.count - paint.count);
-    clones.count = cloneWriter ? this.packClones(cloneWriter, retainedClones, limit, movedClones) : 0;
+    clones.count = cloneWriter ? this.packClones(cloneWriter, retainedClones, avatar.start, movedClones) : 0;
+    this.ranges.setMotion(motion);
+    this.display = undefined;
+    this.material.uniforms.uPlay.value = !!motion;
+    this.atlas.preparePlayback(motion ? this.ranges.posed : undefined, avatar.start);
+    // The sculpt and paint layers are immutable during play. Scope their
+    // bounds to this packing, including gaps left between sculpt bricks.
+    this.visible = motion && this.sceneCount >= 16_384 ? this.visible ?? new VisibleRanges() : undefined;
+    for (const range of this.ranges.drawOrder) {
+      if (range === clones) break;
+      range.bounds = this.visible && range.count >= 64
+        ? new SplatBounds(data.subarray(range.start * SPLAT_STRIDE, (range.start + range.count) * SPLAT_STRIDE))
+        : undefined;
+    }
+  }
+
+  get isolated(): boolean { return this.skyMaterial.uniforms.uIsolation.value; }
+
+  setContext(draft: boolean, group: boolean, marks: readonly SplatRange[]): void {
+    this.reusableView = false;
+    this.skyMaterial.uniforms.uIsolation.value = draft || group;
+    // Even an unused per-fragment isolation branch costs time on a dense
+    // transparent scene. Keep it out of the normal editor and game program.
+    if (this.group !== group) {
+      if (group) this.material.defines.ISOLATE_GROUP = 1;
+      else delete this.material.defines.ISOLATE_GROUP;
+      this.material.needsUpdate = true;
+      this.group = group;
+    }
+    this.marks = marks;
+    this.floorCount = marks.reduce((n, mark) => n + (mark.floor ? 1 : 0), 0);
+    this.display = this.ranges.decorate(this.ranges.posed, marks, group);
   }
 
   private packClones(writer: CloneWriter, count: number, limit: number, relocated: boolean): number {
@@ -263,14 +338,18 @@ export class HybridSplatRenderer {
   }
 
   /** A transform leaves the clone count and avatar offset unchanged. */
-  public updateMovingClones(writer: CloneWriter): void {
+  public updateMovingClones(writer: CloneWriter | undefined, movingCasters = true): void {
     const { start, count } = this.ranges.clones;
-    this.packClones(writer, count, start + count, false);
+    this.reusableView = false;
+    if (writer) this.packClones(writer, count, start + count, false);
+    if (movingCasters) this.lighting.motion();
   }
 
   public updateDynamicTail(writer: (data: Float32Array, start: number, limit: number) => number): void {
     const { avatar } = this.ranges;
+    const previous = avatar.count;
     avatar.count = writer(this.atlas.data, avatar.start, this.capacity);
+    if (previous || avatar.count) this.reusableView = false;
     this.atlas.changed(avatar.start, avatar.count);
   }
 
@@ -280,7 +359,19 @@ export class HybridSplatRenderer {
     this.skyDome.position.copy(camera.position);
 
     const direction = camera.getWorldDirection(this.cameraDirection);
-    const ranges = preview ? this.ranges.preview(preview) : this.ranges.drawOrder;
+    // A static play view keeps its draw list, including the footprint
+    // estimate. Time, the puppet mesh, lighting and effects still advance.
+    const blocks = !preview && Math.abs(this.material.uniforms.uWindStrength.value) <= 2 ? this.visible : undefined;
+    if (blocks && this.reusableView && this.lastView.equals(camera.matrixWorldInverse) &&
+        this.lastProjection.equals(camera.projectionMatrix)) return;
+    this.reusableView = !!blocks;
+    if (blocks) {
+      this.lastView.copy(camera.matrixWorldInverse);
+      this.lastProjection.copy(camera.projectionMatrix);
+    }
+    const ranges = preview ? this.ranges.decorate(this.ranges.preview(preview), this.marks, this.group)
+      : this.display ?? this.ranges.posed;
+    this.floors.update(ranges, this.atlas.data, this.floorCount);
     if (preview) {
       this.material.uniforms.uTranslation.value.copy(preview.delta);
       const basis: THREE.Matrix3 = this.material.uniforms.uSelectionLinear.value;
@@ -289,12 +380,21 @@ export class HybridSplatRenderer {
     }
     this.coverage = screenCoverage(camera, this.atlas.data, ranges, this.sceneCount);
     const t0 = performance.now();
-    if (this.atlas.update(direction, ranges)) {
+    const visible = blocks ? blocks.collect(camera, ranges, this.floors.occluders) : ranges;
+    const perspectiveEye = camera.projectionMatrix.elements[11] === -1 ? camera.position : undefined;
+    if (this.atlas.update(direction, visible, perspectiveEye)) {
       this.lastSortMs = performance.now() - t0;
     }
   }
 
+  updateLights(renderer: THREE.WebGLRenderer, assembly: Casters, sources: LightSources | undefined,
+    busy: boolean, force = false): void {
+    this.lighting.update(renderer, this.atlas, this.ranges, assembly, sources, busy, force);
+  }
+
   public dispose(): void {
+    this.floors.dispose();
+    this.lighting.dispose();
     this.atlas.dispose();
     this.material.dispose();
     this.skyDome.geometry.dispose();
