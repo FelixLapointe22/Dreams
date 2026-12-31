@@ -1,3 +1,4 @@
+import { NIGHT } from '../catalog/forest/night.ts';
 import type { AtmosphereSettings } from '../types.ts';
 import type { SceneVisuals } from '../quality.ts';
 import { validateSky } from './sceneSchema.ts';
@@ -24,6 +25,7 @@ export const presets: Mood[] = [
   { id:'dusk', name:'Soleil derrière les gradins', groups:['sky','image','movement'], sky:dusk, effects:{} },
   { id:'copper', name:'Fin de journée cuivrée', groups:['sky','image','movement'], sky:dusk,
     effects:{ grade:{ exposure:.3, temperature:12, contrast:1.05, saturation:.9, highlights:.2 } } },
+  NIGHT,
 ];
 
 export function combineMood(card: Mood, selected: Set<Family>, atmosphere: AtmosphereSettings, original: SceneVisuals) {

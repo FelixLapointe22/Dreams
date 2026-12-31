@@ -126,6 +126,31 @@ test('l’ambiance modifie la scène en une fois et préserve les lumières',asy
   expect(await page.pageErrors()).toEqual([]);
 });
 
+test('Nuit des veilleuses transfère le rebond sans déplacer la caméra ni les lampes',async({page})=>{
+  const lamp = createGadget('light',[0,2,-1],'');
+  await openFixture(page,{ ...cube, logic:{gadgets:[lamp],wires:[]} });
+  const before = await exportProject(page);
+  await tool(page,'atmosphere-popover','image-moods');
+  const night = page.locator('[data-mood=foret-des-veilleuses]');
+  await expect(night).toContainText('Nuit des veilleuses');
+  await night.click();
+  await page.locator('#mood-original').click();
+  await page.locator('#mood-original').click();
+  await page.locator('#image-apply').click();
+  const after = await exportProject(page);
+  expect(after.atmosphere.theme).toBe('biolum');
+  expect(after.atmosphere.windStrength).toBe(before.atmosphere.windStrength);
+  expect(after.visuals.bounce).toEqual({strength:.45,radius:1.85});
+  expect(after.visuals.fog).toBeUndefined();
+  expect(after.visuals.plans).toBeUndefined();
+  expect(after.logic).toEqual(before.logic);
+  await page.locator('#undo-btn').click();
+  const undone = await exportProject(page);
+  expect(undone.atmosphere).toEqual(before.atmosphere);
+  expect(undone.visuals).toEqual(before.visuals);
+  expect(await page.pageErrors()).toEqual([]);
+});
+
 test('collection hors ligne et recherche avec accents',async({page})=>{
   await openFixture(page,cube);
   await page.locator('#mode-assembly-btn').click();
