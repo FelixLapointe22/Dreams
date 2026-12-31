@@ -278,6 +278,7 @@ Les essais prolongés s’exécutent séparément. `PLAYWRIGHT_CHANNEL=chrome np
 Le [guide de maintenance](./docs/architecture.md) indique où modifier un outil, ajouter une scène et faire évoluer le format des scans.
 
 ## Documentation & Feuille de Route
+- [Les huit prochains piliers de SplatShaper](./docs/piliers/README.md) · Plans de haut niveau, ordre de livraison proposé et essais sur iPad
 - [Formes et gestes du tutoriel](./docs/ecarts-tutoriel-nyima-arts.md)
 - [Plan iPad et Apple Pencil](./docs/plan-ipad-apple-pencil.md) et [validation](./docs/validation-ipad.md)
 - [Architecture et maintenance](./docs/architecture.md)
