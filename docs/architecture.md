@@ -20,6 +20,7 @@
 | Aimanter une pose ou une sélection | [Grille et contact](../src/editor/tools/placementGrid.ts), [translation](../src/editor/tools/selectionMove.ts), [curseur](../src/editor/viewport/editorCursor.ts) | `tests/placement.test.mjs`, `tests/browser/placement.spec.mjs` |
 | Cadrer une sélection et isoler un modèle | [Cadrage](../src/editor/viewport/selectionFrame.ts), [orbite](../src/editor/viewport/editorViewport.ts), [atelier](../src/editor/viewport/objectStage.ts) | `tests/placement.test.mjs`, `tests/browser/placement.spec.mjs` |
 | Placer le personnage ou piloter la caméra | [Navigation](../src/editor/navigation.ts), [vol libre](../src/editor/viewport/freeCamera.ts), [commandes](../src/ui/navigation.ts) | `tests/navigation.test.mjs`, `tests/browser/navigation.spec.mjs` |
+| Accélérer ou corriger la visée du pinceau | [Lancer de rayon](../src/sdf/surface.ts), [listes locales](../src/sdf/rayField.ts) | `tests/aiming.test.mjs` |
 | Ajouter un gadget | [Types et ports](../src/logic/logicTypes.ts), [simulation](../src/logic/logicEngine.ts), [panneau](../src/ui/logicPanel.ts), [validation](../src/io/sceneSchema.ts) | `tests/logic.test.mjs`, `tests/io.test.mjs` |
 | Faire évoluer les fichiers | [Schéma](../src/io/sceneSchema.ts), [migration](../src/io/sceneFile.ts), [tâches](../src/io/fileTasks.ts) | `tests/io.test.mjs`, `tests/fileWorker.test.mjs` |
 
@@ -38,6 +39,10 @@ Exécutez un test ciblé avec `node --experimental-strip-types --test tests/edit
 [La fiche de forme](../src/ui/sculptForm.ts) règle trois multiplicateurs locaux et une rotation. La taille globale reste le produit du rayon et de la réponse du périphérique. Le champ `fineAxes` est facultatif. Il permet aux empreintes fines d’utiliser les dimensions demandées tout en préservant le seuil historique des anciennes formes non uniformes. La distance signée, les collisions et le rayon de sélection utilisent le même repère local. Le cône et la pyramide ont une base à −0,85 et un sommet à +0,85 dans ce repère.
 
 [L’orientation du geste](../src/editor/tools/sculptPath.ts) suit la tangente sur Z. La torsion automatique intègre des degrés par mètre. Le réglage manuel ajoute un angle au même repère. Une coupure de surface termine la section courante. Le geste entier utilise une seule transaction. Le JSON reçoit les positions, échelles et quaternions de chaque empreinte. Aucun geste n’est rejoué à l’ouverture. Les [poignées](../src/editor/viewport/transformHandles.ts) appliquent les mêmes rotations et changements d’échelle aux tampons en attente et aux exemplaires placés. Un tampon peut encore être abandonné après le réglage.
+
+### Visée
+
+Après une modification de géométrie, [la première visée](../src/sdf/surface.ts) parcourt directement les formes. À partir de 128 formes, les rayons suivants remplissent des [listes locales](../src/sdf/rayField.ts) dans les cellules traversées. Chaque liste conserve les formes qui peuvent influencer la distance et la normale dans son voisinage. La limite du rayon tient compte de la fusion et de l’étirement des formes. Un trait en cours partage les listes de sa surface de départ. Le moteur appelle `reshaped()` après chaque ajout, remplacement ou restauration de géométrie. Les changements de matière, les déplacements et les animations d’un exemplaire préservent les listes dans le repère local du modèle.
 
 ## Modèles personnels et copies liées
 

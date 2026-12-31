@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { evaluateField, type CompiledPrimitive, type SdfSampleResult } from './field.ts';
 import { contactDistance } from './contact.ts';
+import { RayField } from './rayField.ts';
 import { fieldNormal, NORMAL_STEP } from './normal.ts';
+
+// For small scenes the cell lookup costs as much as a direct march.
+const MIN_INDEXED_SHAPES = 128;
 
 export interface RaycastHit {
   hit: boolean;
@@ -30,16 +34,40 @@ function raySlope(shapes: CompiledPrimitive[], dir: THREE.Vector3): number {
  * any splat buffers or resampling the scene. Compiled primitives are replaced on edit. */
 export class SdfSurface {
   protected compiled: CompiledPrimitive[];
+  private rays?: RayField;
+  private aimed = false;
+  private distance = (x: number, y: number, z: number) => this.evaluateDistance(x, y, z);
 
   constructor(compiled: CompiledPrimitive[] = []) {
     this.compiled = compiled;
   }
 
   snapshot(): SdfSurface {
-    return new SdfSurface(this.compiled.slice());
+    const surface = new SdfSurface(this.compiled.slice());
+    surface.rays = this.rays;
+    surface.aimed = this.aimed;
+    return surface;
   }
 
-  readonly distanceAt = (x: number, y: number, z: number) => this.evaluateDistance(x, y, z);
+  /** Geometry changes invalidate both picking lists and the relief samples
+   * cached by distance function. Material changes leave both valid. */
+  protected reshaped(): void {
+    this.rays = undefined;
+    this.aimed = false;
+    this.distance = (x, y, z) => this.evaluateDistance(x, y, z);
+  }
+
+  private rayField(): RayField | undefined {
+    if (this.compiled.length < MIN_INDEXED_SHAPES) return;
+    // A single tap after an edit should not have to build a spatial index.
+    if (!this.aimed) {
+      this.aimed = true;
+      return;
+    }
+    return this.rays ??= new RayField(this.compiled.slice());
+  }
+
+  get distanceAt() { return this.distance; }
 
   hasUniqueAnchor(id: string) {
     let found = false;
@@ -89,6 +117,10 @@ export class SdfSurface {
     let t = 0.05;
     let previous = 0;
     let nearby: CompiledPrimitive[] | undefined;
+    const field = this.rayField();
+    const exit = field?.exit(origin, direction, tolerance) ?? Infinity;
+    if (exit < t) return result;
+    const end = Math.min(maxDist, exit);
     for (let step = 0; step < 144; step++) {
       const px = origin.x + direction.x * t;
       const py = origin.y + direction.y * t;
@@ -98,10 +130,14 @@ export class SdfSurface {
       // using a slope computed from only the nearby shapes.
       const span = Math.max(previous * 8, tolerance * 2);
       if (step === 12) nearby = [];
-      const d = nearby ? evaluateField(this.compiled, px, py, pz, undefined, undefined, nearby, span)
-        : this.evaluateDistance(px, py, pz);
+      const shapes = field?.around(px, py, pz, nearby ? span : previous * .25) ?? this.compiled;
+      const d = nearby ? evaluateField(shapes, px, py, pz, undefined, undefined, nearby, span)
+        : evaluateField(shapes, px, py, pz);
       if (d < tolerance) {
-        const slope = fieldNormal(this.compiled, px, py, pz, result.normal, Math.min(NORMAL_STEP, tolerance * 2));
+        const epsilon = Math.min(NORMAL_STEP, tolerance * 2);
+        // On slow rays the slope list can also cover all four normal probes.
+        const probes = field && nearby && span >= epsilon * Math.sqrt(3) ? nearby : shapes;
+        const slope = fieldNormal(probes, px, py, pz, result.normal, epsilon);
         if (d <= 0 || d < tolerance * Math.max(.01, slope)) {
           result.hit = true;
           result.distance = t;
@@ -112,7 +148,7 @@ export class SdfSurface {
       const safe = nearby ? Math.min(span, d / raySlope(nearby, direction)) : d;
       t += Math.max(d * .88, safe * .88);
       previous = d;
-      if (t > maxDist) break;
+      if (t > end) break;
     }
     return result;
   }

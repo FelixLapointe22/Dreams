@@ -60,7 +60,6 @@ export class SdfEngine extends SdfSurface {
   private marks: readonly SurfaceStroke[] = [];
   private index = new Map<string, SurfaceStroke[]>();
   private edgeSettings?: EdgeSettings;
-  private distance = (x: number, y: number, z: number) => this.evaluateDistance(x, y, z);
   get surfaceStrokes() { return this.marks; }
   get edges() { return this.edgeSettings; }
   get surfaceEdits(): SurfaceEdits {
@@ -129,7 +128,7 @@ export class SdfEngine extends SdfSurface {
   }
 
   private makeBrick(key: string, projection: Projection) {
-    return new SurfaceBrick(projection, this.compiled, this.index.get(key), this.distance);
+    return new SurfaceBrick(projection, this.compiled, this.index.get(key), this.distanceAt);
   }
 
   private bins(stroke: SurfaceStroke, start = 0) {
@@ -193,7 +192,7 @@ export class SdfEngine extends SdfSurface {
       if (old && next && old.length === next.length && old.every((s, i) => s.samples.length === next[i].samples.length &&
         s.values === next[i].values && s.samples.every((sample, j) => sample === next[i].samples[j]))) continue;
       const data = changed || restoring ? undefined : brick.data.slice();
-      brick.shade(this.compiled, next, this.distance);
+      brick.shade(this.compiled, next, this.distanceAt);
       if (!data || !data.every((v, i) => v === brick.data[i])) changed = true;
     }
     if (!changed && !restoring && strokes.length >= before.length) {
@@ -270,7 +269,7 @@ export class SdfEngine extends SdfSurface {
       for (const [key, brick] of this.bricks) {
         for (const index of brick.sources) {
           if (!this.changedMaterials.has(index)) continue;
-          if (!this.outdated(brick)) brick.shade(this.compiled, this.index.get(key), this.distance);
+          if (!this.outdated(brick)) brick.shade(this.compiled, this.index.get(key), this.distanceAt);
           break;
         }
       }
@@ -316,7 +315,7 @@ export class SdfEngine extends SdfSurface {
       const cached = this.previous;
       this.rememberSurface();
       this.baseStep = step;
-      this.distance = (x, y, z) => this.evaluateDistance(x, y, z);
+      this.reshaped();
       this.reindex();
       this.density = density;
       const painted = this.pending ? [] : this.compiled;
@@ -331,7 +330,7 @@ export class SdfEngine extends SdfSurface {
         this.changedMaterials.clear();
         this.settle(cached.primitives);
         if (this.previous === cached) this.previous = undefined;
-        for (const [key, brick] of this.bricks) brick.shade(this.compiled, this.index.get(key), this.distance);
+        for (const [key, brick] of this.bricks) brick.shade(this.compiled, this.index.get(key), this.distanceAt);
       } else if (!this.updateTiles(painted)) {
         this.changedMaterials.clear();
         this.bricks.clear();
@@ -400,7 +399,7 @@ export class SdfEngine extends SdfSurface {
       this.primitives.push(copy);
       this.compiled.push(compilePrimitive(copy));
     }
-    this.distance = (x, y, z) => this.evaluateDistance(x, y, z);
+    this.reshaped();
     this.project(from);
   }
 
@@ -414,7 +413,7 @@ export class SdfEngine extends SdfSurface {
       this.primitives[from + i] = structuredClone(p);
       this.compiled[from + i] = compilePrimitive(p);
     }
-    this.distance = (x,y,z) => this.evaluateDistance(x,y,z);
+    this.reshaped();
     this.project(from, false, replaced);
   }
 
