@@ -80,7 +80,8 @@ export class ImagePipeline {
     if (!program) {
       program = new THREE.ShaderMaterial({
         uniforms: { ...this.uniforms, ...splats.finishLighting }, vertexShader: shaders.fullScreen,
-        fragmentShader: shaders[name], depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+        fragmentShader: shaders[name], blending: THREE.NoBlending,
+        depthTest: name === 'outputWithDepth', depthWrite: name === 'outputWithDepth', depthFunc: THREE.AlwaysDepth,
       });
       this.programs.set(name,program);
     }
@@ -114,7 +115,8 @@ export class ImagePipeline {
   }
 
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera,
-    splats: HybridSplatRenderer, helpers: THREE.Object3D[], options: SceneVisuals, lens?: Focus, diagnostic?: Diagnostic) {
+    splats: HybridSplatRenderer, helpers: THREE.Object3D[], options: SceneVisuals, lens?: Focus, diagnostic?: Diagnostic,
+    playMarkers = false) {
     this.used.clear();
     this.passes = this.bytes = 0;
     if (!this.failed) this.warning = '';
@@ -128,7 +130,7 @@ export class ImagePipeline {
     const g = v.grade;
     const graded = g && (g.exposure || g.temperature || g.highlights || g.contrast !== 1 || g.saturation !== 1);
     const linear = !!(graded || halo || depthOfField || u.volumeCount.value);
-    const needsSurface = !!(contact || depthOfField || u.volumeCount.value);
+    const needsSurface = !!(contact || depthOfField || u.volumeCount.value || (linear && playMarkers));
     splats.setReflectionVisibility(!lighting.uBounceOnly.value);
     if (!linear && !needsSurface) {
       this.release();
@@ -236,7 +238,10 @@ export class ImagePipeline {
       const grade = v.grade ?? neutralGrade;
       u.grade.value.set(grade.exposure,grade.temperature,grade.contrast,grade.saturation);
       u.highlights.value = grade.highlights;
-      this.draw(renderer,'output',splats,previous,image);
+      // A full-screen grade discards scene depth. Restore it for the
+      // native-resolution prizes and checkpoints, so the player and scenery
+      // can hide them. Editor tools still draw freely over the composition.
+      this.draw(renderer,playMarkers ? 'outputWithDepth' : 'output',splats,previous,image);
       restore();
       if (helpers.some(o => o.visible)) {
         renderer.autoClear = false;

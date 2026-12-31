@@ -125,7 +125,13 @@ export const output = common + /* glsl */ `
   uniform float highlights, bloom;
   uniform sampler2D glow;
   uniform bool sources;
+  #ifdef PLAY_DEPTH
+    uniform highp sampler2D depthMap;
+  #endif
   void main() {
+    #ifdef PLAY_DEPTH
+      gl_FragDepth = texture2D(depthMap, st).r;
+    #endif
     vec4 raw = texture2D(image,st);
     if (raw.a < 1.e-6) { gl_FragColor = vec4(0.); return; }
     vec3 c = raw.rgb / raw.a;
@@ -145,6 +151,8 @@ export const output = common + /* glsl */ `
     gl_FragColor.rgb *= raw.a;
   }
 `;
+
+export const outputWithDepth = '#define PLAY_DEPTH\n' + output;
 
 // Uniform intervals are exact, including overlapping volumes. Only edge
 // fading and scattering need quadrature between two ordered boundaries.

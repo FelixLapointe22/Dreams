@@ -175,7 +175,7 @@ export const DEPTH_VERTEX = /* glsl */ `
   void main() {
     ${SPLAT_FRAME}
     vLocal = position.xy;
-    vBrush = vec3(aAxisU.w, aAxisV.w, aCenter.w);
+    vBrush = vec3(aAxisU.w, aAxisV.w, abs(aCenter.w));
     vec3 world = aCenter.xyz + aAxisU.xyz * position.x + aAxisV.xyz * position.y;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     if (abs(aCenter.w) < 0.09) return;

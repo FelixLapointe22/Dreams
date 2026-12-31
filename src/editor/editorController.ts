@@ -809,7 +809,8 @@ export class DreamsEditorController {
     indirect.value = only;
     this.image.render(this.renderer, this.scene, this.camera, this.splats, [this.viewport.overlays.root, this.logic.root],
       only ? {} : options,
-      only || this.puppet.isPossessed ? undefined : this.viewport.focus, capture ? undefined : this.diagnostic);
+      only || this.puppet.isPossessed ? undefined : this.viewport.focus, capture ? undefined : this.diagnostic,
+      this.puppet.isPossessed && this.logic.hasWorldMarkers);
     indirect.value = false;
     if (!capture && this.imageWarning !== this.image.warning) {
       this.imageWarning = this.image.warning;

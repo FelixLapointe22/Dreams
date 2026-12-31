@@ -62,6 +62,8 @@ export class LogicEditor {
     };
   }
 
+  get hasWorldMarkers() { return this.markers.root.children.length > 0; }
+
   get selected() {
     return this.graph.gadgets.find(g => g.id === this.selectedId);
   }

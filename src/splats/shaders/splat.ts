@@ -162,6 +162,30 @@ export const VERTEX_SHADER = /* glsl */ `
       glowBoost = max(0.0, pulse) * 0.45 * amt;
     }
 
+    // Paint outside collision surfaces can still cross the boom. Fade
+    // those dabs along the sightline to the body in play, keeping the
+    // floor, editing, contacts, shadow atlas and geometry intact.
+    if (uPlay && uPlayer.w > .5 && !isOrthographic) {
+      vec3 eye = uCameraPos - (uPlayer.xyz + vec3(0., .52, 0.));
+      float span = max(.001, length(eye));
+      vec3 ray = eye / span;
+      vec3 delta = uCameraPos - center;
+      float d = dot(delta, ray);
+      float h = center.y - uPlayer.y + .81 * (abs(axisU.y) + abs(axisV.y));
+      if (d < span - .18 && h > .06) {
+        vec3 side = delta - d * ray;
+        float r = min(1.8, max(lenU, lenV)) * .96;
+        float inner = .20 + .21 * clamp(d / span, 0., 1.) + r;
+        float outer = inner + .23 + .6 * r;
+        float fade = 1. - smoothstep(inner * inner, outer * outer, dot(side, side));
+        fade *= smoothstep(.18, .39, span - d) * smoothstep(.06, .24, h);
+        opacityMul *= 1. - fade;
+        if (opacityMul < .012) {
+          gl_Position = vec4(0., 0., 2., 1.);
+          return;
+        }
+      }
+    }
     vec3 toCam = normalize(uCameraPos - center);
     float facing = dot(surfNormal, toCam);
     float ndotv = abs(facing);
