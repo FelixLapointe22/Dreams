@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openFixture, download, exportProject, openFiles } from './project.mjs';
+import { download, exportProject, openFiles, openFixture, openSettings } from './project.mjs';
 
 // Exercise the production bundle through its public controls, including workers and IndexedDB.
 test.beforeEach(async ({ page }) => {
@@ -168,7 +168,7 @@ test('holding the brush with tiny pointer movements creates a single dab', async
 
 test('tint and animation change the surface without consuming extra scene space', async ({ page }) => {
   const scene = await exportProject(page);
-  await page.locator('#settings-btn').click();
+  await openSettings(page);
   await page.locator('#thermometer-hud summary').click();
   const count = page.locator('#stat-splats');
   // Wait for the actual fixture. The previous empty studio also has a

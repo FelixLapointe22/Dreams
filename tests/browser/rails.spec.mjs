@@ -1,3 +1,4 @@
+import { useTablet, openSettings } from './project.mjs';
 import { test, expect } from '@playwright/test';
 import { observeView, view, viewReady } from './view.mjs';
 
@@ -5,7 +6,7 @@ test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 test.beforeEach(async ({ page }) => {
   await observeView(page);
   await page.goto('/?scene=scene-vierge');
-  await page.locator('#quick-pencil').tap();
+  await useTablet(page);
   await expect(page.locator('#fold-palette')).toBeVisible();
 });
 test.afterEach(async ({ page }) => expect(await page.pageErrors()).toEqual([]));
@@ -84,7 +85,7 @@ test('brush rails follow the grip in both layouts and never move the camera or s
   const pressure = control(page, 'pressure');
   for (const right of [false, true]) {
     if (right) {
-      await page.locator('#settings-btn').tap();
+      await openSettings(page);
       await page.locator('[data-side=right]').tap();
       await page.locator('#close-sheet').tap();
       await page.setViewportSize({ width: 834, height: 1194 });

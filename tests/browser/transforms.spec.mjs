@@ -1,6 +1,5 @@
-import { selectObject } from './project.mjs';
 import { test, expect } from '@playwright/test';
-import { openFixture, exportProject, openFiles } from './project.mjs';
+import { exportProject, openFiles, openFixture, selectObject } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 

@@ -3,6 +3,22 @@ import { sculptedStudio } from '../fixtures/sculptedStudio.mjs';
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
+export async function openSettings(page) {
+  await page.locator('#settings-btn').click();
+  await page.locator('#all-settings').click();
+}
+
+export async function useTablet(page) {
+  await openSettings(page);
+  await page.locator('[data-workspace=tablet]').tap();
+  await page.locator('#close-sheet').tap();
+}
+
+export async function openGallery(page) {
+  await page.locator('#project-btn').click();
+  await page.locator('#files-btn').click();
+}
+
 export async function selectObject(page, id, panel = 'assembly') {
   const multi = page.locator('#asm-tool-multi');
   if (await multi.getAttribute('aria-pressed') === 'true') await multi.tap();

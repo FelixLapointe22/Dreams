@@ -42,7 +42,6 @@ function bindCamera(editor: DreamsEditorController): () => void {
   }
   const profiles = buttons('[data-workspace]');
   const pen = buttons('[data-pen]');
-  const quick = byId('quick-pencil');
   const sensitivity = bindSlider('sensitivity', () => interaction.sensitivity, value => {
     interaction.sensitivity = value;
     remember();
@@ -55,10 +54,6 @@ function bindCamera(editor: DreamsEditorController): () => void {
   for (const button of profiles) {
     button.onclick = () => chooseProfile(button.dataset.workspace === 'tablet' ? 'tablet' : 'classic');
   }
-  quick.onclick = () => {
-    chooseProfile('tablet');
-    editor.hint('Tablette · Le Pencil crée, un doigt tourne la vue.');
-  };
   for (const button of pen) button.onclick = () => {
     interaction.constantRadius = button.dataset.pen === 'fixed';
     editor.refreshUi();
@@ -123,11 +118,10 @@ function bindCamera(editor: DreamsEditorController): () => void {
     byId('app').classList.toggle('tablet', tablet);
     byId('touch-mode').hidden = editor.puppet.isPossessed || !tablet && (!interaction.hasTouch ||
       (interaction.touchProfile === 'auto' && interaction.hasPen));
-    quick.hidden = tablet;
     for (const button of profiles) pressed(button, button.dataset.workspace === interaction.profile);
     for (const button of pen) pressed(button, (button.dataset.pen === 'fixed') === constantRadius);
     byId('profile-hint').textContent = tablet
-      ? 'Le Pencil crée. Choisissez Vue pour naviguer au doigt ou Créer pour dessiner sans stylet.'
+      ? 'Le Pencil crée. Choisissez Naviguer pour déplacer la caméra ou Créer pour dessiner au doigt.'
       : 'Souris, clavier et stylet. Les gestes tactiles restent disponibles.';
     byId('pen-sensitivity').hidden = constantRadius;
     byId('pen-tip').textContent = constantRadius

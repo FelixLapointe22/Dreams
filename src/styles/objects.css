@@ -243,6 +243,8 @@
 .grouping #palette button[aria-expanded=true]::after { right: 0; }
 .right-handed.grouping #palette button[aria-expanded=true]::after { left: 0; right: auto; }
 #studio-topbar #object-identity {
+  display: flex;
+  align-items: center;
   width: clamp(204px, 20vw, 268px);
   padding: 0 12px 0 6px;
   gap: 2px;
@@ -271,7 +273,7 @@
   box-shadow: var(--shadow-panel);
 }
 #finish-object-btn svg { width: 17px; }
-#studio-topbar #cancel-object-btn { width: 44px; height: 40px; }
+#studio-topbar #cancel-object-btn { width: 44px; }
 .object-workshop .cluster:last-child { gap: 9px; }
 #app.grouping #viewport-container canvas { cursor: pointer; }
 #studio-sidebar[data-page=library] { --width: 340px; }
@@ -401,8 +403,18 @@
   .object-workshop .cluster, .object-workshop .cluster:last-child { gap: 5px; }
 }
 @media (max-width: 450px) {
-  .object-workshop #studio-topbar #history { position: absolute; top: 52px; left: 0; }
-  .object-workshop #studio-topbar #touch-mode { left: auto; right: 0; transform: none; }
+  .object-workshop #studio-topbar #history {
+    position: absolute;
+    top: 52px;
+    left: 0;
+    border-radius: 23px;
+    background: var(--panel);
+    box-shadow: var(--shadow-panel);
+  }
+  .object-workshop #history::before { display: none; }
+  .object-workshop #finger-label svg { display: none; }
+  .object-workshop #studio-topbar #touch-mode { left: auto; right: 0; transform: none; font-size: 12px; }
+  .object-workshop #finger-label { font-size: 11px; padding-inline: 2px; }
   .object-workshop #touch-mode [data-finger] { padding-inline: 7px; min-width: 44px; }
   #studio-topbar #object-identity { width: min(100vw - var(--left) - var(--right) - 190px, 168px); }
   .object-entry > label { gap: 6px; font-size: 13px; }

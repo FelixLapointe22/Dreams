@@ -1,10 +1,9 @@
-import { selectObject } from './project.mjs';
 import { test, expect } from '@playwright/test';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { bridgeScene, onRamp } from '../bridges.mjs';
 import { SceneProject } from '../../src/editor/sceneProject.ts';
 import { serializeScene } from '../../src/io/sceneFile.ts';
-import { openFixture, download, exportProject, openFiles } from './project.mjs';
+import { download, exportProject, openFiles, openFixture, openSettings, selectObject } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 async function shot(page, info, name) {
@@ -63,7 +62,7 @@ test('touch placement shows the exact snapped point before confirming, even with
   }
   await shot(page, info, 'pas');
   await page.locator('#close-sheet').tap();
-  await page.locator('#settings-btn').tap();
+  await openSettings(page);
   await page.locator('#guide-menu summary').tap();
   await expect(page.locator('#guide-grid-btn')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#guide-magnet-btn')).toHaveAttribute('aria-pressed', 'true');
@@ -208,7 +207,7 @@ test('changing selection offers framing again for groups and for ungrouped shape
   await expect(quick).toHaveAccessibleName('Vue précédente');
   expect(await exportProject(page)).toEqual(before);
   await openBridges(page);
-  await page.locator('#settings-btn').tap();
+  await openSettings(page);
   await expect(page.locator('#frame-actions [data-frame=previous]')).not.toBeVisible();
   await expect(page.locator('#undo-btn')).toBeDisabled();
 });
@@ -221,7 +220,7 @@ test('the three levels of workshop context are view-only and leave the orbit and
   await page.locator('#frame-quick').tap();
   await page.locator('#edit-object-btn').tap();
   await expect(page.locator('#finish-object-btn')).toBeVisible();
-  await page.locator('#settings-btn').tap();
+  await openSettings(page);
   await expect(page.locator('[data-backdrop=dim]')).toHaveAttribute('aria-pressed', 'true');
   for (const level of ['visible', 'hidden', 'dim']) {
     await page.locator('[data-backdrop=' + level + ']').tap();
@@ -232,7 +231,7 @@ test('the three levels of workshop context are view-only and leave the orbit and
   await page.locator('#close-sheet').tap();
   await page.locator('#cancel-object-btn').tap();
   await expect(page.locator('#frame-quick')).toHaveAccessibleName('Vue précédente');
-  await page.locator('#settings-btn').tap();
+  await openSettings(page);
   await expect(page.locator('#workshop-backdrop')).toBeHidden();
   await page.locator('#frame-actions [data-frame=previous]').tap();
   await expect(page.locator('#studio-sidebar')).toBeHidden();

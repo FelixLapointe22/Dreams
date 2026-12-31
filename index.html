@@ -58,38 +58,31 @@
       </main>
 
       <header id="studio-topbar" aria-label="Commandes de l’atelier">
-        <div class="cluster" id="project-actions">
-          <button id="project-btn" aria-describedby="project-state" data-sheet="project" class="floating" aria-expanded="false" aria-controls="studio-sidebar" aria-label="Projet · Atelier vide">
+        <div class="floating" id="project-actions">
+          <button id="project-btn" data-sheet="project" aria-expanded="false" aria-controls="studio-sidebar" aria-label="Projet · Atelier vide">
             <svg class="comet" viewBox="0 0 34 34" aria-hidden="true"><use href="#gallery-comet"/></svg>
             <span>Atelier vide</span><svg aria-hidden="true"><use href="#chevron"/></svg>
           </button>
-          <label id="object-identity" class="floating" hidden>
+          <label id="object-identity" hidden>
             <i aria-hidden="true"></i>
             <input id="object-name" type="text" autocomplete="off" aria-label="Nom de l’objet" maxlength="60" placeholder="Nom de l’objet" />
             <svg aria-hidden="true"><use href="#crayon"/></svg>
           </label>
-          <div class="floating" id="history" role="group" aria-label="Historique">
+          <div id="history" role="group" aria-label="Historique">
             <button id="undo-btn" aria-label="Annuler" title="Annuler" disabled><svg aria-hidden="true"><use href="#retour"/></svg></button>
             <button id="redo-btn" aria-label="Rétablir" title="Rétablir" disabled><svg aria-hidden="true" style="transform:scaleX(-1)"><use href="#retour"/></svg></button>
           </div>
         </div>
-        <div id="touch-mode" class="floating" role="group" aria-label="Un doigt" hidden>
+        <div id="touch-mode" class="floating" role="group" aria-labelledby="finger-label" hidden>
+          <span id="finger-label">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8a5 5 0 1 1 10 0M8 14V7a2 2 0 0 1 4 0v5-1a1.6 1.6 0 0 1 3.2 0v1a1.6 1.6 0 0 1 3.2 0v1a1.5 1.5 0 0 1 3 .2v4a5 5 0 0 1-5 5H13a6 6 0 0 1-4.3-1.8L4 15.5a1.8 1.8 0 0 1 2.5-2.6L8 14Z"/></svg>
+            Au doigt
+          </span>
           <button data-finger="draw">Créer</button>
-          <button data-finger="view">Vue</button>
-          <button id="tablet-reset" aria-label="Recentrer la vue" title="Recentrer la vue" hidden><svg aria-hidden="true"><use href="#cadrer"/></svg></button>
-          <button id="tablet-files" aria-label="Galerie" aria-haspopup="dialog" aria-controls="files-dialog" title="Ouvrir la galerie" hidden><svg aria-hidden="true"><use href="#dossier"/></svg></button>
-          <button id="quick-pencil" aria-label="Activer le profil Tablette" title="Profil Tablette · Le Pencil crée, le doigt déplace la vue"><svg aria-hidden="true"><use href="#crayon"/></svg><span>Tablette</span></button>
+          <button data-finger="view">Naviguer</button>
         </div>
         <div class="cluster">
-          <div id="nav-quick" class="floating" role="group" aria-label="Exploration">
-            <button id="fly-btn" data-nav="flight" title="Vol libre (F)" aria-label="Vol libre" aria-keyshortcuts="F">
-              <svg aria-hidden="true"><use href="#vol"/></svg><span>Vol libre</span>
-            </button>
-            <button id="spawn-btn" data-nav="spawn" title="Placer le personnage (P)" aria-label="Point de départ" aria-keyshortcuts="P">
-              <svg aria-hidden="true"><use href="#placer"/></svg><span>Départ</span>
-            </button>
-          </div>
-          <button id="settings-btn" data-sheet="settings" class="floating" aria-controls="studio-sidebar" aria-expanded="false" aria-label="Réglages de l’atelier" title="Réglages de l’atelier">
+          <button id="settings-btn" data-sheet="quickSettings" class="floating" aria-controls="studio-sidebar" aria-expanded="false" aria-label="Réglages rapides" title="Réglages rapides">
             <svg aria-hidden="true"><use href="#curseurs"/></svg>
           </button>
           <button id="possess-play-btn" class="floating" title="Jouer dans la scène">
@@ -323,20 +316,23 @@
           <button id="close-sheet" aria-label="Fermer la fiche"><svg aria-hidden="true"><use href="#croix"/></svg></button>
         </header>
         <div id="sheet-body">
-          <div data-pages="project" class="stack">
+          <div data-pages="project" class="command-menu">
             <p id="project-state" role="status"></p>
-            <button id="files-btn" class="row" aria-haspopup="dialog" aria-controls="files-dialog"><svg aria-hidden="true"><use href="#dossier"/></svg>Ouvrir la galerie</button>
-            <div class="segments">
-              <button id="project-save">Enregistrer</button>
-              <button id="project-remix">Créer un remix</button>
-            </div>
-            <div class="segments">
-              <button id="project-import">Importer</button>
-              <button id="project-export">Exporter</button>
-            </div>
-            <label class="field">Scènes de départ<select id="preset-select"></select></label>
-            <p id="preset-description"></p>
-            <button id="reload-preset" class="row"><svg aria-hidden="true"><use href="#retour"/></svg>Recharger la scène de départ</button>
+            <button id="project-new"><svg aria-hidden="true"><use href="#plus"/></svg>Nouveau projet</button>
+            <button id="files-btn" aria-haspopup="dialog" aria-controls="files-dialog"><svg aria-hidden="true"><use href="#dossier"/></svg>Ouvrir la galerie</button>
+            <hr />
+            <button id="project-save"><svg aria-hidden="true"><use href="#enregistrer"/></svg>Enregistrer</button>
+            <button id="project-remix"><svg aria-hidden="true"><use href="#dupliquer"/></svg>Créer un remix</button>
+            <hr />
+            <button id="project-import"><svg aria-hidden="true"><use href="#importer"/></svg>Importer</button>
+            <button id="project-export"><svg aria-hidden="true"><use href="#exporter"/></svg>Exporter</button>
+          </div>
+          <div data-pages="quickSettings" class="command-menu">
+            <button id="quick-reset"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/></svg>Recentrer la vue</button>
+            <button id="fly-btn" data-nav="flight" aria-keyshortcuts="F"><svg aria-hidden="true"><use href="#vol"/></svg>Vol libre<kbd aria-hidden="true">F</kbd></button>
+            <button id="spawn-btn" data-nav="spawn" aria-keyshortcuts="P"><svg aria-hidden="true"><use href="#placer"/></svg>Point de départ<kbd aria-hidden="true">P</kbd></button>
+            <hr />
+            <button id="all-settings" data-sheet="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 2h4l.6 2.5 1.8.8L19 4l2 3-1.5 2 .5 1 2 1v3l-2 .6-.7 1.8 1.2 2.2-2.6 2.4-2.2-1.4-1.6.6-.6 2H10l-.7-2.4-1.8-.6-2.1 1.2-2.6-2.6 1.4-2-.7-1.8L1.5 13v-3l2.4-.7.8-1.6-1.2-2.1 2.8-2.2 2 1.4 1.3-.5z"/><circle cx="12" cy="12" r="3.5"/></svg>Tous les réglages<svg aria-hidden="true"><use href="#chevron"/></svg></button>
           </div>
           <div data-pages="settings" class="stack">
             <button id="toggle-sidebar-btn" data-sheet="tool" class="row"><svg aria-hidden="true"><use href="#curseurs"/></svg>Réglages de l’outil</button>
@@ -360,10 +356,6 @@
               </div>
               <p id="profile-hint"></p>
             </div>
-            <div class="segments" id="nav-settings">
-              <button data-nav="flight"><svg aria-hidden="true"><use href="#vol"/></svg>Vol libre</button>
-              <button data-nav="spawn"><svg aria-hidden="true"><use href="#placer"/></svg>Point de départ</button>
-            </div>
             <div class="segments frame-actions" id="frame-actions" hidden>
               <button data-frame="selection" aria-label="Cadrer la sélection" title="Cadrer la sélection (C)" aria-keyshortcuts="C"><svg aria-hidden="true"><use href="#cadrer"/></svg>Cadrer</button>
               <button data-frame="previous" title="Vue précédente (Maj + C)" aria-keyshortcuts="Shift+C"><svg aria-hidden="true"><use href="#retour"/></svg>Vue précédente</button>
@@ -386,7 +378,7 @@
                   <select id="touch-profile">
                     <option value="auto">Automatique</option>
                     <option value="draw">Créer au doigt</option>
-                    <option value="view">Pencil et caméra</option>
+                    <option value="view">Naviguer au doigt</option>
                   </select>
                 </label>
                 <div class="field" id="pen-settings">Réponse du Pencil
@@ -400,7 +392,7 @@
                   </label>
                   <p id="pen-tip">La pression règle le relief sur la surface et la taille dans le vide.</p>
                 </div>
-                <label class="check"><input type="checkbox" id="pan-finger" /> En Vue, déplacer avec un doigt</label>
+                <label class="check"><input type="checkbox" id="pan-finger" /> En mode Naviguer, déplacer avec un doigt</label>
                 <label class="check"><input type="checkbox" id="offset-aim" /> Décaler la visée au doigt</label>
                 <label class="check"><input type="checkbox" id="confirm-placement" /> Confirmer chaque pose</label>
                 <button id="toggle-cursor" class="row"><svg aria-hidden="true"><use href="#zone"/></svg><span>Masquer l’empreinte</span></button>
@@ -496,7 +488,7 @@
               <summary>Aide et raccourcis</summary>
               <div>
                 <p>Retouchez le mode actif ou maintenez son icône pour ouvrir ses réglages. Touchez le décor pour fermer une fiche.</p>
-                <p>Tablette · En Vue, un doigt tourne la caméra. Pincez à deux doigts pour zoomer ou glissez-les pour recadrer. Pour dessiner au doigt, touchez Créer.</p>
+                <p>Tablette · En mode Naviguer, un doigt tourne la caméra. Pincez à deux doigts pour zoomer ou glissez-les pour recadrer. Pour dessiner au doigt, touchez Créer.</p>
                 <p>Le Pencil garde la priorité jusqu’au lever. Relâchez les doigts avant de reprendre la navigation. Dans Modeler, la pression règle le relief sur la surface et la taille dans le vide. Dans Caméra et gestes, choisissez Fixe ou réglez la sensibilité à la pression.</p>
                 <p>Modeler · Touchez la miniature puis Régler la forme pour aplatir, étirer ou incliner le tampon. Choisissez Ruban pour régler la torsion par mètre.</p>
                 <p>Logique · Choisissez Horizontal ou Vue pour glisser un gadget. En mode Tester, posez la sonde au Pencil et levez la pointe pour la laisser sur place.</p>
@@ -505,7 +497,7 @@
                 <p>Manette en édition · Stick droit pour tourner, stick gauche pour déplacer la vue, R2 pour rapprocher et L2 pour éloigner. En vol libre, le stick gauche avance, R2 monte et L2 descend. Sur iPad, touchez la scène puis appuyez sur un bouton. Relâchez les sticks en changeant de mode.</p>
                 <p>P · Placez le personnage sur une surface ou dans les airs, puis validez le départ. En jeu, R revient au départ ou au dernier relais.</p>
                 <p>F · En vol libre, glissez pour regarder et utilisez le manche, les flèches ou ZQSD / WASD pour avancer. E et C changent l’altitude. Maj accélère. F ou Échap garde le cadrage.</p>
-                <p>Objets → Plusieurs · Touchez une pièce pour l’ajouter ou la retirer, puis glissez une pièce cochée pour déplacer la sélection. Maj + clic modifie la sélection. ⌘ ou Ctrl + A sélectionne tous les objets.</p>
+                <p>Objets → Sélection multiple · Touchez une pièce pour l’ajouter ou la retirer, puis glissez une pièce cochée pour déplacer la sélection. Maj + clic modifie la sélection. ⌘ ou Ctrl + A sélectionne tous les objets.</p>
                 <p>Glissez les poignées pour tourner ou redimensionner la sélection. Touchez une poignée pour les valeurs précises. Dans un groupe, Entrer permet de modifier les pièces. Sortir revient au groupe entier.</p>
                 <p>Objets · ⌘ ou Ctrl avec D pour dupliquer, G pour grouper, Maj et G pour dissocier.</p>
                 <p>1 à 6 · Outils<br />X · Ajouter ou creuser<br />T · Tampon ou en continu<br />R ou Maj + R · Tordre un ruban en continu<br />M · Miroir &nbsp; K · Rosace<br />S · Surface &nbsp; G · Grille &nbsp; A · Aimanter<br />C · Cadrer la sélection<br />Maj + C · Vue précédente<br />Espace · Pause<br />Maj et glisser · Plan de vue</p>

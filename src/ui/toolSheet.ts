@@ -6,7 +6,7 @@ const titles = {
   sculpt: 'Modeler', paint: 'Peindre', coat: 'Teinter', effects: 'Animer',
   assembly: 'Objets', logic: 'Logique', shape: 'Forme', form: 'Régler la forme', profile: 'Texture',
   color: 'Couleur', movement: 'Mouvement', intensity: 'Effets', catalog: 'Ajouter', tree: 'Objets', move: 'Déplacer',
-  lights: 'Lumières', gadget: 'Gadgets', radius: 'Rayon du pinceau', pressure: 'Pression de sculpture', settings: 'Réglages de l’atelier', project: 'Projet',
+  lights: 'Lumières', gadget: 'Gadgets', radius: 'Rayon du pinceau', pressure: 'Pression de sculpture', quickSettings: 'Réglages rapides', settings: 'Réglages de l’atelier', project: 'Projet',
   library: 'Mes objets', parts: 'Formes et peinture',
   transform: 'Transformer', collective: 'Transformer ensemble',
 };
@@ -39,10 +39,15 @@ export class ToolSheet {
     this.closeButton.onclick = () => this.close(true);
     for (const button of this.triggers) {
       button.setAttribute('aria-controls', this.root.id);
-      button.onclick = () => {
+      button.onclick = event => {
         const page = button.dataset.sheet === 'tool' ? editor.brush.mode : button.dataset.sheet as Page;
-        if (page === this.page) this.close(true);
-        else this.open(page, button);
+        if (page === this.page || page === 'quickSettings' && this.page === 'settings') this.close(true);
+        else {
+          this.open(page, button);
+          if (event.detail === 0 && (page === 'project' || page === 'quickSettings')) {
+            this.body.querySelector<HTMLButtonElement>('.command-menu:not([hidden]) button:enabled:not([hidden])')?.focus();
+          }
+        }
       };
     }
     for (const tab of this.tabs) this.bindMode(tab);
@@ -65,7 +70,7 @@ export class ToolSheet {
     this.body.addEventListener('click', event => {
       const button = event.composedPath().find(node => node instanceof HTMLButtonElement);
       if (!button) return;
-      if (button.id === 'asm-tool-stamp' || button.id === 'reset-view-btn' || button.dataset.gadget === 'light' || button.matches('[data-frame], [data-density]') ||
+      if (button.id === 'asm-tool-stamp' || button.dataset.gadget === 'light' || button.matches('[data-frame], [data-density]') ||
           (this.root.classList.contains('quick') && button.matches('.prim-btn, [data-profile-id], [data-effect-id], [data-bp-id], [data-gadget]'))) {
         this.close(true);
       }
@@ -129,7 +134,7 @@ export class ToolSheet {
   private updateTriggers(): void {
     for (const trigger of [...this.tabs, ...this.triggers]) {
       const page = trigger.dataset.sheet === 'tool' ? this.mode : trigger.dataset.mode ?? trigger.dataset.sheet;
-      trigger.setAttribute('aria-expanded', String(this.page === page));
+      trigger.setAttribute('aria-expanded', String(this.page === page || page === 'quickSettings' && this.page === 'settings'));
     }
   }
 
@@ -150,11 +155,15 @@ export class ToolSheet {
     if (page === 'collective' && this.editor.assembly.selection.ids.size < 2) return;
     if (this.page && page !== this.page) this.leavePage();
     this.restoreSections();
-    const top = page === 'project' || page === 'settings';
+    const top = page === 'project' || page === 'settings' || page === 'quickSettings';
     const tool = page === this.editor.brush.mode;
-    this.opener = this.root.contains(opener) ? byId('mode-' + this.mode + '-btn') : opener;
+    this.opener = page === 'settings' ? byId('settings-btn') : this.root.contains(opener) ? byId('mode-' + this.mode + '-btn') : opener;
     this.page = page;
     this.title.textContent = page === 'project' ? this.editor.projectName : titles[page];
+    if (page === 'project') {
+      const name = opener.querySelector('span')!;
+      this.root.classList.toggle('truncated', name.scrollWidth > name.clientWidth);
+    }
     this.root.dataset.page = page;
     this.root.classList.toggle('top', top);
     this.root.classList.toggle('quick', !top && !tool);
@@ -172,7 +181,8 @@ export class ToolSheet {
     this.updateTriggers();
     if (page !== 'tree') this.body.scrollTop = 0;
     this.editor.refreshUi();
-    this.closeButton.focus({ preventScroll: true });
+    const focus = page === 'project' ? byId('project-new') : this.closeButton;
+    focus.focus({ preventScroll: true });
   }
 
   private leavePage(): void {

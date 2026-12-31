@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { densityFixture } from '../performance/fixtures.mjs';
-import { openFixture, exportProject } from './project.mjs';
+import { exportProject, openFixture, openSettings } from './project.mjs';
 
 test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true });
 test.afterEach(async ({ page }) => expect((await page.pageErrors()).map(e => e.message)).toEqual([]));
@@ -137,7 +137,7 @@ test('the pyramid opens, plays and exposes the nested mask without editing the p
   await tap(page, '#close-sheet');
   await expect(page.locator('[data-frame=quick]:visible')).toHaveText('Cadrer');
   await tap(page, '[data-frame=quick]:visible');
-  await tap(page, '#settings-btn');
+  await openSettings(page);
   await expect(page.locator('[data-backdrop=hidden]')).toHaveAttribute('aria-pressed', 'true');
   await tap(page, '#close-sheet');
   await expect(page.locator('#scope-exit-btn')).toBeVisible();
@@ -169,7 +169,7 @@ test('a million-point document survives play, a saved gallery reload and a new s
     };
   });
   await openFixture(page, JSON.parse(densityFixture(1_000_000).buffer));
-  await tap(page, '#settings-btn');
+  await openSettings(page);
   await tap(page, '#thermometer-hud summary');
   await page.locator('#show-stats').check();
   await tap(page, '#close-sheet');

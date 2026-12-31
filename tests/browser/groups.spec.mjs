@@ -1,7 +1,6 @@
-import { selectObject } from './project.mjs';
 import { test, expect } from '@playwright/test';
 import { Vector3 } from 'three';
-import { openFixture, download, exportProject, openFiles } from './project.mjs';
+import { download, exportProject, openFiles, openFixture, selectObject } from './project.mjs';
 import { rotationQuaternion } from '../../src/editor/instanceRotation.ts';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });

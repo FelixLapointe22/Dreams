@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   await openFixture(page);
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
   await page.locator('#project-btn').tap();
-  await page.locator('#preset-select').selectOption('scene-vierge');
+  await page.locator('#project-new').click();
   await expect(page.locator('#project-btn')).toHaveAccessibleName(/vide/);
 });
 

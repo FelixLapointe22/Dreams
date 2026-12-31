@@ -1,7 +1,6 @@
-import { selectObject } from './project.mjs';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { openFixture, download, exportProject, openFiles, loadSculptedStudio } from './project.mjs';
+import { download, exportProject, loadSculptedStudio, openFiles, openFixture, openSettings, selectObject, useTablet } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 
@@ -25,8 +24,8 @@ test('iPad shell matches the planche and reflows without clipping or collisions'
   const dock = page.locator('#editor-mode-nav');
   const rail = page.locator('#palette');
   const targets = [
-    ['#project-btn', 32, 29, 200, 36], ['#history', 244, 29, 88, 36],
-    ['#settings-btn', 998, 27, 44, 40], ['#possess-play-btn', 1058, 29, 104, 36],
+    ['#project-btn', 32, 27, 200, 44], ['#history', 232, 27, 88, 44],
+    ['#settings-btn', 998, 27, 44, 44], ['#possess-play-btn', 1058, 27, 104, 44],
     ['#editor-mode-nav', 341, 729, 512, 68], ['#palette', 34, 136, 54, 512],
     ['#detail-brush', 34, 312, 54, 44], ['#rail-radius', 34, 360, 54, 78], ['#rail-pressure', 34, 482, 54, 78],
   ];
@@ -39,7 +38,7 @@ test('iPad shell matches the planche and reflows without clipping or collisions'
   }
   await page.mouse.move(721, 416);
   await page.screenshot({ path: info.outputPath('atelier-paysage.png'), animations: 'disabled' });
-  await page.locator('#settings-btn').tap();
+  await openSettings(page);
   await page.locator('[data-side=right]').tap();
   await closeSheet(page);
   await expect(rail).toHaveCSS('right', '34px');
@@ -165,7 +164,7 @@ test('the 1× workbench exports finer sculpture, with the old grid at 0.40× and
 
 test('sky and precision are undoable. Guides, mixer, pigment and tool settings are not edits', async ({ page }) => {
   const original = await exportProject(page);
-  await page.locator('#settings-btn').tap();
+  await openSettings(page);
   await page.locator('#guide-menu summary').tap();
   await page.locator('#guide-mirror-btn').tap();
   await page.locator('#guide-kaleido-btn').tap();
@@ -543,7 +542,7 @@ test('the gadget palette adds a timer, wires a destination, tests and records a 
   await page.locator('#logic-record-btn').tap();
   await expect(page.locator('#project-btn')).toBeDisabled();
   await expect(mode(page, 'paint')).toBeDisabled();
-  await page.locator('#settings-btn').tap();
+  await openSettings(page);
   await page.locator('#toggle-atmo-btn').tap();
   await page.locator('[data-theme=dawn]').tap();
   await closeSheet(page);
@@ -557,7 +556,7 @@ test('the gadget palette adds a timer, wires a destination, tests and records a 
 
 test('play supports simultaneous joystick, camera and jump, pause, respawn and return', { tag: '@cdp' }, async ({ page }, info) => {
   const before = await exportProject(page);
-  await page.locator('#quick-pencil').tap();
+  await useTablet(page);
   await page.locator('#possess-play-btn').tap();
   await expect(page.locator('#editor-mode-nav')).toBeHidden();
   await expect(page.locator('#palette')).toBeHidden();
@@ -589,13 +588,14 @@ test('play supports simultaneous joystick, camera and jump, pause, respawn and r
 test('changing demos offers cancel, save and discard, with a recoverable local copy', async ({ page }) => {
   await page.touchscreen.tap(...clayPoint);
   const edited = await exportProject(page);
-  const preset = page.locator('#preset-select');
+  const start = page.locator('#project-new');
   const decision = page.locator('#decision-dialog');
   await page.locator('#project-btn').tap();
-  await preset.selectOption('scene-vierge');
+  await start.tap();
   await decision.getByText('Annuler').tap();
-  await expect(preset).toHaveValue('');
-  await preset.selectOption('scene-vierge');
+  await expect(page.locator('#undo-btn')).toBeEnabled();
+  await page.locator('#project-btn').tap();
+  await start.tap();
   await decision.getByText('Enregistrer et continuer').tap();
   await expect(page.locator('#project-btn')).toHaveAccessibleName(/vide/);
   await openFiles(page);
@@ -606,7 +606,7 @@ test('changing demos offers cancel, save and discard, with a recoverable local c
   expect(await exportProject(page)).toEqual(edited);
   await page.touchscreen.tap(...clayPoint);
   await page.locator('#project-btn').tap();
-  await preset.selectOption('scene-vierge');
+  await start.tap();
   await decision.getByText('Continuer sans enregistrer').tap();
   await openFiles(page);
   await row.locator('.more-card').tap();
@@ -640,8 +640,10 @@ test('the Pencil owns its stroke while a palm and the size slider are active', {
   await pen('Moved', 664);
   await pen('Released', 664);
   await expect(page.locator('#touch-mode')).toBeHidden();
+  await page.locator('#settings-btn').tap();
   await expect(page.locator('#spawn-btn')).toBeEnabled();
   await expect(page.locator('#fly-btn')).toBeEnabled();
+  await page.locator('#settings-btn').tap();
   const drawing = await exportProject(page);
   const dabs = drawing.sculptEdits.slice(original.sculptEdits.length);
   expect(dabs.length).toBeGreaterThanOrEqual(2);
@@ -655,7 +657,7 @@ test('the Pencil owns its stroke while a palm and the size slider are active', {
   await touch('Move', [705, 425]);
   await touch('End');
   expect(await exportProject(page)).toEqual(original);
-  await page.locator('#settings-btn').tap();
+  await openSettings(page);
   await page.locator('#camera-settings summary').tap();
   await page.locator('[data-pen=fixed]').tap();
   await page.locator('#reset-view-btn').tap();
@@ -676,7 +678,7 @@ test('an orientation change drops a provisional stroke and keyboard navigation w
   await touch('End');
   await expect(page.locator('#undo-btn')).toBeDisabled();
   expect(await exportProject(page)).toEqual(original);
-  await page.locator('#settings-btn').click();
+  await openSettings(page);
   await expect(page.locator('#close-sheet')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.locator('#toggle-sidebar-btn')).toBeFocused();
@@ -918,7 +920,7 @@ test('an imported copy cannot replace a local project silently, and deleted loca
   await expect(page.locator('#file-status')).toContainText('reste à enregistrer');
   await page.locator('#close-files').click();
   await page.locator('#project-btn').click();
-  await page.locator('#preset-select').selectOption('scene-vierge');
+  await page.locator('#project-new').click();
   await modal.getByText('Enregistrer et continuer').click();
   await expect(page.locator('#project-btn')).toHaveAccessibleName(/vide/);
   await openFiles(page);
@@ -926,4 +928,74 @@ test('an imported copy cannot replace a local project silently, and deleted loca
   await row.filter({ hasText: 'Remix' }).locator('.open-card').click();
   await expect(page.locator('#files-dialog')).toBeHidden();
   expect(await exportProject(page)).toEqual(remix);
+});
+
+test('top menus switch in one tap, dismiss without painting, and restore keyboard focus', async ({ page }, info) => {
+  const project = page.locator('#project-btn');
+  const settings = page.locator('#settings-btn');
+  const panel = page.locator('#studio-sidebar');
+  await page.locator('[data-finger=draw]').tap();
+  await project.press('Enter');
+  await expect(page.locator('#project-new')).toBeFocused();
+  await expect(panel.locator('.command-menu:visible button')).toHaveText([
+    'Nouveau projet', 'Ouvrir la galerie', 'Enregistrer', 'Créer un remix', 'Importer', 'Exporter',
+  ]);
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#files-btn')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(project).toBeFocused();
+  await project.tap();
+  await page.screenshot({ path: info.outputPath('menu-projet.png'), animations: 'disabled' });
+  await settings.tap();
+  await expect(project).toHaveAttribute('aria-expanded', 'false');
+  await expect(settings).toHaveAttribute('aria-expanded', 'true');
+  await page.screenshot({ path: info.outputPath('reglages-rapides.png'), animations: 'disabled' });
+  await page.touchscreen.tap(...clayPoint);
+  await expect(panel).toBeHidden();
+  await expect(page.locator('#undo-btn')).toBeDisabled();
+  await settings.press('Enter');
+  await expect(page.locator('#quick-reset')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeFocused();
+  await page.touchscreen.tap(...clayPoint);
+  await expect(page.locator('#undo-btn')).toBeEnabled();
+  await project.tap();
+  await expect(page.locator('#project-state')).toHaveText('Modifications non enregistrées');
+});
+
+test('saving a remix from the project menu keeps the original intact and a long title accessible', async ({ page }) => {
+  const title = 'La pyramide du Soleil sur les rives du Nil au lever du jour';
+  const project = page.locator('#project-btn');
+  await project.tap();
+  await page.locator('#project-save').tap();
+  await page.locator('#project-name').fill(title);
+  await page.locator('#save-scene').tap();
+  await expect(page.locator('#file-status')).toContainText('Création enregistrée');
+  const original = JSON.parse(await download(page, 'json'));
+  await page.locator('#close-files').tap();
+  await project.tap();
+  await page.locator('#project-remix').tap();
+  await page.locator('#remix-scene').tap();
+  await expect(page.locator('#file-status')).toContainText('Remix enregistré');
+  await page.locator('#close-files').tap();
+  await page.mouse.click(...clayPoint);
+  await project.tap();
+  await page.locator('#project-save').tap();
+  await expect(page.locator('#files-dialog')).toBeHidden();
+  await expect(project).not.toHaveClass(/dirty/);
+  await expect(project).toHaveAccessibleName('Projet · ' + title + ' · Remix');
+  await project.tap();
+  for (const [width, height] of [[834, 1194], [390, 844], [844, 390]]) {
+    await page.setViewportSize({ width, height });
+    await expect(page.locator('#sheet-title')).toBeVisible();
+    await expect(page.locator('#sheet-title')).toHaveText(title + ' · Remix');
+    const sheet = await page.locator('#studio-sidebar').boundingBox();
+    expect(sheet.y + sheet.height).toBeLessThanOrEqual(height);
+    expect(sheet.x + sheet.width).toBeLessThanOrEqual(width);
+  }
+  await page.locator('#files-btn').tap();
+  await expect(page.locator('.creation-row strong')).toHaveCount(2);
+  await page.locator('.creation-row').filter({ has: page.getByText(title, { exact: true }) }).locator('.open-card').tap();
+  await expect(page.locator('#files-dialog')).toBeHidden();
+  expect(await exportProject(page)).toEqual(original);
 });

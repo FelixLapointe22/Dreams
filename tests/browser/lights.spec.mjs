@@ -1,13 +1,12 @@
-import { selectObject } from './project.mjs';
 import { test, expect } from '@playwright/test';
-import { openFixture, exportProject, openFiles } from './project.mjs';
+import { exportProject, openFiles, openFixture, openSettings, selectObject } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 const tap = (page, selector) => page.locator(selector).tap();
 const set = (page, id, value) => page.locator('#slider-' + id).fill(String(value));
 const close = page => tap(page, '#close-sheet');
 const sky = async page => {
-  await tap(page, '#settings-btn');
+  await openSettings(page);
   if (!await page.locator('#scene-lights').isVisible()) await tap(page, '#toggle-atmo-btn');
 };
 

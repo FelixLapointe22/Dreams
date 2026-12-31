@@ -1,7 +1,6 @@
-import { selectObject } from './project.mjs';
 import { ribbon } from '../fixtures/workbench.mjs';
 import { test, expect } from '@playwright/test';
-import { openFixture, exportProject, openFiles } from './project.mjs';
+import { exportProject, openFiles, openFixture, openSettings, selectObject, useTablet } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 
@@ -41,7 +40,7 @@ async function finish(page) {
 
 async function blank(page, discard = false) {
   await page.locator('#project-btn').tap();
-  await page.locator('#preset-select').selectOption('scene-vierge');
+  await page.locator('#project-new').click();
   if (discard) await page.locator('#decision-dialog').getByText('Continuer sans enregistrer').tap();
   await expect(page.locator('#project-btn')).toHaveAccessibleName(/vide/);
 }
@@ -108,7 +107,7 @@ test('the workshop isolates its history and applies edits to one or all linked i
 
 test('a long ribbon and its painted edges become one editable model by touch', async ({ page }, info) => {
   await openFixture(page, ribbon);
-  await page.locator('#quick-pencil').tap();
+  await useTablet(page);
   const before = await exportProject(page);
   const belongs = item => item.strokeId === 'ruban-du-vent';
   const dabs = before.sculptEdits.filter(belongs);
@@ -333,7 +332,7 @@ test('a native tree with paint can be grouped, duplicated and played without mov
   const name = page.locator('#object-name');
   await name.fill('Cerisier en fleurs');
   await name.press('Enter');
-  await page.locator('#settings-btn').tap();
+  await openSettings(page);
   await page.locator('#thermometer-hud summary').tap();
   await expect(page.locator('#stat-splat-split')).toContainText('par exemplaire × 1');
   await expect(page.locator('#stat-splat-split')).not.toHaveText(/^0 par/);
