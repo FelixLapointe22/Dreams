@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { GaussianSplatPLYLoader } from 'three/addons/loaders/GaussianSplatPLYLoader.js';
 import { SPLAT_STRIDE } from '../src/types.ts';
+import { Field } from '../src/splats/layout.ts';
 import { encodeSplats, SH_C0 } from '../src/io/splatExporter.ts';
 import { importSplats } from '../src/io/splatImporter.ts';
 import { sampleGrid } from '../src/io/scanCollision.ts';
@@ -209,6 +210,47 @@ test('scan clones share a source and export world transforms without the selecti
   assert.equal(assembly.getUniqueBlueprintCountUsed(), 1);
 });
 
+test('only the live reflective copy carries intensity and it preserves the animation ID', () => {
+  const { asset } = importSplats(encodeSplats(chunk(3), 'ply'), 'ply', 'test', options);
+  asset.data[Field.effect] = 5;
+  const assembly = new AssemblySystem();
+  assembly.setScans([asset]);
+  assembly.addClones([clone(asset.id), { ...clone(asset.id), id: 'second' }]);
+  const live = new Float32Array(6 * SPLAT_STRIDE);
+  const pack = count => {
+    const kept = [];
+    assembly.writeCloneSplatsToBuffer(live, 0, 6, null, false, false,
+      { count, keep(start, size) { kept.push([start, size]); } });
+    return kept;
+  };
+  pack(0);
+  const original = live.slice();
+  const second = assembly.getClones()[1];
+  second.reflections = true;
+  assert.deepEqual(pack(6), [[0, 3]]);
+  for (let i = 0; i < 6; i++) {
+    const p = i * SPLAT_STRIDE + Field.opacity;
+    assert.equal(live[p], original[p] * (i < 3 ? 1 : -1));
+  }
+  second.reflectionIntensity = .37;
+  assert.deepEqual(pack(6), [[0, 3]]);
+  for (let i = 0; i < 6; i++) {
+    const p = i * SPLAT_STRIDE + Field.effect;
+    assert.equal(Math.round(live[p]), original[p]);
+    close(4 * (live[p] - original[p]), i < 3 ? 0 : .37);
+  }
+  const exported = new Float32Array(live.length);
+  assembly.writeCloneSplatsToBuffer(exported, 0, 6, null, false, false);
+  assert.deepEqual(exported, original);
+  second.reflections = false;
+  assert.deepEqual(pack(6), [[0, 3]]);
+  assert.deepEqual(live, original);
+  second.reflections = true;
+  second.reflectionIntensity = 0;
+  assert.deepEqual(pack(6), [[0, 3], [3, 3]]);
+  assert.deepEqual(live, original);
+});
+
 test('scan export scales positions and both tangents along local axes before rotation', () => {
   const { asset } = importSplats(encodeSplats(chunk(3), 'ply'), 'ply', 'test', options);
   const assembly = new AssemblySystem();
@@ -264,6 +306,10 @@ test('legacy JSON and all demo scenes open, invalid objects and broken links are
   assert.deepEqual(read({}).logic, scene.logic);
   assert.throws(() => read({ version: 9 }), /version/);
   assert.throws(() => read({ clones: [clone('scan-missing')] }), /clone/);
+  assert.throws(() => read({ clones: [{ ...clone('studio-floor'), reflections: 'false' }] }), /clone/);
+  for (const reflectionIntensity of [-.01, 1.01, '0.5', null]) {
+    assert.throws(() => read({ clones: [{ ...clone('studio-floor'), reflectionIntensity }] }), /clone/);
+  }
   assert.throws(() => read({ scans: [{}] }), /scan/);
   scene.logic.wires[0].to = 'unknown';
   assert.throws(() => read({}), /fil/);

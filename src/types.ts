@@ -237,6 +237,10 @@ export interface PlacedCloneInstance extends LocalScale {
   decorated?: boolean;
   /** Shadows are opt-out per placed instance, independent of linked copies. */
   castShadow?: boolean;
+  /** Receive screen-space reflections on this instance only. */
+  reflections?: boolean;
+  /** Multiplier in [0, 1]. Existing receivers default to full strength. */
+  reflectionIntensity?: number;
   tag?: string;
   blueprintId: ElementCatalogId;
   position: [number, number, number];
@@ -247,6 +251,10 @@ export interface PlacedCloneInstance extends LocalScale {
   scale: number;
   tintHex: string;
   tintAmount: number; // 0 = original blueprint colors, 0..1 = Coat Tint override (zero unique thermo cost!)
+}
+
+export function reflectionStrength(clone: PlacedCloneInstance): number {
+  return clone.reflections ? clone.reflectionIntensity ?? 1 : 0;
 }
 
 export type SkyThemeId = 'dusk' | 'dawn' | 'daylight' | 'biolum' | 'desert';

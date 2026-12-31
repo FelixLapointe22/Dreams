@@ -769,6 +769,13 @@
                   <input id="clone-tag" type="text" maxlength="32" placeholder="Ex. lanterne" />
                 </label>
                 <button class="row" id="clone-cast-shadow">Projeter une ombre</button>
+                <label class="check" title="Refléter sur cet objet les éléments visibles à l’écran">
+                  <input type="checkbox" id="clone-reflections" /> Réflexions
+                </label>
+                <label class="slider-field" id="clone-reflection-intensity-field" for="slider-clone-reflection-intensity" hidden>
+                  <span>Intensité des réflexions<output id="val-clone-reflection-intensity" for="slider-clone-reflection-intensity"></output></span>
+                  <input id="slider-clone-reflection-intensity" type="range" min="0" max="1" step="0.01" value="1" />
+                </label>
                 <button class="danger" id="delete-clone-btn">Supprimer cet objet</button>
               </div>
             </div>

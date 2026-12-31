@@ -139,7 +139,7 @@ export const DEPTH_VERTEX = /* glsl */ `
     vLocal = position.xy;
     vec3 world = aCenter.xyz + aAxisU.xyz * position.x + aAxisV.xyz * position.y;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
-    if (aCenter.w < 0.09) return;
+    if (abs(aCenter.w) < 0.09) return;
     if (uOrigin.w == 0.0) {
       gl_Position = uProjection * vec4(world, 1.0);
     } else {

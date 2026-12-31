@@ -17,6 +17,8 @@ export const MUTED_FLAG = 0x80000000;
 // Imported surface patches have smooth shading, separate from paint styles.
 export const SURFACE_PROFILE = 5;
 export const Field = {
+  // In the live clone layer only, negative opacity marks a reflection receiver
+  // and the effect ID's fractional part stores a quarter of its intensity.
   x: 0, y: 1, z: 2, opacity: 3,
   ux: 4, uy: 5, uz: 6, profile: 7,
   // Only generated round, static sculpt patches may reuse their otherwise

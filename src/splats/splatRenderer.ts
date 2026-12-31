@@ -17,6 +17,7 @@ import { screenCoverage } from './coverage.ts';
 import { BrickPacking } from './brickPacking.ts';
 import { SplatAtlas } from './splatAtlas.ts';
 import { GroundRenderer } from './groundRenderer.ts';
+import { ScreenSpaceReflections } from './screenSpaceReflections.ts';
 import { SplatRanges, type SplatRange, type ClonePreview, type PlaybackRun } from './splatRanges.ts';
 import { writePaintSplats, type PackedStroke } from './paintSplats.ts';
 import { SKYDOME_VERT, SKYDOME_FRAG } from './shaders/sky.ts';
@@ -118,6 +119,7 @@ export class HybridSplatRenderer {
   public readonly mesh: THREE.Mesh;
   public readonly skyDome: THREE.Mesh;
   readonly floors: GroundRenderer;
+  private reflections?: ScreenSpaceReflections;
   private floorCount = 0;
   private marks: readonly SplatRange[] = [];
   private display?: readonly SplatRange[];
@@ -410,7 +412,16 @@ export class HybridSplatRenderer {
     this.lighting.update(renderer, this.atlas, this.ranges, assembly, sources, busy, force);
   }
 
+  setReflections(enabled: boolean, player: THREE.Group): void {
+    if (enabled) this.reflections ??= new ScreenSpaceReflections(this.mesh, this.material.uniforms, this.floors, player);
+    else if (this.reflections) {
+      this.reflections.dispose();
+      this.reflections = undefined;
+    }
+  }
+
   public dispose(): void {
+    this.reflections?.dispose();
     this.floors.dispose();
     this.lighting.dispose();
     this.atlas.dispose();

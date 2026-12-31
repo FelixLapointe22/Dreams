@@ -2,6 +2,7 @@ import { FINISH_GLSL } from './finish.ts';
 import { LOCAL_LIGHTS } from './lights.ts';
 import { MOTION_UNIFORM, SPLAT_FRAME } from './splatFrame.ts';
 import { ISOLATION } from './isolation.ts';
+import { REFLECTION_SURFACE } from './reflections.ts';
 import { MUTED_FLAG, POSE_MASK, SURFACE_PROFILE } from '../layout.ts';
 
 export const FOG = /* glsl */ `
@@ -62,6 +63,9 @@ export const VERTEX_SHADER = /* glsl */ `
   flat varying float vRoughness;
   flat varying float vGlow;
   flat varying float vWaxMetal;
+  #ifdef REFLECTION_PASS
+    flat varying float vReflectionIntensity;
+  #endif
   #ifdef ISOLATE_GROUP
     flat varying float vMuted;
   #endif
@@ -206,10 +210,17 @@ export const VERTEX_SHADER = /* glsl */ `
       vNormal += (dirU * position.x + dirV * position.y) * (-seed * sign(facing));
     }
     vWorldPos = worldPos;
-    vOpacity = aCenter.w * opacityMul;
+    vOpacity = abs(aCenter.w) * opacityMul;
     vProfile = aAxisU.w;
     vSeed = seed;
     vRoughness = aColor.w;
+    gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+    #ifdef REFLECTION_PASS
+    // Keep the actual animated footprint and surface normal, before the
+    // lighting shortcuts can reuse them for interpolated colours.
+    bool receiver = aCenter.w < 0. && (aIndex & ${MUTED_FLAG}u) == 0u;
+    vReflectionIntensity = receiver ? 4. * (aEffect.x - float(effId)) : 0.;
+    #else
     vGlow = aMaterial.x + glowBoost;
     vWaxMetal = aMaterial.z;
     if (aMaterial.w > 0.005) {
@@ -255,7 +266,7 @@ export const VERTEX_SHADER = /* glsl */ `
       vProfile = LIT_SURFACE;
       vLocalLights = vec4(patchColor(vNormal, uCameraPos - worldPos, vec3(0., vRoughness, vGlow), vLocalLights), 1.);
     }
-    gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
+    #endif
   }
 `;
 
@@ -277,6 +288,9 @@ export const FRAGMENT_SHADER = /* glsl */ `
   flat varying float vRoughness;
   flat varying float vGlow;
   flat varying float vWaxMetal;
+  #ifdef REFLECTION_PASS
+    flat varying float vReflectionIntensity;
+  #endif
   #ifdef ISOLATE_GROUP
     flat varying float vMuted;
   #endif
@@ -284,6 +298,9 @@ export const FRAGMENT_SHADER = /* glsl */ `
   ${FINISH_GLSL}
   ${FOG}
   ${PATCHES}
+  #ifdef REFLECTION_PASS
+    ${REFLECTION_SURFACE}
+  #endif
   #ifdef ISOLATE_GROUP
     ${ISOLATION}
   #endif
@@ -298,6 +315,7 @@ export const FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec2 u = vUv;
+    #ifndef REFLECTION_PASS
     // Keep the alpha falloff and cutoff of the original profile.
     // Zero premultiplied colour is a no-op in this depth-read-only pass.
     if (vProfile == LIT_SURFACE) {
@@ -313,6 +331,7 @@ export const FRAGMENT_SHADER = /* glsl */ `
       gl_FragColor = painted(color, a);
       return;
     }
+    #endif
     float alpha = 0.0;
     vec3 normalPerturb = vec3(0.0);
 
@@ -363,6 +382,11 @@ export const FRAGMENT_SHADER = /* glsl */ `
     }
 
     alpha *= vOpacity;
+    #ifdef REFLECTION_PASS
+    // Only the dense part of a translucent dab can occlude a reflection.
+    if (alpha < .14) discard;
+    gl_FragColor = reflectionSurface(vNormal, vRoughness, vReflectionIntensity);
+    #else
     if (alpha < 0.012) discard;
 
     vec3 N = normalize(vNormal + normalPerturb * mix(0.06, 0.55, smoothstep(0.04, 0.66, vRoughness)));
@@ -378,5 +402,6 @@ export const FRAGMENT_SHADER = /* glsl */ `
       if (vMuted > .5) gl_FragColor.rgb = quiet(gl_FragColor.rgb);
     #endif
     gl_FragColor.rgb *= alpha;
+    #endif
   }
 `;

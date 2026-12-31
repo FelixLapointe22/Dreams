@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { ProjectionQueue } from '../sdf/projectionQueue.ts';
 import { HybridSplatRenderer } from '../splats/splatRenderer.ts';
 import {
-  SCENE_SPLAT_LIMIT, SPLAT_STRIDE, type AtmosphereSettings, type DetailLevel, type EditorMode, type GalleryView,
+  reflectionStrength, SCENE_SPLAT_LIMIT, SPLAT_STRIDE, type AtmosphereSettings, type DetailLevel, type EditorMode, type GalleryView,
   type PlacedCloneInstance, type ScenePreset, type ThermometerStats,
 } from '../types.ts';
 import { serializeScene, type LoadedScene, type SceneDocument } from '../io/sceneFile.ts';
@@ -568,8 +568,11 @@ export class DreamsEditorController {
       this.assembly.motion?.runs,
     );
     const backdrop = this.guides.backdrop;
-    this.splats.setContext(!!this.objects.draft, group && backdrop !== 'visible',
-      this.assembly.displayMarks(group && backdrop !== 'visible', draft), backdrop === 'hidden');
+    const isolate = group && backdrop !== 'visible';
+    this.splats.setContext(!!this.objects.draft, isolate, this.assembly.displayMarks(isolate, draft), backdrop === 'hidden');
+    const reflections = this.assembly.getClones().some(c =>
+      reflectionStrength(draft?.id === c.id ? draft : c) > 0 && (!isolate || this.assembly.groups.unitOf(c.id)));
+    this.splats.setReflections(reflections, this.player.root);
     this.syncPuppet();
   }
 
