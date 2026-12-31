@@ -1,10 +1,17 @@
+import { floorSplats } from '../../src/catalog/studioFloor.ts';
+import { SPLAT_STRIDE } from '../../src/splats/layout.ts';
+import { animatedFixture } from '../fixtures/animated.mjs';
+import { importedFixture } from '../fixtures/imports.mjs';
+import { SceneProject } from '../../src/editor/sceneProject.ts';
+import { serializeScene } from '../../src/io/sceneFile.ts';
+import { writeFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 
 for (const [scene, movers, idleMin, wideMin] of [
-  ['port-des-nuages', 2, 350_000, 930_000],
-  ['horloge-des-marees', 18, 710_000, 740_000],
-]) test(`the unmodified ${scene} animates ${movers} objects without streaming their splats @port`, async ({ page }) => {
-  test.skip(!process.env.IPAD_PORT, 'IPAD_PORT=1');
+  ['imports', 2, 350_000, 930_000],
+  ['native', 18, 500_000, 900_000],
+]) test(`the ${scene} fixture animates ${movers} objects without streaming their splats @motion`, async ({ page }, info) => {
+  test.skip(!process.env.IPAD_MOTION, 'IPAD_MOTION=1');
   await page.addInitScript(movers => {
     const gl = WebGL2RenderingContext.prototype;
     const meter = window.traffic = { frames: [], bytes: 0, poses: [], eyeX: 0, feetY: 0 };
@@ -27,8 +34,7 @@ for (const [scene, movers, idleMin, wideMin] of [
     };
     gl.uniformMatrix4fv = function(id, transpose, data) {
       if (motion.has(id)) {
-        // Aircraft, lights and hands move on different axes. Track the
-        // translation vector of every animated slot, including 16–18.
+        // Track the translation vector of every animated slot, including 16–18.
         meter.poses.push(Array.from({ length: movers }, (_, i) => {
           const p = 16 * i + 12;
           return [data[p], data[p + 1], data[p + 2]].join(',');
@@ -42,13 +48,22 @@ for (const [scene, movers, idleMin, wideMin] of [
     };
     gl.drawElementsInstanced = function(mode, count, type, offset, instances) {
       drawElementsInstanced.apply(this, arguments);
-      if (count !== 6 || instances < 50_000) return;
+      // A depth-only shadow map deliberately includes off-camera casters.
+      if (count !== 6 || instances < 50_000 || !this.getParameter(this.COLOR_WRITEMASK)[0]) return;
       meter.frames.push({ instances, eyeX: meter.eyeX, feetY: meter.feetY, bytes: meter.bytes, end: performance.now(),
         size: [this.drawingBufferWidth, this.drawingBufferHeight] });
       meter.bytes = 0;
     };
   }, movers);
-  await page.goto('/?scene=' + scene);
+  const project = new SceneProject();
+  const fixture = scene === 'native' ? animatedFixture() : await importedFixture();
+  project.load(fixture);
+  const file = info.outputPath('test.json');
+  await writeFile(file, serializeScene(project.document({ graph: fixture.logic, selectedId: null })));
+  await page.goto('/');
+  await page.locator('#gallery-import').click();
+  await page.locator('#scene-file').setInputFiles(file);
+  await expect(page.locator('#files-dialog')).toBeHidden({ timeout: 45_000 });
   const counter = page.locator('#stat-splats');
   const million = new Intl.NumberFormat('fr-FR').format(1_000_000);
   await expect(counter).toHaveText(million + ' splats', { timeout: 45_000 });
@@ -109,15 +124,15 @@ for (const [scene, movers, idleMin, wideMin] of [
   await page.mouse.down();
   await page.mouse.move(728, 433, { steps: 8 });
   await page.mouse.up();
-  // The imported surfaces are two-sided. Back-facing native dabs in
-  // the Clock stay invisible even when the whole model is in frame.
+  // Zooming out must bring the edges of the grid back into frame.
   await page.waitForFunction(n => window.traffic.frames.at(-1).instances > n + 20_000, wideMin);
   const wide = await measure('overview');
   expect(Math.min(...wide.map(f => f.instances))).toBeGreaterThan(wideMin);
-  if (scene === 'horloge-des-marees') expect(Math.max(...wide.map(f => f.instances))).toBeLessThan(870_000);
   expect(await page.evaluate(() => document.querySelector('#viewport-container canvas').getContext('webgl2').getError())).toBe(0);
   await page.locator('#unpossess-btn').click();
   await expect(counter).toHaveText(million + ' splats');
-  await page.waitForFunction(() => window.traffic.frames.at(-1).instances >= 1_000_000);
+  // The opaque floor has its own draw call.
+  const expected = 1_000_000 - (scene === 'native' ? floorSplats().length / SPLAT_STRIDE : 0);
+  await page.waitForFunction(n => window.traffic.frames.at(-1).instances >= n, expected);
   expect(await page.pageErrors()).toEqual([]);
 });

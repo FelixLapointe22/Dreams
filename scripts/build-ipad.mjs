@@ -16,11 +16,8 @@ for (const prefix of ['index-', 'projectionWorker-', 'fileWorker-', 'logicPanel-
     throw new Error('Module absent du paquet iPad — ' + prefix);
   }
 }
-for (const name of ['Phare.ply', 'Dirigeable.obj', 'Cumuli.stl', 'Biplan.splat']) {
-  const [model, ext] = name.split('.');
-  if (!assets.some(file => file.startsWith(model + '-') && file.endsWith('.' + ext))) {
-    throw new Error('Modèle absent du paquet iPad — ' + name);
-  }
+if (!assets.some(file => file.startsWith('pyramide-du-soleil-') && file.endsWith('.webp'))) {
+  throw new Error('Aperçu de la pyramide absent du paquet iPad.');
 }
 await copyFile('node_modules/three/LICENSE', resolve(outDir, 'three-LICENSE.txt'));
 console.log('Studio prêt dans ' + outDir);

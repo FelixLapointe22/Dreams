@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { download, exportProject, openFiles, loadSculptedStudio } from './project.mjs';
+import { openFixture, download, exportProject, openFiles, loadSculptedStudio } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/?scene=jardin-des-orbes');
+  await openFixture(page);
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
 });
 test.afterEach(async ({ page }) => {
@@ -14,7 +14,7 @@ test.afterEach(async ({ page }) => {
 
 const mode = (page, name) => page.locator('#mode-' + name + '-btn');
 const closeSheet = page => page.locator('#close-sheet').tap();
-const garden = [589, 424];
+const clayPoint = [589, 424];
 const rangeAt = async (slider, fraction) => {
   const bounds = await slider.boundingBox();
   await slider.click({ position: { x: bounds.width * fraction, y: bounds.height / 2 } });
@@ -98,7 +98,7 @@ test('six modes, quick pickers, long press, precise size, escape and a single sh
   await expect(page.locator('#shape-btn')).toHaveAccessibleName('Forme · Cube');
   await page.locator('#color-btn').tap();
   await page.locator('#swatch-btn-5').tap();
-  await page.touchscreen.tap(...garden);
+  await page.touchscreen.tap(...clayPoint);
   await expect(sheet).toBeHidden();
   await expect(page.locator('#color-btn')).toHaveAccessibleName('Couleur · Azur céleste');
   for (const [id, label] of Object.entries({
@@ -126,7 +126,7 @@ test('six modes, quick pickers, long press, precise size, escape and a single sh
   await expect(radius).toHaveText('0,46');
 });
 
-test('the 1× garden exports finer sculpture, with the old grid at 0.40× and headroom above 1×', async ({ page }) => {
+test('the 1× workbench exports finer sculpture, with the old grid at 0.40× and headroom above 1×', async ({ page }) => {
   const count = async () => {
     await openFiles(page);
     const points = (await download(page, 'splat')).length / 32;
@@ -243,7 +243,7 @@ test('a touch stamp can be resized, cancelled, re-aimed and committed once', { t
   await mode(page, 'sculpt').tap();
   await page.locator('#app-stamp-btn').tap();
   await closeSheet(page);
-  await page.touchscreen.tap(...garden);
+  await page.touchscreen.tap(...clayPoint);
   await expect(page.locator('#action-confirm')).toHaveText('Poser');
   await expect(page.locator('#possess-play-btn')).toBeDisabled();
   await page.locator('#radius-btn').tap();
@@ -252,7 +252,7 @@ test('a touch stamp can be resized, cancelled, re-aimed and committed once', { t
   await page.locator('#action-cancel').tap();
   await expect(page.locator('#undo-btn')).toBeDisabled();
   expect(await exportProject(page)).toEqual(original);
-  await page.touchscreen.tap(...garden);
+  await page.touchscreen.tap(...clayPoint);
   const touch = await touches(page);
   await touch('Start', [600, 410]);
   await touch('Start', [600, 410], [710, 445]);
@@ -409,7 +409,7 @@ test('recover repeated placement, refine from the list and return to single-obje
   const placed = await bridge(page, true);
   const count = page.locator('#multi-list-btn');
   await page.locator('#object-dock [data-clones=none]').tap();
-  await expect(count).toHaveText('0 objet');
+  await expect(count).toHaveText('Liste');
   await count.tap();
   const checks = page.locator('#clone-list input');
   await expect(checks).toHaveCount(6);
@@ -525,7 +525,7 @@ test('the gadget palette adds a timer, wires a destination, tests and records a 
   const linked = await exportProject(page);
   expect(linked.logic.wires.at(-1)).toMatchObject({ from: timer.id, to: mover.id });
   await page.locator('#logic-test-btn').tap();
-  await page.touchscreen.tap(...garden);
+  await page.touchscreen.tap(...clayPoint);
   await page.locator('#action-confirm').tap();
   await expect(page.locator('#action-confirm')).toHaveText('Reprendre');
   await page.locator('#action-cancel').tap();
@@ -580,14 +580,14 @@ test('play supports simultaneous joystick, camera and jump, pause, respawn and r
   expect(await exportProject(page)).toEqual(before);
 });
 test('changing demos offers cancel, save and discard, with a recoverable local copy', async ({ page }) => {
-  await page.touchscreen.tap(...garden);
+  await page.touchscreen.tap(...clayPoint);
   const edited = await exportProject(page);
   const preset = page.locator('#preset-select');
   const decision = page.locator('#decision-dialog');
   await page.locator('#project-btn').tap();
   await preset.selectOption('scene-vierge');
   await decision.getByText('Annuler').tap();
-  await expect(preset).toHaveValue('jardin-des-orbes');
+  await expect(preset).toHaveValue('');
   await preset.selectOption('scene-vierge');
   await decision.getByText('Enregistrer et continuer').tap();
   await expect(page.locator('#project-btn')).toHaveAccessibleName(/vide/);
@@ -597,14 +597,14 @@ test('changing demos offers cancel, save and discard, with a recoverable local c
   await row.locator('.open-card').tap();
   await expect(page.locator('#files-dialog')).toBeHidden();
   expect(await exportProject(page)).toEqual(edited);
-  await page.touchscreen.tap(...garden);
+  await page.touchscreen.tap(...clayPoint);
   await page.locator('#project-btn').tap();
   await preset.selectOption('scene-vierge');
   await decision.getByText('Continuer sans enregistrer').tap();
   await openFiles(page);
   await row.locator('.more-card').tap();
   await page.locator('#creation-remove').tap();
-  await expect(decision).toContainText('Jardin des orbes');
+  await expect(decision).toContainText('Plateau de test');
   await page.keyboard.press('Escape');
   await expect(row).toHaveCount(1);
   await row.locator('.open-card').tap();
@@ -663,7 +663,7 @@ test('the Pencil owns its stroke while a palm and the size slider are active', {
 test('an orientation change drops a provisional stroke and keyboard navigation works inside a sheet', { tag: '@cdp' }, async ({ page }) => {
   const original = await exportProject(page);
   const touch = await touches(page);
-  await touch('Start', garden);
+  await touch('Start', clayPoint);
   await touch('Move', [722, 416]);
   await page.setViewportSize({ width: 834, height: 1194 });
   await touch('End');
@@ -756,7 +756,7 @@ test('every inspector and picker fits a narrow window without sideways scrolling
   expect(overflow).toEqual([]);
 });
 test('a browser without WebGL can recover a saved project as JSON', async ({ page }) => {
-  await page.touchscreen.tap(...garden);
+  await page.touchscreen.tap(...clayPoint);
   const original = await exportProject(page);
   await openFiles(page);
   await page.locator('#save-scene').click();
@@ -821,7 +821,7 @@ test('the rail distinguishes air, surface and disabled retouch channels without 
   await expect(page.locator('#studio-sidebar')).toBeHidden();
   await expect(page.locator('#color-btn')).toBeHidden();
   await page.locator('#coat-ch-finish').tap();
-  await page.touchscreen.tap(...garden);
+  await page.touchscreen.tap(...clayPoint);
   await expect(page.locator('#studio-message')).toHaveText('Choisissez au moins une propriété.');
   await expect(page.locator('#undo-btn')).toBeDisabled();
   await mode(page, 'paint').tap();
@@ -897,7 +897,7 @@ test('an imported copy cannot replace a local project silently, and deleted loca
   const buffer = await download(page, 'json');
   await page.locator('#scene-file').setInputFiles({ name: 'copie.json', mimeType: 'application/json', buffer });
   await expect(page.locator('#files-dialog')).toBeHidden();
-  await page.touchscreen.tap(...garden);
+  await page.touchscreen.tap(...clayPoint);
   await openFiles(page);
   const modal = page.locator('#decision-dialog');
   await save.click();

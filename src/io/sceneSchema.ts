@@ -59,7 +59,7 @@ function validateSky(sky: unknown, partial = false): void {
   check(isObject(sky), 'ciel');
   check(sky.sunShadows === undefined || typeof sky.sunShadows === 'boolean', 'ombres du soleil');
   check(sky.ambient === undefined || number(sky.ambient) && sky.ambient >= 0 && sky.ambient <= 1, 'lumière ambiante');
-  if (!partial || sky.theme !== undefined) check(oneOf(sky.theme, ['dusk', 'dawn', 'daylight', 'biolum']), 'ambiance');
+  if (!partial || sky.theme !== undefined) check(oneOf(sky.theme, ['dusk', 'dawn', 'daylight', 'biolum', 'desert']), 'ambiance');
   for (const key of ['sunAzimuth', 'sunElevation', 'sunIntensity', 'windStrength', 'fogDensity']) {
     if (!partial || sky[key] !== undefined) check(number(sky[key]), key);
   }

@@ -4,6 +4,23 @@
 
 Le profil **Tablette** se choisit dans **Réglages → Profil de cet appareil**. Le crayon de la barre supérieure offre un accès direct sur écran tactile. Dans Safari, **Classique** reste sélectionné par défaut. [L’app installée avec Xcode](./installation-ipad.md) démarre en profil **Tablette**. Pour comparer les deux environnements, utilisez le même projet JSON et conservez les mesures séparément. Les mesures de fluidité, de pression et de rejet de la paume demandent un iPad et un Pencil physiques.
 
+### Version 0.1.12 (build 14) · La pyramide du Soleil
+
+La Galerie propose une seule démo. L’atelier vide reste accessible par **Nouveau projet**. La pyramide réunit 51 modèles de scène, un disque de sol, 426 objets placés, 98 groupes et cinq lumières locales. Le compteur indique **665 280 points** sans alerte de densité.
+
+Sur Mac, Chrome et WebKit ont vérifié l’aller-retour avec le manche à l’écran, la hiérarchie du masque et la réouverture après enregistrement. Sur 36 vues de la pyramide par moteur, les images avec et sans filtrage des points étaient identiques.
+
+Les copies JSON des sept anciennes démos ont été rouvertes et réexportées à l’identique. Dans une vue WebKit avec un stockage de test, une copie du Port sauvegardée en 0.1.11 s’est rouverte sous la 0.1.12 avec ses quatre scans et son million de points.
+
+L’installation et le lancement ont été vérifiés sur l’iPad Pro 11 pouces M5. Les contrôles tactiles et les mesures de cadence sur l’appareil restent à faire.
+
+- [ ] Depuis la Galerie, ouvrir la démo en paysage puis en portrait. Vérifier le cadrage et l’ouverture d’un nouveau projet.
+- [ ] Dans **Objets → Plusieurs → Liste**, ouvrir **Pyramide → Salle du pharaon → Sarcophage → Masque funéraire**. Masquer le décor et cadrer le masque. Remonter à la racine sans modifier l’historique.
+- [ ] Dans **Jouer**, entrer à pied, faire pivoter la caméra dans la galerie et ressortir. Recommencer en courant. Vérifier que la porte laisse le passage, que la salle s’assombrit et que le soleil retrouve son intensité à la sortie.
+- [ ] Modifier une copie du projet, la sauvegarder et l’ouvrir après redémarrage. Comparer le nombre de points, les liens, les groupes et les lumières au JSON exporté.
+
+Les mesures des versions précédentes ci-dessous utilisent les démos de l’époque, retirées de la Galerie en 0.1.12.
+
 ### Version 0.1.11 (build 13) · Manette simulée sur Mac
 
 Dans WebKit et Chrome, les tests ouvrent **Jardin des orbes** depuis la Galerie et observent la matrice de vue transmise à WebGL. Ils vérifient l’orbite, le vol libre, les deux profils, la pause, la reprise et le retour au cadrage initial. Un stick incliné à la fermeture de la Galerie ou pendant un trait ne doit pas déplacer la vue. Le JSON exporté avant et après la navigation doit être identique.
@@ -163,23 +180,13 @@ Chaque série de la version 0.1.1 a un 95ᵉ percentile de 18 ms. Sur les quatre
 
 ## Préparer une session sans toucher à la galerie
 
-Générer onze documents dans un dossier neuf, puis transférer les JSON sur l’iPad. La commande refuse d’écraser les fichiers existants.
+Pour comparer la même scène dans Safari et dans l’app, générer un exemplaire autonome de **La pyramide du Soleil.json** puis le transférer sur l’iPad. La commande refuse d’écraser un fichier existant.
 
 ```sh
 npm run scenes:ipad -- "$HOME/Documents/Essais-SplatShaper"
 ```
 
-| Document | Essai utile |
-|---|---|
-| Atelier vide | Retrait du disque de 2 048 points, annulation, rétablissement et réouverture |
-| Le sanctuaire des vents | Comparer les mêmes 184 volumes à 1× dans le sélecteur (102 433 points) et à 1,28× dans le fichier (147 843 points). Grouper le ruban et ses ornements. |
-| Sphère isolée | Diagonale rapide sur la silhouette, miroir et incision très fine |
-| Jardin des orbes | Caméra, tour des six modes, logique et jeu |
-| Perles | 224 sphères sculptées à 1,50 ×, soit 492 318 points à recalculer à l’ouverture |
-| Jardin 100000, 250000, 495000 | Comparaison à charge croissante avec des copies et un trait de remplissage |
-| Jardin 500000 | Retouche et jeu à 500 000 points, ajout d’une copie puis annulation |
-| L’Horloge des marées · 1 M | Copies liées, éclairage animé, ombres et alerte de densité |
-| Le port des nuages · 1 M | Quatre modèles importés, deux aéronefs en mouvement, rotation, sauts et vue large |
+Ouvrir le document par **Importer** dans chaque environnement. Utiliser **Nouveau projet** pour tester séparément le retrait du disque de sol, **Annuler**, **Rétablir** et la réouverture après sauvegarde.
 
 ### Ouvrir le studio dans Safari
 
@@ -214,7 +221,7 @@ npm run test:tablet
 npm run test:fusion
 IPAD_GALLERY=1 npm run test:fusion
 PLAYWRIGHT_CHANNEL=chrome npm run test:performance
-IPAD_PORT=1 IPAD_LIGHTS=1 PLAYWRIGHT_CHANNEL=chrome npm run test:performance
+IPAD_MOTION=1 IPAD_LIGHTS=1 PLAYWRIGHT_CHANNEL=chrome npm run test:performance
 PLAYWRIGHT_CHANNEL=chrome npm run test:charges
 PLAYWRIGHT_CHANNEL=chrome npm run test:tenue
 ```
@@ -329,7 +336,7 @@ Dupliquer la fiche par couple iPad et Pencil. Commencer par l’iPad Air visé. 
 |---|---|
 | Modèle, iPadOS, Safari, Pencil, clavier, pavé tactile et manette | À relever |
 | Orientation, dimensions, plein écran ou vue partagée, état de charge | À relever |
-| Premier dessin au Jardin puis à 100 000, 250 000 et 495 000 points, trois passages | À relever |
+| Premier dessin dans l’atelier vide puis dans la pyramide, trois passages | À relever |
 | Médiane, P95, gestes manqués, délai pointe-écran et cadence des mouvements | À relever |
 | Après quinze minutes, import, export, veille et changement d’app | À relever |
 | Pertes WebGL, rechargements, dégradation de la précision ou de l’audio | À relever |

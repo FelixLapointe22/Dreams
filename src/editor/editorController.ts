@@ -404,7 +404,7 @@ export class DreamsEditorController {
     this.logic.load(preset.logic);
     this.project.markSaved(this.logic);
     this.syncAllStaticSplats();
-    this.viewport.resetCamera(view ?? ('genealogy' in preset ? undefined : preset.view));
+    this.viewport.resetCamera(view);
     this.notifyUi();
   }
 
@@ -540,7 +540,9 @@ export class DreamsEditorController {
       this.assembly.totalSplatCost(this.strokes.clonePreview),
       this.assembly.motion?.runs,
     );
-    this.splats.setContext(!!this.objects.draft, group, this.assembly.displayMarks(group, draft));
+    const backdrop = this.guides.backdrop;
+    this.splats.setContext(!!this.objects.draft, group && backdrop !== 'visible',
+      this.assembly.displayMarks(group && backdrop !== 'visible', draft), backdrop === 'hidden');
     this.syncPuppet();
   }
 

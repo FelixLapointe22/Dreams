@@ -1,6 +1,16 @@
+import { workbench } from '../fixtures/workbench.mjs';
 import { sculptedStudio } from '../fixtures/sculptedStudio.mjs';
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+
+export async function openFixture(page, document = workbench) {
+  await page.goto('/?scene=scene-vierge');
+  await openFiles(page);
+  await page.locator('#scene-file').setInputFiles({ name: 'test.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(document)) });
+  await expect(page.locator('#files-dialog')).toBeHidden();
+  await expect(page.locator('#project-btn')).toHaveAccessibleName(new RegExp(document.name));
+}
 
 export async function download(page, format) {
   if (!await page.locator('#file-tools').isVisible()) await page.locator('#gallery-export').click();

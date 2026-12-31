@@ -1,8 +1,8 @@
+import { workbench } from './fixtures/workbench.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Ray, Vector3 } from 'three';
 import { SceneProject } from '../src/editor/sceneProject.ts';
-import { SCENE_PRESETS } from '../src/editor/presets.ts';
 import { StrokeTool } from '../src/editor/tools/strokeTool.ts';
 import { PartSelection } from '../src/editor/objectParts.ts';
 import { parseScene, serializeScene } from '../src/io/sceneFile.ts';
@@ -41,7 +41,7 @@ function studio(preset = blank) {
 }
 
 test('cancelling a workshop restores the precise original surface, history, selection and redo branch', () => {
-  const { scene, assembly, logic, stroke, begin, save, step } = studio(SCENE_PRESETS[0]);
+  const { scene, assembly, logic, stroke, begin, save, step } = studio(workbench);
   const surface = scene.sdf;
   const initial = save();
   stroke(1, 3, 0);
@@ -182,7 +182,7 @@ test('a paint-only model is selectable even when rotated, scaled and offset, wit
 });
 
 test('linked edits preserve tags, local transforms and gadget links, a single variant breaks only its own link', () => {
-  const { scene, assembly, logic, stroke, begin, save, step } = studio(SCENE_PRESETS[0]);
+  const { scene, assembly, logic, stroke, begin, save, step } = studio(workbench);
   const template = logic.graph.gadgets.find(g => g.kind === 'mover').cloneId;
   assembly.selectedCloneId = template;
   const catalog = assembly.getSelectedClone().blueprintId;
@@ -229,7 +229,7 @@ test('linked edits preserve tags, local transforms and gadget links, a single va
 });
 
 test('mixed selection moves chosen copies and a wired platform without changing links or editing their model', () => {
-  const { scene, assembly, stroke, begin, save, step } = studio(SCENE_PRESETS[0]);
+  const { scene, assembly, stroke, begin, save, step } = studio(workbench);
   begin('new', { position: [8, 0, 0] });
   stroke(0, 0, 0);
   scene.finishObject(true);

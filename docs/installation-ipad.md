@@ -1,16 +1,16 @@
 # Installer SplatShaper sur son iPad
 
-**Version d’essai 0.1.11 · iPadOS 17 ou plus récent · Mac avec Xcode · câble de données**
+**Version d’essai 0.1.12 · iPadOS 17 ou plus récent · Mac avec Xcode · câble de données**
 
-L’app embarque le studio 3D dans une vue WebKit et utilise les sélecteurs de documents d’iPadOS. L’éditeur, les six modes, les scènes de départ et le jeu fonctionnent sans serveur. La première signature dans Xcode nécessite une connexion à Apple.
+L’app embarque le studio 3D dans une vue WebKit et utilise les sélecteurs de documents d’iPadOS. L’éditeur, les six modes, la pyramide et le jeu fonctionnent sans serveur. La première signature dans Xcode nécessite une connexion à Apple.
 
 ## Essai rapide sur l’iPad
 
-Dans la Galerie, ouvrez **L’Horloge des marées · 1 M**. Le compteur indique **1 000 000 pts** et la cadence de rendu. **Jouer** anime les aiguilles, les lampions et la lumière. Ramassez les trois orbes pour éclairer le centre. **Éditer** revient à la pose initiale. Dans **Réglages → Points**, la case **Afficher dans la scène** permet de garder le compteur visible sur une autre création.
+Dans la Galerie, ouvrez **La pyramide du Soleil**. Touchez **Jouer** pour explorer le désert. La porte intérieure s’ouvre à votre approche. Vous pouvez ressortir à tout moment. **Éditer** rétablit la lumière du jour et la position initiale de la porte.
 
-Essayez ensuite **Le port des nuages · 1 M**. Le premier chargement convertit quatre fichiers embarqués. En jeu, le dirigeable et le biplan se déplacent. Comparez la cadence face au phare, en faisant un tour de caméra, en sautant et en reculant la caméra. Le [protocole de mesure](./validation-ipad.md) décrit les conditions du test.
+Dans **Objets → Plusieurs → Liste**, le chevron d’un groupe montre ses sous-groupes. Touchez l’œil pour isoler le contenu, puis fermez la liste et touchez **Cadrer** pour l’examiner.
 
-Si vous avez une manette, ouvrez **Jardin des orbes**, appuyez sur un bouton, puis essayez les deux sticks. En édition, ils déplacent la vue. En jeu, **Options** ou **Menu** met la partie en pause et la reprend. [Essayer les commandes de la manette](./validation-ipad.md#essayer-une-manette).
+Si vous avez une manette, appuyez sur un bouton, puis essayez les deux sticks. En édition, ils déplacent la vue. En jeu, **Options** ou **Menu** met la partie en pause et la reprend. [Essayer les commandes de la manette](./validation-ipad.md#essayer-une-manette).
 
 Avec **Nouveau projet**, le sol est un disque gris pâle de 32 m de diamètre. Touchez **Objets**, puis le disque et **Retirer le sol** pour le supprimer. Utilisez **Annuler** ou le catalogue pour le retrouver.
 
@@ -18,7 +18,7 @@ Avec **Nouveau projet**, le sol est un disque gris pâle de 32 m de diamètre. T
 
 ## Première installation
 
-1. Sur le Mac, décompressez **SplatShaper-iPad-0.1.11.zip** et ouvrez **SplatShaper.xcodeproj**. Gardez le dossier **SplatShaper** à côté du projet. L’archive contient déjà l’éditeur compilé. Si vous partez d’une copie Git, [préparez d’abord les ressources](#reconstruire-depuis-git).
+1. Sur le Mac, décompressez **SplatShaper-iPad-0.1.12.zip** et ouvrez **SplatShaper.xcodeproj**. Gardez le dossier **SplatShaper** à côté du projet. L’archive contient déjà l’éditeur compilé. Si vous partez d’une copie Git, [préparez d’abord les ressources](#reconstruire-depuis-git).
 2. Dans **Xcode → Settings → Apple Accounts**, ajoutez votre compte Apple s’il manque. Un compte personnel suffit pour tester sur votre appareil.
 3. Branchez l’iPad déverrouillé au Mac. Acceptez le jumelage et confirmez **Faire confiance** sur l’iPad. Dans la barre d’outils de Xcode, choisissez le schéma **SplatShaper** et le nom de votre iPad comme destination. Si l’appareil est absent, ouvrez **Manage Devices** pour vérifier le jumelage.
 4. Dans la barre latérale, cliquez sur le projet bleu **SplatShaper**. Sous **TARGETS**, sélectionnez **SplatShaper → Signing & Capabilities**. Laissez **Automatically manage signing** coché. Dans **Team**, choisissez votre équipe ou **votre nom (Personal Team)**. Si Xcode propose **Register**, acceptez pour cet iPad. [Guide de signature et d’exécution d’Apple](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
@@ -31,7 +31,7 @@ Si Xcode affiche **Developer Mode disabled** après le jumelage, vérifiez le r�
 
 ## Premier essai en deux minutes
 
-1. Ouvrez l’app en paysage. Dans la **Galerie**, touchez la vignette **Jardin des orbes** sous **Démos**. L’éditeur démarre avec le profil **Tablette**. En **Vue**, dessinez au Pencil et tournez la caméra avec un doigt. Sans Pencil, touchez **Créer** en haut pour dessiner au doigt. Deux doigts servent à zoomer et à recadrer.
+1. Ouvrez l’app en paysage. Dans la **Galerie**, touchez **Nouveau projet**. L’éditeur démarre avec le profil **Tablette**. En **Vue**, dessinez au Pencil et tournez la caméra avec un doigt. Sans Pencil, touchez **Créer** en haut pour dessiner au doigt. Deux doigts servent à zoomer et à recadrer.
 2. Dans **Modeler**, gardez le rayon orange à **0,46** et le curseur turquoise **Pression** à **100 %**. Sur une surface, tracez en appuyant progressivement, puis essayez **−** au même endroit. Le relief et la profondeur changent à largeur constante. Réduisez le curseur à **40 %** pour limiter l’effet. Sans pression au Pencil, choisissez **Réglages → Caméra et gestes → Réponse du Pencil → Fixe**. Au doigt et à la souris, le curseur donne directement la force utilisée. Dans le vide, la pression règle la taille en gardant la boule ronde. Un trait s’annule en une fois. Touchez la pastille de couleur puis **Matière** pour comparer les finis sur la sphère.
 3. Touchez **Jouer**, essayez le manche et le saut puis revenez avec **Éditer**.
 4. Cadrez votre scène et touchez le **dossier** en haut, puis **Enregistrer**. Saisissez son nom et confirmez avec **Enregistrer**. La vignette apparaît dans **Mes créations**. La flèche de retour garde le projet et son historique ouverts.

@@ -1,8 +1,8 @@
+import { workbench } from './fixtures/workbench.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { runFileTask } from '../src/io/fileTasks.ts';
 import { newGenealogy } from '../src/io/sceneFile.ts';
-import { SCENE_PRESETS } from '../src/editor/presets.ts';
 import { SPLAT_STRIDE } from '../src/types.ts';
 
 // Exercise both ends of the worker protocol with actual structured cloning and
@@ -39,7 +39,7 @@ test('file tasks preserve editable data, transfer disposable buffers and always 
   });
   assert.equal(asset.name, 'point.splat');
   assert.equal(asset.grid.distances.length, 32 ** 3);
-  const scene = { ...SCENE_PRESETS[0], version: 4, genealogy: newGenealogy(), scans: [asset] };
+  const scene = { ...workbench, version: 4, genealogy: newGenealogy(), scans: [asset] };
   const file = await runFileTask('save', { scene });
   assert.equal(file.type, 'application/json');
   assert.equal(asset.data.length, SPLAT_STRIDE);

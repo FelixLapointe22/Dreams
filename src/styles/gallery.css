@@ -202,6 +202,10 @@
   gap: 22px clamp(14px, 1.8vw, 28px);
 }
 .project-card { min-width: 0; position: relative; }
+#demo-list .project-card:only-child {
+  grid-column: 1 / -1;
+  width: min(100%, clamp(280px, 44cqw, 500px));
+}
 #files-dialog .open-card {
   flex-direction: column;
   justify-content: flex-start;

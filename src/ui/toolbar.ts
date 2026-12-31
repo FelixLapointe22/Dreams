@@ -1,5 +1,5 @@
 import type { DreamsEditorController } from '../editor/editorController';
-import { GALLERY_PRESETS } from '../editor/presets';
+import { SCENE_PRESETS } from '../editor/presets';
 import { buttons, byId, describe, pressed } from './controls';
 import { decide } from './decision';
 import { FilePanel } from './filePanel';
@@ -17,15 +17,15 @@ export function bindToolbar(editor: DreamsEditorController) {
   const preset = byId('preset-select', 'select');
   const localScene = new Option('', '');
   localScene.disabled = true;
-  for (const scene of GALLERY_PRESETS) preset.add(new Option(scene.name, scene.id));
+  for (const scene of SCENE_PRESETS) preset.add(new Option(scene.name, scene.id));
   preset.onchange = () => {
-    const found = GALLERY_PRESETS.find(scene => scene.id === preset.value);
+    const found = SCENE_PRESETS.find(scene => scene.id === preset.value);
     preset.value = editor.presetId ?? '';
     if (found) void files.openPreset(found);
   };
   const reload = byId('reload-preset');
   reload.onclick = () => {
-    const current = GALLERY_PRESETS.find(scene => scene.id === editor.presetId);
+    const current = SCENE_PRESETS.find(scene => scene.id === editor.presetId);
     if (current) void files.openPreset(current);
   };
 
@@ -136,7 +136,7 @@ export function bindToolbar(editor: DreamsEditorController) {
     name.textContent = editor.projectName;
     describe(project, 'Projet · ' + editor.projectName);
     preset.value = editor.presetId ?? '';
-    byId('preset-description').textContent = GALLERY_PRESETS.find(scene => scene.id === editor.presetId)?.description ?? '';
+    byId('preset-description').textContent = SCENE_PRESETS.find(scene => scene.id === editor.presetId)?.description ?? '';
     if (playing && !app.classList.contains('playing')) byId('studio-message').classList.add('hidden');
     app.classList.toggle('playing', playing);
     const { tablet, paletteFolded } = editor.interaction;

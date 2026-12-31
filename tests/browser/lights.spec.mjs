@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { exportProject, openFiles } from './project.mjs';
+import { openFixture, exportProject, openFiles } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 const tap = (page, selector) => page.locator(selector).tap();
@@ -114,7 +114,7 @@ test('a sun reuses its depth map on camera motion and postpones projection until
 });
 
 test('a single placed object opts out of the shadow pass and still belongs to the scene', async ({ page }) => {
-  await page.goto('/?scene=jardin-des-orbes');
+  await openFixture(page);
   await sky(page);
   await tap(page, '#sun-shadows');
   await close(page);

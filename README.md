@@ -19,9 +19,9 @@ Choisissez l’un des six modes dans la barre du bas. La palette à gauche donne
 - La flèche au pied de la palette la replie. La cible de recentrage et le dossier près de **Vue** restent accessibles. **Réglages → Côté de la palette** déplace celle-ci à droite ou à gauche.
 - Le **dossier** ouvre la Galerie. Touchez le **nom du projet** pour accéder aussi à l’enregistrement, à l’import, à l’export et à la liste des scènes de départ. Les flèches à sa droite annulent et rétablissent les changements.
 
-## Essayer le Jardin des orbes
+## La pyramide du Soleil
 
-Dans la Galerie, touchez **Démos → Jardin des orbes**. Touchez ensuite **Jouer** ou appuyez sur **Tab** depuis la scène. Avancez tout droit avec le manche tactile ou **↑** pour collecter les deux orbes. Le relais vert devient votre point de retour avec **R**. Le deuxième orbe fait descendre la colonne sous l’arche et change la lumière. À droite, une dalle monte et pivote au rythme de son horloge.
+Dans la **Galerie**, ouvrez **La pyramide du Soleil**. Touchez **Jouer** ou appuyez sur **Tab**. Le pantin regarde vers l’entrée. Vous pouvez traverser l’allée, contourner la pyramide par les dunes ou explorer l’oasis et les ruines. À l’intérieur, quatre braseros éclairent la galerie et la salle du pharaon. La porte se lève à votre approche et reste ouverte jusqu’à la fin de la partie.
 
 Revenez à l’édition avec **Éditer** ou **Tab**, puis choisissez **Logique** et **Tester**. En profil **Tablette**, posez la pointe pour placer la sonde qui simule le personnage. Levez le Pencil et tournez la caméra au doigt en **Vue**. La sonde reste sur sa cible. En **Créer**, le doigt place aussi la sonde. À la souris, survolez le décor. Touchez à nouveau **Logique** pour consulter les signaux. **Arrêter** met fin au test.
 
@@ -34,25 +34,27 @@ Ouvrez **Départ** ou **Vol libre** en haut de l’atelier. Sur petit écran, ce
 - **Vol libre (F)** laisse la caméra traverser le décor. Glissez pour regarder autour de vous. Au doigt, utilisez le manche pour avancer ou aller de côté et les deux flèches pour monter ou descendre. Au clavier, utilisez **ZQSD**, **WASD** ou les flèches, **E** ou **Espace** pour monter, **C** pour descendre et **Maj** pour accélérer. La molette avance ou recule.
 - **Terminer**, **F** ou **Échap** reprend l’édition avec le cadrage choisi. Le vol libre laisse l’historique et le point de départ intacts.
 
-## Explorer les autres scènes
+## Construction de la pyramide
 
-Touchez le nom du projet, puis **Scènes de départ**. Chaque décor se modifie avec les outils du studio. Pour conserver une variante, choisissez **Créer un remix**.
+Dans **Objets → Plusieurs → Liste**, touchez le chevron à droite d’un groupe pour en voir le contenu. L’œil masque les autres objets. Fermez le panneau et touchez **Cadrer** pour voir le groupe de près. La flèche près du nom remonte d’un niveau. Vous pouvez aussi cocher un groupe pour le déplacer en entier.
 
-| Scène | À essayer |
-| --- | --- |
-| **La cascade** | Remontez le courant jusqu’aux lanternes du saule. En jeu, sautez sur les trois dalles jusqu’au cristal. |
-| **Archipel céleste** | Faites le tour du moulin, passez sous l’arche et suivez la traînée dorée vers le sommet. |
-| **Temple lunaire** | Tournez autour des lunes pour observer l’inclinaison des anneaux et le croissant sculpté. Regardez le cadran de haut. |
-| **Sanctuaire des vents** | Sélectionnez le ruban turquoise et son liseré pour créer un modèle. |
-| **L’Horloge des marées · 1 M** | Essayez les ombres, les copies liées et les signaux lumineux. |
-| **Le port des nuages · 1 M** | Passez en jeu, tournez autour du phare et sautez sous les deux aéronefs animés. |
-| **Atelier vide** | Commencez sur un disque gris pâle de 32 m de diamètre. Dans **Objets**, touchez le sol puis **Retirer le sol**. **Annuler** le remet en place. |
+| Groupe | Construction |
+|---|---|
+| Pyramide | Le noyau est creusé par deux soustractions. Des copies liées d’une assise de quatre blocs habillent les faces. |
+| Allée des gardiens | Les deux chacals, les obélisques et les dalles du parvis sont regroupés séparément. |
+| Oasis | Les lotus, l’eau et les roseaux se modifient indépendamment des palmiers. |
+| Bosquet de l’ouest | Chaque dattier réunit un tronc et une couronne de palmes. Les mêmes modèles servent à l’oasis. |
+| Désert | Le disque de sable de 160 m de diamètre porte les dunes, les affleurements et les vestiges. |
+
+Dans **Pyramide → Salle du pharaon → Sarcophage → Masque funéraire**, la coiffe, le visage, le cobra et la barbe sont quatre pièces distinctes. Une modification du modèle s’applique à toutes ses copies liées.
+
+Chaque brasero réunit sa coupe et sa flamme animée. Si vous le déplacez, déplacez aussi sa lumière ponctuelle dans **Logique**. Les deux circuits de la galerie pilotent l’ouverture de la porte et la baisse progressive de la lumière du jour. Les deux effets sont temporaires en jeu.
 
 ## Utiliser les fichiers et la galerie
 
 La Galerie s’ouvre au lancement de l’app et du studio web. En édition, touchez le dossier en haut ou choisissez **Nom du projet → Ouvrir la galerie**. Au clavier, utilisez **Ctrl + O** ou **⌘ + O**.
 
-- **Mes créations** montre les projets locaux du plus récent au plus ancien. Touchez **Plus récentes** pour trier par nom. La recherche porte sur les noms et les auteurs, même sans accents. Les sept démos restent disponibles sur la même page.
+- **Mes créations** montre les projets locaux du plus récent au plus ancien. Touchez **Plus récentes** pour trier par nom. La recherche porte sur les noms et les auteurs, même sans accents. La démo reste accessible sur la même page.
 - Touchez une vignette pour ouvrir le projet. La flèche de retour et la carte **Ouvert** reprennent la session courante avec son historique. Le menu **…** donne accès à la copie enregistrée, à son export JSON et à la suppression avec confirmation.
 - **Enregistrer** (**Ctrl + S** ou **⌘ + S**) ouvre le volet de sauvegarde. Nommez la scène et choisissez **Enregistrer**. La vignette et le cadrage actuel accompagnent la sauvegarde locale. **Recentrer la vue** rétablit la caméra par défaut. **Créer un remix** conserve l’original et donne un nouvel identifiant à la copie.
 - Un point près du nom signale une modification en attente. **Enregistrer** écrit dans la galerie locale de l’app ou du navigateur. L’enregistrement reste manuel. Après un échec, conservez l’onglet et exportez le projet.
@@ -83,8 +85,6 @@ En édition, la manette sert uniquement à la caméra. Le stick droit tourne aut
 Sur iPad, jumelez la manette dans **Réglages → Bluetooth**. Ouvrez un projet, touchez la scène et appuyez sur un bouton. Relâchez les sticks et les gâchettes avant de changer de mode. Les profils **Classique** et **Tablette** utilisent les mêmes commandes. [Essais et compatibilité sur iPad](docs/validation-ipad.md#essayer-une-manette).
 
 ### Régler la forme et tordre un ruban
-
-Pour voir les nouvelles formes ensemble, ouvrez le menu du projet puis **Scènes de départ → Sanctuaire des vents**. Dans **Objets → Grouper**, touchez le milieu du ruban turquoise à droite. Sur une tablette sans Pencil, activez **Créer** avant de viser. Choisissez **Grouper**, donnez un nom au modèle et touchez **Terminer**. Les filets dorés et les particules suivent le ruban. Vous pouvez le déplacer, le modifier ou poser une copie liée depuis **Mes objets**.
 
 Dans **Modeler**, le bouton **Continu / Tampon** de la palette ou **T** change l’application. Touchez la miniature au-dessus pour choisir une sphère, un cube, un cylindre, une capsule, un anneau, un cône ou une pyramide. **Régler la forme** ouvre les proportions X, Y et Z (0,20 à 3,50 ×) et les angles en degrés. Les champs acceptent la virgule. La flèche de retour réinitialise les proportions, les angles et la torsion.
 
@@ -133,7 +133,7 @@ Touchez **Cadrer** (**C**) pour faire tourner la caméra autour du centre de la 
 
 ### Déplacer plusieurs objets
 
-Dans **Objets → Plusieurs**, touchez les pièces à déplacer. Une coche marque chaque pièce choisie. Touchez une pièce à nouveau pour la retirer. Le compteur au-dessus des six modes ouvre la **Liste**, pratique pour atteindre les pièces masquées. **Tout** et **Aucun** agissent sur le niveau ouvert, y compris les scans, les groupes et les copies liées. Les formes de **Modeler** et les gadgets gardent leurs propres outils.
+Dans **Objets → Plusieurs**, touchez les pièces à déplacer. Une coche marque chaque pièce choisie. Touchez une pièce à nouveau pour la retirer. Le bouton **Liste** au-dessus des six modes affiche le nombre de pièces sélectionnées dès le premier choix. Il ouvre aussi les groupes et les pièces masquées. **Tout** et **Aucun** agissent sur le niveau ouvert, y compris les scans, les groupes et les copies liées. Les formes de **Modeler** et les gadgets gardent leurs propres outils.
 
 - Glissez une pièce cochée pour déplacer la sélection en conservant les écarts. Dans **Liste**, choisissez **Sol**, **Surface**, **Hauteur** ou **Vue**. Un deuxième doigt ou **Échap** interrompt le déplacement. **Annuler** et **Rétablir** agissent sur tout le geste.
 - Après une pose en **Série**, les exemplaires créés sont sélectionnés ensemble. Si **Placer** reste actif pour enchaîner les poses, touchez **Sélectionner la série** pour reprendre la dernière.
@@ -182,9 +182,7 @@ Les projets enregistrés conservent leur multiplicateur. La grille plus fine peu
 
 **Réglages → Points** indique le nombre de points de sculpture, de peinture et d’objets, la cadence et le temps de tri. **Afficher dans la scène** garde le compteur visible en jeu. L’indicateur affiche **Scène dense** à partir de 800 000 points, puis **Au-delà de 1 M** si vous dépassez le million. Ces avertissements laissent continuer la création et l’ouverture des projets existants. La mémoire disponible et les dimensions de texture du GPU restent des contraintes physiques. Les points du personnage et les repères d’édition sont exclus du compteur.
 
-**Galerie → L’Horloge des marées · 1 M** ouvre une scène de 1 000 000 de points. Ses 171 objets placés utilisent neuf modèles liés. Les deux projecteurs calculent leurs ombres. En jeu, deux horloges animent les aiguilles, seize lampions et deux lumières en alternance. Réunissez les trois orbes pour allumer la cinquième lumière. L’adresse web directe est `/?scene=horloge-des-marees`.
-
-**Galerie → Le port des nuages · 1 M** importe à la demande le phare et le quai en PLY (518 000 points), les nuages en STL (84 000), le dirigeable en OBJ (286 000) et le biplan en SPLAT (112 000). Le projet enregistré garde les quatre modèles et leurs mouvements. L’adresse web directe est `/?scene=port-des-nuages`.
+**La pyramide du Soleil** compte environ 665 000 points, dont 2 048 pour le sol. Les objets répétés partagent leurs modèles, mais chaque exemplaire visible ajoute des points à dessiner.
 
 Le **Disque de sol** de l’atelier vide utilise 2 048 points, même si vous l’agrandissez. Il se déplace, se colore et se retire comme un objet. Pour en poser un autre, ouvrez le catalogue dans **Objets**. Les projets déjà enregistrés gardent leur sol d’origine.
 
@@ -244,15 +242,15 @@ npm run test:browser
 
 Si Chrome est déjà installé, `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` permet de l’utiliser sous macOS ou Linux. Le serveur de test utilise le port 4174 et laisse le serveur de développement disponible.
 
-Pour ouvrir directement une démo web, ajoutez son identifiant à l’adresse, par exemple `/?scene=jardin-des-orbes`. Une adresse sans identifiant ou avec un identifiant inconnu ouvre la Galerie. Après une modification des démos, `npm run gallery:previews` régénère les six vignettes avec Chromium et le moteur 3D du studio. Pour utiliser Chrome installé sur le Mac, lancez `PLAYWRIGHT_CHANNEL=chrome npm run gallery:previews`.
+Les adresses `/?scene=pyramide-du-soleil` et `/?scene=scene-vierge` ouvrent la démo et l’atelier vide. Une adresse sans identifiant ou avec un identifiant inconnu ouvre la Galerie. Après avoir modifié la pyramide, `npm run gallery:previews` régénère sa vignette avec le moteur 3D du studio. Pour utiliser Chrome installé sur le Mac, lancez `PLAYWRIGHT_CHANNEL=chrome npm run gallery:previews`.
 
 Pour l’app iPad, `npm run build:ipad` prépare les ressources locales de `ios/SplatShaper.xcodeproj`. La commande `npm run package:ipad` génère aussi un projet Xcode autonome dans `ios/build/`. Consultez le [guide d’installation](./docs/installation-ipad.md).
 
 Pour le parcours tablette, installez WebKit avec `npx playwright install webkit` puis lancez `npm run test:tablet`. Les gestes multipointeurs pilotés par le protocole de Chrome restent dans `test:browser`. Le [protocole iPad](./docs/validation-ipad.md) décrit les scènes, la version HTTPS et les vérifications à faire avec un vrai Pencil.
 
-Pour vérifier le coût des animations sur le Port et l’Horloge, lancez `IPAD_PORT=1 PLAYWRIGHT_CHANNEL=chrome npm run test:performance -- --project=2x --grep @port`. Le contrôle suit le nombre de points, les changements de pose et les transferts de texture. Les [mesures iPad](./docs/validation-ipad.md) sont distinctes des chiffres d’un navigateur sur Mac.
+Pour vérifier le coût des animations à un million de points, lancez `IPAD_MOTION=1 PLAYWRIGHT_CHANNEL=chrome npm run test:performance -- --project=2x --grep @motion`. Deux scènes réservées aux tests sollicitent les quatre formats d’import et les copies liées en mouvement. Le contrôle suit le nombre de points, les changements de pose et les transferts de texture. Les [mesures iPad](./docs/validation-ipad.md) restent distinctes des chiffres d’un navigateur sur Mac.
 
-Pour détecter un point retiré à tort, lancez `npm run test:visibility` avec WebKit ou `PLAYWRIGHT_CHANNEL=chrome npm run test:visibility` avec Chrome. Le test compare les pixels avec et sans filtrage sur 36 vues de l’Horloge, du Port et d’une copie du Jardin avec un disque de sol. Dans le Port, il suit aussi un aller-retour complet du ballon et de l’avion en mode Jeu. À caméra fixe, l’ordre des points du décor et les pixels du bas du plateau doivent rester identiques.
+Pour détecter un point retiré à tort, lancez `npm run test:visibility` avec WebKit ou `PLAYWRIGHT_CHANNEL=chrome npm run test:visibility` avec Chrome. Le test compare les pixels avec et sans filtrage sur 36 vues de chacune des trois scènes de test, dont la pyramide. Il vérifie aussi la stabilité du décor à caméra fixe pendant 48 images avec des pièces en mouvement.
 
 Pour mesurer la fluidité sur une machine avec accélération graphique, lancez séparément `PLAYWRIGHT_CHANNEL=chrome npm run test:performance`. Le test utilise une fenêtre de 1 440 × 900 en densités 1× et 2×. Il mesure le premier coup de pinceau après ouverture, les ajouts à 495 000 splats et les gestes à 500 000 splats, dont le déplacement libre et aimanté de toute la sélection. Les résultats dépendent du GPU, du navigateur et des autres applications en cours.
 

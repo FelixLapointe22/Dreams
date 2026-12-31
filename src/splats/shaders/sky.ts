@@ -12,7 +12,7 @@ export const SKYDOME_VERT = /* glsl */ `
 export const SKYDOME_FRAG = /* glsl */ `
   precision highp float;
   ${ISOLATION}
-  uniform bool uIsolation;
+  uniform bool uIsolation, uDesert;
   uniform vec3 uSunDir;
   uniform vec3 uSunColor;
   uniform vec3 uZenithColor;
@@ -46,7 +46,7 @@ export const SKYDOME_FRAG = /* glsl */ `
     }
 
     // Warm light along the horizon, layered ridgelines and a sea of clouds.
-    float h = dir.y + .19;
+    float h = dir.y + (uDesert ? -.015 : .19);
     vec3 sky = mix(uHorizonColor, uZenithColor, smoothstep(-.04, .37, h));
     sky = mix(sky, uGroundColor, smoothstep(.0, .55, -h));
     float night = 1. - smoothstep(.12, .55, uHorizonColor.r);
@@ -68,10 +68,18 @@ export const SKYDOME_FRAG = /* glsl */ `
       float clouds = smoothstep(.32, .83, mist) * smoothstep(.04, .34, -h);
       sky = mix(sky, mix(uHorizonColor, vec3(.9,.96,1.), .5), clouds * mix(.56, .12, night));
     }
-    vec2 stars = vec2(atan(dir.z, dir.x) * 62., h * 62.);
-    float dotSize = hash(floor(stars));
-    float spark = (1. - smoothstep(.0, .11, length(fract(stars) - .5))) * smoothstep(.957, 1., dotSize);
-    sky += spark * (.28 + night) * (.3 + smoothstep(-.3, .12, h));
+    if (uDesert) {
+      // Dust at the horizon and broad, wind-stretched high clouds.
+      vec2 uv = dir.xz / max(.095, dir.y + .14) * vec2(1.65, 6.2);
+      float veil = .66 * noise(uv) + .26 * noise(uv * 2.1) + .08 * noise(uv * 5.);
+      float cloud = smoothstep(.55, .82, veil) * smoothstep(.045, .31, h);
+      sky = mix(sky, vec3(1., .913, .787), cloud * .49);
+    } else {
+      vec2 stars = vec2(atan(dir.z, dir.x) * 62., h * 62.);
+      float dotSize = hash(floor(stars));
+      float spark = (1. - smoothstep(.0, .11, length(fract(stars) - .5))) * smoothstep(.957, 1., dotSize);
+      sky += spark * (.28 + night) * (.3 + smoothstep(-.3, .12, h));
+    }
 
     // Solar halo & soft sun disc
     float sunCos = max(0.0, dot(dir, normalize(uSunDir)));

@@ -1,3 +1,4 @@
+import { workbench } from './fixtures/workbench.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3, PerspectiveCamera } from 'three';
@@ -6,20 +7,19 @@ import { SelectionTransform, selectionCenter } from '../src/editor/tools/selecti
 import { rotationMatrix, rotationQuaternion } from '../src/editor/instanceRotation.ts';
 import { localScale } from '../src/editor/instanceScale.ts';
 import { parseScene, serializeScene } from '../src/io/sceneFile.ts';
-import { ORB_GARDEN } from '../src/catalog/scenes/orbGarden.ts';
 import { HybridSplatRenderer } from '../src/splats/splatRenderer.ts';
 import { Field, INDEX_MASK, PREVIEW_FLAG, SPLAT_STRIDE } from '../src/splats/layout.ts';
 
 function setup() {
   const scene = new SceneProject();
-  const poses = ORB_GARDEN.clones.map((c, i) => ({
+  const poses = workbench.clones.map((c, i) => ({
     ...c, scaleX: 1.3, scaleZ: .9, rotationX: i ? .12 * i : Math.PI / 2, rotationZ: .6 - i,
   }));
   const logic = {
-    graph: structuredClone(ORB_GARDEN.logic), selectedId: null,
+    graph: structuredClone(workbench.logic), selectedId: null,
     load(graph) { this.graph = graph; }, select(id) { this.selectedId = id; },
   };
-  scene.load({ ...ORB_GARDEN, clones: poses, sculptEdits: [], paintStrokes: [] });
+  scene.load({ ...workbench, clones: poses, sculptEdits: [], paintStrokes: [] });
   scene.markSaved(logic);
   const a = scene.assembly;
   const save = () => serializeScene(scene.document(logic));
@@ -65,7 +65,7 @@ test('a common pivot transforms world positions and local orientations, not stre
     const basis = c => rotationMatrix(c).scale(localScale(c));
     close(axis.clone().applyMatrix4(basis(clone)), axis.applyMatrix4(basis(original)).applyQuaternion(q).multiplyScalar(motion.scale));
   }
-  assert.deepEqual(parseScene(result).logic, ORB_GARDEN.logic);
+  assert.deepEqual(parseScene(result).logic, workbench.logic);
   assert.ok(step('undo'));
   assert.equal(save(), before);
   assert.equal(scene.canUndo, false);
@@ -169,7 +169,7 @@ test('duplicating a tree remaps each node once, preserves linked sources and nev
   scene.beginObject({ kind: 'new', position: [1, 0, 0] }, logic);
   const draft = scene.objectDraft;
   draft.name = 'Pierre';
-  scene.sdf.setPrimitives([ORB_GARDEN.sculptEdits[4]], 1);
+  scene.sdf.setPrimitives([workbench.sculptEdits[4]], 1);
   scene.finishObject(true);
   const model = a.getSelectedClone();
   a.toggleClone('lift');

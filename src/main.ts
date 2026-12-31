@@ -1,5 +1,5 @@
 import { DreamsEditorController } from './editor/editorController';
-import { GALLERY_PRESETS, preparePreset } from './editor/presets';
+import { SCENE_PRESETS } from './editor/presets';
 import { bindActionBanner } from './ui/actionBanner';
 import { bindAssemblyPanel } from './ui/assemblyPanel';
 import { bindBrushPanel } from './ui/brushPanel';
@@ -15,15 +15,10 @@ import { bindThermometer } from './ui/thermometer';
 import { bindToolbar } from './ui/toolbar';
 import { bindVisualViewport } from './ui/visualViewport';
 
-async function bootstrap(): Promise<void> {
+function bootstrap(): void {
   // Known demo links can still take a browser straight to a specific example.
   const requested = new URLSearchParams(location.search).get('scene');
-  const selected = GALLERY_PRESETS.find(scene => scene.id === requested);
-  let initial;
-  if (selected) {
-    try { initial = 'load' in selected ? await preparePreset(selected) : selected; }
-    catch (error) { console.error(error); }
-  }
+  const initial = SCENE_PRESETS.find(scene => scene.id === requested);
   let editor: DreamsEditorController;
   try {
     editor = new DreamsEditorController(byId('viewport-container'), initial);
@@ -60,4 +55,4 @@ async function bootstrap(): Promise<void> {
   if (!initial) toolbar.files.open('welcome');
 }
 
-void bootstrap();
+bootstrap();

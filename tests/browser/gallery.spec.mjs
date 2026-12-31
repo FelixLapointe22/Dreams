@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { exportProject } from './project.mjs';
+import { densityFixture } from '../performance/fixtures.mjs';
+import { openFixture, exportProject } from './project.mjs';
 
 test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true });
 test.afterEach(async ({ page }) => expect((await page.pageErrors()).map(e => e.message)).toEqual([]));
 
 const tap = (page, selector) => page.locator(selector).tap();
 const gallery = page => page.locator('#files-dialog');
-const demo = (page, id = 'jardin-des-orbes') => page.locator('[data-scene="' + id + '"] .open-card');
+const demo = page => page.locator('[data-scene="pyramide-du-soleil"] .open-card');
 async function folder(page) {
   await tap(page, '#project-btn');
   await tap(page, '#files-btn');
@@ -28,7 +29,7 @@ async function openProject(page, button) {
   await expect(page.locator('#project-btn')).toBeEnabled();
 }
 
-test('launch shows the seven bundled covers and a fresh studio without drawing a hidden WebGL scene', async ({ page }, info) => {
+test('launch shows a single bundled cover and a fresh studio without drawing a hidden WebGL scene', async ({ page }, info) => {
   await page.addInitScript(() => {
     window.draws = 0;
     const proto = WebGL2RenderingContext.prototype, draw = proto.drawElementsInstanced;
@@ -44,10 +45,10 @@ test('launch shows the seven bundled covers and a fresh studio without drawing a
   await expect(page.locator('#project-name')).toBeHidden();
   await expect(page.locator('#gallery-query')).not.toBeFocused();
   const covers = page.locator('#demo-list img');
-  await expect(covers).toHaveCount(7);
+  await expect(covers).toHaveCount(1);
   await expect.poll(() => covers.evaluateAll(images => images.every(image =>
     image.naturalWidth === 640 && image.naturalHeight === 400 && new URL(image.src).origin === location.origin))).toBe(true);
-  expect(await covers.evaluateAll(images => new Set(images.map(img => img.src)).size)).toBe(7);
+  expect(await covers.evaluateAll(images => new Set(images.map(img => img.src)).size)).toBe(1);
   await page.screenshot({ path: info.outputPath('galerie-accueil.png') });
   await page.keyboard.press('Escape');
   await expect(gallery(page)).toBeVisible();
@@ -57,57 +58,76 @@ test('launch shows the seven bundled covers and a fresh studio without drawing a
   await expect.poll(() => page.evaluate(() => window.draws)).toBeGreaterThan(1);
   await folder(page);
   const before = await page.evaluate(() => window.draws);
-  await page.locator('#gallery-query').fill('ARCHIPEL celeste');
+  await page.locator('#gallery-query').fill('PYRAMIDE soleil');
   await expect(page.locator('#demo-list .open-card:visible')).toHaveCount(1);
   expect(await page.evaluate(() => window.draws)).toBe(before);
-  await openProject(page, demo(page, 'archipel-celeste'));
-  await expect(page.locator('#project-btn')).toHaveAccessibleName(/Archipel céleste/);
+  await openProject(page, demo(page));
+  await expect(page.locator('#project-btn')).toHaveAccessibleName(/La pyramide du Soleil/);
   await expect.poll(() => page.evaluate(() => window.draws)).toBeGreaterThan(before);
 });
 
-test('the cloud port loads four files on demand, plays and reopens its own million imported points', async ({ page }, info) => {
-  test.setTimeout(100_000);
-  const files = [];
-  page.on('request', req => {
-    const ext = /\.(ply|splat|obj|stl)$/i.exec(new URL(req.url()).pathname);
-    if (ext) files.push(ext[1]);
-  });
+test('the pyramid opens, plays and exposes the nested mask without editing the project', async ({ page }, info) => {
+  test.setTimeout(90_000);
   await page.goto('/');
-  await expect(demo(page, 'port-des-nuages')).toBeAttached();
-  expect(files).toEqual([]);
-  await demo(page, 'port-des-nuages').tap();
-  await expect(gallery(page)).toBeHidden({ timeout: 30_000 });
-  expect(files.slice().sort()).toEqual(['obj', 'ply', 'splat', 'stl']);
+  await openProject(page, demo(page));
   const count = page.locator('#stat-splats');
-  await expect(count).toHaveText(/^1\s000\s000 splats$/);
-  await expect(page.locator('#stat-edits')).toHaveText(/^1\s000\s000 pour les objets$/);
-  await expect(page.locator('#stat-splat-split')).toHaveText('0 de sculpture · 0 de peinture');
-  await expect(page.locator('#density-alert')).toBeVisible();
-  await expect(page.locator('#live-values')).toBeVisible();
-  await expect(page.locator('#project-btn')).toHaveAccessibleName(/port des nuages/i);
-  await page.screenshot({ path: info.outputPath('port.png') });
-  await tap(page, '#possess-play-btn');
-  await expect(page.locator('#unpossess-btn')).toBeVisible();
+  await expect(count).toHaveText(/^[5-7]\d\d\s\d{3} splats$/);
+  const total = await count.innerText();
   await expect(page.locator('#density-alert')).toBeHidden();
-  await page.screenshot({ path: info.outputPath('port-jeu.png') });
+  await page.screenshot({ path: info.outputPath('pyramide.png') });
+  await tap(page, '#possess-play-btn');
+  await expect(page.locator('#play-score')).toHaveText('En jeu');
+  await expect(page.locator('#unpossess-btn')).toBeVisible();
+  await page.screenshot({ path: info.outputPath('pyramide-jeu.png') });
   await tap(page, '#unpossess-btn');
-  await folder(page);
-  await save(page, 'Port mixte');
-  await page.reload();
-  await page.locator('.creation-row .open-card').tap();
-  await expect(gallery(page)).toBeHidden({ timeout: 30_000 });
-  await expect(count).toHaveText(/^1\s000\s000 splats$/);
-  await expect(page.locator('#density-alert')).toBeVisible();
-  await expect(page.locator('#live-values')).toBeHidden();
   await tap(page, '#mode-assembly-btn');
-  for (const model of ['phare', 'dirigeable', 'cumuli', 'biplan']) {
-    await expect(page.locator('#bp-scan-port-' + model + '-btn')).toBeAttached();
+  await tap(page, '#asm-tool-multi');
+  await expect(page.locator('#multi-list-btn')).toHaveText('Liste');
+  await tap(page, '#multi-list-btn');
+  await expect(page.locator('#clone-list [data-subgroup]')).toHaveCount(5);
+  await tap(page, '[data-subgroup=oasis]');
+  await expect(page.locator('#scope-row')).toContainText('Oasis');
+  await tap(page, '#scope-row');
+  for (const id of ['pyramide', 'salle', 'sarcophage']) {
+    await tap(page, '[data-subgroup=' + id + ']');
+    await expect(page.locator('#clone-list input:checked')).toHaveCount(0);
   }
-  // Project data are self contained, including the four source clouds.
-  expect(files.length).toBe(4);
+  await tap(page, '#scope-hide');
+  await expect(page.locator('#scope-hide')).toHaveAttribute('aria-pressed', 'true');
+  // Framing the current scope must work with no checked children.
+  await tap(page, '[data-frame=selection]:visible');
+  await expect(page.locator('[data-frame=quick]:visible')).toHaveText('Vue précédente');
+  await tap(page, '#multi-list-btn');
+  await expect(page.locator('#scope-row')).toContainText('Sarcophage');
+  await page.locator('#clone-list [data-subgroup=masque]').scrollIntoViewIfNeeded();
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('sous-groupes.png') });
+  await page.locator('#clone-list input[value=masque]').check();
+  await tap(page, '#close-sheet');
+  await tap(page, '#enter-group-btn');
+  await expect(page.locator('[data-frame=quick]:visible')).toHaveText('Cadrer');
+  await tap(page, '[data-frame=quick]:visible');
+  await tap(page, '#settings-btn');
+  await expect(page.locator('[data-backdrop=hidden]')).toHaveAttribute('aria-pressed', 'true');
+  await tap(page, '#close-sheet');
+  await expect(page.locator('#scope-exit-btn')).toBeVisible();
+  await expect(page.locator('#undo-btn')).toBeDisabled();
+  await page.screenshot({ animations: 'disabled', path: info.outputPath('masque.png') });
+  for (let i = 0; i < 4; i++) await tap(page, '#scope-exit-btn');
+  await expect(page.locator('#scope-exit-btn')).toBeHidden();
+  await expect(count).toHaveText(total);
+  await folder(page);
+  await save(page, 'Égypte');
+  await page.reload();
+  await openProject(page, page.locator('.creation-row .open-card'));
+  await expect(count).toHaveText(total);
+  const scene = await exportProject(page);
+  expect(scene.groups.find(g => g.id === 'masque').members).toEqual(['nemes', 'visage', 'cobra', 'barbe']);
+  expect(scene.view.position[2]).toBeGreaterThan(30);
+  expect(scene.atmosphere.theme).toBe('desert');
+  expect(scene.logic.gadgets.filter(g => g.kind === 'light')).toHaveLength(5);
 });
 
-test('the million-point clock survives play, a saved gallery reload and a new stroke above one million', async ({ page }, info) => {
+test('a million-point document survives play, a saved gallery reload and a new stroke above one million', async ({ page }, info) => {
   test.setTimeout(90_000);
   await page.addInitScript(() => {
     const gl = WebGL2RenderingContext.prototype, draw = gl.drawElementsInstanced;
@@ -117,8 +137,11 @@ test('the million-point clock survives play, a saved gallery reload and a new st
       return draw.apply(this, args);
     };
   });
-  await page.goto('/');
-  await openProject(page, demo(page, 'horloge-des-marees'));
+  await openFixture(page, JSON.parse(densityFixture(1_000_000).buffer));
+  await tap(page, '#settings-btn');
+  await tap(page, '#thermometer-hud summary');
+  await page.locator('#show-stats').check();
+  await tap(page, '#close-sheet');
   const live = page.locator('#live-stats');
   const count = page.locator('#stat-splats');
   await expect(live).toBeVisible();
@@ -126,23 +149,23 @@ test('the million-point clock survives play, a saved gallery reload and a new st
   await expect(page.locator('#live-values')).toHaveText(/^1\s000\s000 pts\s+·\s+\d+ i\/s$/);
   await expect(count).toHaveText(/^1\s000\s000 splats$/);
   await expect.poll(() => page.evaluate(() => window.largeFrames.at(-1))).toBe(1_000_012);
-  await page.screenshot({ path: info.outputPath('horloge.png') });
+  await page.screenshot({ path: info.outputPath('charge.png') });
   await tap(page, '#possess-play-btn');
-  await expect(page.locator('#play-score')).toContainText('0 / 3');
+  await expect(page.locator('#play-score')).toContainText('0 / 2');
   // Play keeps the complete document but submits just the visible dabs.
   // Ignore the shadow passes and wait for the follow camera to settle.
-  await expect.poll(() => page.evaluate(() => window.largeFrames.at(-1))).toBeLessThan(900_000);
-  await expect.poll(() => page.evaluate(() => window.largeFrames.at(-1))).toBeGreaterThan(650_000);
+  await expect.poll(() => page.evaluate(() => window.largeFrames.at(-1))).toBeLessThan(1_000_000);
+  await expect.poll(() => page.evaluate(() => window.largeFrames.at(-1))).toBeGreaterThan(300_000);
   await expect(count).toHaveText(/^1\s000\s000 splats$/);
   await page.waitForTimeout(1500);
   await expect(live).toBeVisible();
   await expect(page.locator('#density-alert')).toBeHidden();
-  await page.screenshot({ path: info.outputPath('horloge-jeu.png') });
+  await page.screenshot({ path: info.outputPath('charge-jeu.png') });
   await tap(page, '#unpossess-btn');
   await expect.poll(() => page.evaluate(() => window.largeFrames.at(-1))).toBe(1_000_012);
   await folder(page);
   await save(page, 'Test million');
-  await page.reload();
+  await page.goto('/');
   await openProject(page, page.locator('.creation-row .open-card'));
   await expect(count).toHaveText(/^1\s000\s000 splats$/);
   await expect.poll(() => page.evaluate(() => window.largeFrames.at(-1))).toBe(1_000_012);
@@ -159,7 +182,7 @@ test('search by name and author, order, rotate, then reopen a creation from its 
   await openProject(page, demo(page));
   await folder(page);
   await save(page, 'Été au jardin', 'Loïc');
-  await openProject(page, demo(page, 'sanctuaire-elementaire'));
+  await openProject(page, page.locator('#gallery-new'));
   await folder(page);
   await save(page, 'Nuit des planètes', 'Inès');
   await page.reload();
@@ -199,7 +222,7 @@ test('search by name and author, order, rotate, then reopen a creation from its 
 
 test('resume preserves the undo stack, a new project can be cancelled or saved, and the gallery exports the saved copy', async ({ page }) => {
   await page.goto('/');
-  await openProject(page, demo(page));
+  await openProject(page, page.locator('#gallery-new'));
   await folder(page);
   await save(page, 'Mon jardin');
   await tap(page, '#close-files');
@@ -235,7 +258,7 @@ test('resume preserves the undo stack, a new project can be cancelled or saved, 
 
 test('a missing legacy cover does not hide a project, and no scene blob is read while browsing', async ({ page }) => {
   await page.goto('/');
-  await openProject(page, demo(page, 'clairiere-hybride'));
+  await openProject(page, demo(page));
   await folder(page);
   await save(page, 'Première cascade');
   await page.evaluate(() => new Promise((resolve, reject) => {
@@ -274,7 +297,7 @@ test('a missing legacy cover does not hide a project, and no scene blob is read 
 
 test('storage failure still allows demos and importing a JSON file at launch', async ({ page }) => {
   await page.goto('/');
-  await openProject(page, demo(page, 'sanctuaire-des-vents'));
+  await openProject(page, page.locator('#gallery-new'));
   const scene = await exportProject(page);
   await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', {
     value: { open() { throw new DOMException('Stockage indisponible', 'SecurityError'); } },

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { exportProject } from './project.mjs';
+import { openFixture, exportProject } from './project.mjs';
 import { observeView, view, viewReady } from './view.mjs';
 
 test.beforeEach(async ({ page }) => {
@@ -11,8 +11,7 @@ test.beforeEach(async ({ page }) => {
     };
     Object.defineProperty(navigator, 'getGamepads', { writable: true, value: () => [window.pad] });
   });
-  await page.goto('/');
-  await page.locator('[data-scene="jardin-des-orbes"] .open-card').click();
+  await openFixture(page);
   await expect(page.locator('#files-dialog')).toBeHidden();
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
   await viewReady(page);

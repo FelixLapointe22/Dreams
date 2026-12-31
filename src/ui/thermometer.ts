@@ -38,7 +38,6 @@ export function bindThermometer(editor: DreamsEditorController): void {
   const advice = byId('density-advice');
   const values = byId('live-values');
   const show = byId('show-stats', 'input');
-  let previous: string | null | undefined;
   const splats = byId('stat-splats');
   const split = byId('stat-splat-split');
   const edits = byId('stat-edits');
@@ -49,11 +48,6 @@ export function bindThermometer(editor: DreamsEditorController): void {
   editor.onStats(stats => {
     const budget = editor.objects.budget;
     const total = budget ? budget.fixed + budget.copies * stats.totalSplats : stats.totalSplats;
-    const key = editor.presetId;
-    if (key !== previous) {
-      previous = key;
-      show.checked = key === 'horloge-des-marees' || key === 'port-des-nuages';
-    }
     const message = pointWarning(total);
     // Only announce transitions. Reading FPS changes aloud would make
     // the warning unusable with VoiceOver.

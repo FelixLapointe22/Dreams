@@ -63,8 +63,15 @@ export class ObjectEditor {
   }
 
   get draft() { return this.project.objectDraft; }
-  get hasBackdrop() { return this.stage.hasBackdrop; }
-  updateBackdrop(): void { this.stage.setBackdrop(this.project.guides.backdrop); }
+  get hasBackdrop() {
+    return this.draft ? this.stage.hasBackdrop :
+      this.project.brush.mode === 'assembly' && !!this.project.assembly.groups.scope;
+  }
+
+  updateBackdrop(): void {
+    if (this.draft) this.stage.setBackdrop(this.project.guides.backdrop);
+    else this.editor.syncAllStaticSplats();
+  }
   get budget() { return this.project.objectBudget; }
   get changed(): boolean {
     return !!this.draft && (this.editor.canUndo() || this.draft.name.trim() !== this.initialName);
@@ -253,17 +260,20 @@ export class ObjectEditor {
   }
 
   /** Navigation affects the picker only. Every structural change is one edit. */
-  groupAction(action: 'group' | 'join' | 'ungroup' | 'enter' | 'exit' | 'rename' | 'release', name = ''): void {
+  groupAction(action: 'group' | 'join' | 'ungroup' | 'enter' | 'exit' | 'rename' | 'release' | 'browse', value = ''): void {
     const { assembly, brush } = this.project;
     if (!this.editor.canManageFiles || brush.mode !== 'assembly' || this.editor.logic.testing) return;
     const { selectedGroup, groups, selection } = assembly;
-    if (action === 'exit') {
+    if (action === 'browse') {
+      assembly.browseGroup(value || undefined);
+    } else if (action === 'exit') {
       if (!groups.scope) return;
       assembly.leaveGroup();
     } else if (action === 'enter') {
       if (!selectedGroup) return;
       assembly.enterGroup();
     } else {
+      const name = value;
       if (action === 'group' && !groups.canGroup(selection) ||
           action === 'join' && !groups.joinTarget(selection) ||
           action === 'release' && (!groups.scope || !selection.ids.size) ||

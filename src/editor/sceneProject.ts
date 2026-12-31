@@ -63,6 +63,7 @@ export class SceneProject {
   }
 
   spawnPoint: Point3 = [0, 1, .8];
+  initialView?: ScenePreset['view'];
   paintStrokes: PaintStroke[] = [];
   name = '';
   genealogy = newGenealogy();
@@ -175,6 +176,7 @@ export class SceneProject {
     if (this.studio) throw new Error('Terminez votre objet avant d’ouvrir une scène.');
     this.assembly.setObjects(scene.objects ?? []);
     this.name = scene.name;
+    this.initialView = scene.view;
     this.description = scene.description;
     if ('genealogy' in scene) {
       this.genealogy = structuredClone(scene.genealogy);
@@ -209,6 +211,7 @@ export class SceneProject {
       version: SCENE_VERSION, app: SCENE_APP,
       id: this.genealogy.id, name: this.name, description: this.description,
       genealogy: { ...this.genealogy, elements },
+      ...(this.initialView ? { view: this.initialView } : {}),
       logic: logic.graph, spawnPoint: [...this.spawnPoint],
       atmosphere: this.atmosphere, sculptureDetail: this.brush.sculptureDetail,
       sculptEdits: this.sdf.getPrimitives(), paintStrokes: this.paintStrokes, clones, scans,

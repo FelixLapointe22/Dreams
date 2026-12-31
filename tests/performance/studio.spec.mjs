@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test';
 const REFERENCE = 500_000;
-import { download } from '../browser/project.mjs';
+import { download, openFixture } from '../browser/project.mjs';
 import { createGadget } from '../../src/logic/logicTypes.ts';
-import { garden } from './fixtures.mjs';
+import { densityFixture } from './fixtures.mjs';
 import { puppetModel } from '../../src/editor/viewport/puppetModel.ts';
 
 test.beforeEach(async ({ page }) => {
@@ -39,13 +39,13 @@ test.beforeEach(async ({ page }) => {
       meter.lastMove = performance.now();
     }, true);
   });
-  await page.goto('/?scene=jardin-des-orbes');
+  await openFixture(page);
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
 });
 
 test.afterEach(async ({ page }) => expect(await page.pageErrors()).toEqual([]));
 
-async function load(page, count, file = garden(count)) {
+async function load(page, count, file = densityFixture(count)) {
   await page.locator('#project-btn').click();
   await page.locator('#files-btn').click();
   await page.locator('#scene-file').setInputFiles(file);
@@ -155,8 +155,8 @@ async function tabletRun(page, count, label) {
 
 if (process.env.IPAD_BENCH === '1') {
   for (const count of [0, 100_000, 250_000, 495_000]) {
-    test('tablet controls at ' + (count || 'garden') + ' @charges', async ({ page }, info) => {
-      const label = [info.project.name, count || 'garden', info.repeatEachIndex + 1].join('/') + ' ';
+    test('tablet controls at ' + (count || 'workbench') + ' @charges', async ({ page }, info) => {
+      const label = [info.project.name, count || 'workbench', info.repeatEachIndex + 1].join('/') + ' ';
       await tabletRun(page, count, label);
     });
   }
@@ -177,7 +177,7 @@ if (process.env.IPAD_SOAK === '1') {
     const count = 495_000;
     await tabletRun(page, count, 'Initial ');
     const start = performance.now();
-    const source = garden(count);
+    const source = densityFixture(count);
     const input = JSON.parse(source.buffer);
     for (let cycle = 1; cycle <= 5; cycle++) {
       await page.locator('#tablet-files').click();
@@ -351,7 +351,7 @@ test('orbit, colour, effects, play and carving at 500k points', async ({ page })
   await page.keyboard.press('Tab');
   await expect(page.locator('#play-hud-banner')).toBeVisible();
   await page.waitForTimeout(350);
-  // This play view looks away from much of the garden. The visible draw
+  // This play view looks away from much of the workbench. The visible draw
   // must shrink without changing the scene total or the editor draw.
   const counter = page.locator('#stat-splats');
   const total = new Intl.NumberFormat('fr-FR').format(REFERENCE) + ' splats';
@@ -375,7 +375,7 @@ test('orbit, colour, effects, play and carving at 500k points', async ({ page })
 if (process.env.IPAD_LIGHTS) {
   for (const n of [0, 2, 6]) {
     test('orbit with a full scene and ' + n + ' custom lights @lights', async ({ page }) => {
-      const file = garden(REFERENCE);
+      const file = densityFixture(REFERENCE);
       const doc = JSON.parse(file.buffer);
       doc.atmosphere.sunShadows = n > 0;
       for (let i = 0; i < n; i++) {

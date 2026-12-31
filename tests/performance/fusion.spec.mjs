@@ -1,18 +1,13 @@
+import { openFixture } from '../browser/project.mjs';
 import { expect, test } from '@playwright/test';
 
 // Leave the original direct-entry benchmark comparable with earlier builds.
 // The optional route exercises the same draws after saving, reopening and resuming.
-async function openGarden(page) {
-  if (process.env.IPAD_GALLERY !== '1') {
-    await page.goto('/?scene=jardin-des-orbes');
-    await page.locator('#quick-pencil').tap();
-    return;
-  }
-  await page.goto('/');
-  const gallery = page.locator('#files-dialog');
-  await page.locator('[data-scene=jardin-des-orbes] .open-card').tap();
-  await expect(gallery).toBeHidden();
+async function openBenchmark(page) {
+  await openFixture(page);
   await page.locator('#quick-pencil').tap();
+  if (process.env.IPAD_GALLERY !== '1') return;
+  const gallery = page.locator('#files-dialog');
   await page.locator('#tablet-files').tap();
   await page.locator('#gallery-save').tap();
   await page.locator('#project-name').fill('Reprise avant fusion');
@@ -68,7 +63,7 @@ if (process.env.IPAD_BLEND === '1') {
           }
         };
       });
-      await openGarden(page);
+      await openBenchmark(page);
       await page.waitForFunction(() => window.stats.draws.length >= 40);
       const rows = await page.evaluate(async force => {
         const canvas = document.querySelector('#viewport-container canvas');

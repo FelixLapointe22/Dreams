@@ -3,7 +3,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { bridgeScene, onRamp } from '../bridges.mjs';
 import { SceneProject } from '../../src/editor/sceneProject.ts';
 import { serializeScene } from '../../src/io/sceneFile.ts';
-import { download, exportProject, openFiles } from './project.mjs';
+import { openFixture, download, exportProject, openFiles } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 async function shot(page, info, name) {
@@ -39,7 +39,7 @@ async function openBridges(page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/?scene=jardin-des-orbes');
+  await openFixture(page);
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
 });
 test.afterEach(async ({ page }) => expect((await page.pageErrors()).map(e => e.message)).toEqual([]));

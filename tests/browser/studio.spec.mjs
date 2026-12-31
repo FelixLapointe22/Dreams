@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { download, exportProject, openFiles } from './project.mjs';
+import { openFixture, download, exportProject, openFiles } from './project.mjs';
 
 // Exercise the production bundle through its public controls, including workers and IndexedDB.
 test.beforeEach(async ({ page }) => {
   await page.route('https://**/*', route => route.abort());
-  await page.goto('/?scene=jardin-des-orbes');
+  await openFixture(page);
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
 });
 
@@ -202,6 +202,7 @@ test('direct play works without wiring tools and leaving Logic during download k
     await route.continue();
   });
   try {
+    await page.locator('#viewport-container canvas').focus();
     await page.keyboard.press('Tab');
     await expect(page.locator('#play-score')).toHaveText('Orbes 0 / 2');
     await page.locator('#play-mute-btn').click();

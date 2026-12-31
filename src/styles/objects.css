@@ -48,7 +48,10 @@
 #join-group-btn { color: var(--accent); overflow-wrap: anywhere; white-space: normal; }
 #multi-actions.single-group [data-clones], #multi-actions:has(#join-selection-btn:not([hidden])) [data-clones] { display: none; }
 #join-selection-btn svg { color: var(--accent); }
-#selection-options #scope-row { order: -3; }
+#selection-options #scope-tools { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 6px; order: -3; }
+#scope-row { min-width: 0; }
+#sheet-body #scope-hide { padding: 0; }
+#scope-hide:not([aria-pressed=true]) .slash { display: none; }
 #selection-options #multi-options { order: -1; }
 #studio-sidebar[data-page=assembly]:has(#multi-options:not([hidden])) { height: 652px; }
 #object-dock #multi-list-btn span, #scope-exit-btn span, #scope-row span {
@@ -137,6 +140,10 @@
 #sheet-body .multi-heading button { padding-inline: 9px; font-size: 13px; }
 #clone-list label { overflow-wrap: anywhere; }
 #clone-list input { flex: none; }
+#clone-list .group-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 2px; }
+#clone-list .group-row label { border-radius: 12px 4px 4px 12px; }
+#clone-list .group-row button { color: var(--accent); border-radius: 4px 12px 12px 4px; padding: 0; }
+#clone-list .group-row button svg { transform: rotate(-90deg); }
 #palette #asm-tool-multi { font-size: 10px; letter-spacing: -.15px; }
 .grouping #palette button[aria-expanded=true]::after { right: 0; }
 .right-handed.grouping #palette button[aria-expanded=true]::after { left: 0; right: auto; }

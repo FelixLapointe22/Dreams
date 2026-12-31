@@ -113,7 +113,7 @@ export class EditorViewport {
     controls.enableDamping = true;
   }
 
-  resetCamera(view?: GalleryView): void {
+  resetCamera(view: GalleryView | undefined = this.project.initialView): void {
     this.previous.length = 0;
     // Older projects have no view. Ignore an invalid bookmark independently
     // of the scene itself, so a user can always open it and recenter.
@@ -126,7 +126,7 @@ export class EditorViewport {
         return;
       }
     }
-    // Leave the lower edge of the floating island clear of the creation dock.
+    // Standard framing for an empty studio or a project without a home view.
     this.setOrbit({ position: new THREE.Vector3(7.2, 3.96, 7.96), target: new THREE.Vector3(0, 0, .46),
       limit: ORBIT_LIMIT, far: FAR });
   }

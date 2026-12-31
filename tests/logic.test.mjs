@@ -1,3 +1,4 @@
+import { workbench } from './fixtures/workbench.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Ray, Vector3 } from 'three';
@@ -7,7 +8,6 @@ import { frequency } from '../src/audio/webAudioEngine.ts';
 import { SdfEngine } from '../src/sdf/sdfEngine.ts';
 import { AssemblySystem } from '../src/editor/assemblySystem.ts';
 import { PuppetController } from '../src/editor/puppetController.ts';
-import { SCENE_PRESETS } from '../src/editor/presets.ts';
 
 const pad = { id: 'pad', blueprintId: 'floating-pad', position: [0, 0, 0], rotationY: 0,
   scale: 1, tintHex: '#444444', tintAmount: 0, tag: 'lift' };
@@ -135,7 +135,7 @@ test('sound triggers on rising edges only and scale degrees repeat at the octave
 });
 
 test('demo can collect either orb first, activate the checkpoint, open the gate and restart', () => {
-  const scene = SCENE_PRESETS.find(s => s.id === 'jardin-des-orbes');
+  const scene = workbench;
   const snapshot = JSON.stringify(scene);
   for (const order of [['prize-a', 'prize-b'], ['prize-b', 'prize-a']]) {
     const e = new LogicEngine(scene.logic, scene.clones, scene.atmosphere);
@@ -231,7 +231,7 @@ test('real SDF substeps carry a standing rider through translation, descent and 
 });
 
 test('the demo is traversable on foot through the unlocked arch', () => {
-  const scene = SCENE_PRESETS.find(s => s.id === 'jardin-des-orbes');
+  const scene = workbench;
   const sdf = new SdfEngine();
   sdf.setPrimitives(scene.sculptEdits);
   const assembly = new AssemblySystem();

@@ -282,7 +282,24 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
           selectionChanged();
         };
         label.append(input, name);
-        rows.append(label);
+        const group = assembly.groups.byId.get(id);
+        if (group) {
+          const row = document.createElement('div');
+          row.className = 'group-row';
+          const open = document.createElement('button');
+          open.type = 'button';
+          open.dataset.subgroup = id;
+          open.innerHTML = '<svg aria-hidden="true"><use href="#chevron"/></svg>';
+          describe(open, 'Ouvrir « ' + group.name + ' »');
+          open.onclick = () => {
+            editor.objects.groupAction('browse', id);
+            const parent = byId('scope-row');
+            parent.focus({ preventScroll: true });
+            parent.scrollIntoView({ block: 'nearest' });
+          };
+          row.append(label, open);
+          rows.append(row);
+        } else rows.append(label);
         return input;
       });
       checklist.replaceChildren(rows);
@@ -296,7 +313,7 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
     const count = assembly.selection.ids.size;
     const label = group ? group.name + ' · ' + count : count + (count > 1 ? ' objets' : ' objet');
     const counter = byId('multi-list-btn');
-    counter.querySelector('span')!.textContent = label;
+    counter.querySelector('span')!.textContent = count ? label : 'Liste';
     counter.title = group ? 'Réglages de « ' + group.name + ' »' : 'Objets de la scène';
     byId('panel-assembly').classList.toggle('selecting-many', multiple || !!group);
     byId('multi-options').hidden = !multiple;

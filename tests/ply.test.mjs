@@ -1,10 +1,10 @@
+import { workbench } from './fixtures/workbench.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { inspectScan } from '../src/io/splatReader.ts';
 import { importSplats } from '../src/io/splatImporter.ts';
 import { scanResolution } from '../src/io/scanResolution.ts';
-import { SCENE_PRESETS } from '../src/editor/presets.ts';
 import { parseScene, serializeScene } from '../src/io/sceneFile.ts';
 import { Field, SPLAT_STRIDE, SURFACE_PROFILE, vectorLength } from '../src/splats/layout.ts';
 import { SplatAtlas } from '../src/splats/splatAtlas.ts';
@@ -146,7 +146,7 @@ test('a dense mesh preview shares storage, round-trips in JSON and keeps its sou
   assert.equal(atlas.data.buffer, asset.data.buffer);
   assert.ok(atlas.data.length > asset.data.length);
   atlas.dispose();
-  const scene = parseScene(JSON.stringify({ ...SCENE_PRESETS[0], version: 4 }));
+  const scene = parseScene(JSON.stringify({ ...workbench, version: 4 }));
   scene.scans = [asset];
   const stored = JSON.parse(serializeScene(scene));
   assert.equal(Buffer.from(stored.scans[0].data, 'base64').length, 777 * SPLAT_STRIDE * 4);

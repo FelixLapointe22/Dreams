@@ -163,7 +163,9 @@ export class AssemblySystem {
    * of stretched scans, ornaments and linked copies, even off screen. */
   selectionBounds(): THREE.Box3 {
     const box = new THREE.Box3(), point = new THREE.Vector3();
-    for (const clone of this.selectedClones) {
+    const group = !this.picked.ids.size && this.index.scope;
+    const targets = group ? this.clones.filter(c => this.index.unitOf(c.id)) : this.selectedClones;
+    for (const clone of targets) {
       const entry = this.cache.get(clone.blueprintId);
       if (!entry) continue;
       const m = rotationMatrix(clone, this.basis).scale(localScale(clone, this.size)).setPosition(...clone.position);
@@ -273,6 +275,13 @@ export class AssemblySystem {
   private reindex(groups: readonly CloneGroup[], scope: string | undefined, selected: Iterable<string>, multiple = false) {
     this.index = new CloneGroups(this.clones, groups, scope);
     this.selectClones(selected, multiple);
+  }
+
+  // The list can move one level at a time without selecting a transform target.
+  browseGroup(child?: string): void {
+    const { records, scope, parent, byId, units } = this.index;
+    if (child && byId.has(child) && units.has(child)) this.reindex(records, child, [], true);
+    else if (!child && scope) this.reindex(records, parent.get(scope.id), [], true);
   }
 
   enterGroup(): void {

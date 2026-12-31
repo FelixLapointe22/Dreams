@@ -52,6 +52,13 @@ const SKY_THEMES: Record<SkyThemeId, SkyPalette> = {
     sun: new THREE.Color('#fff0d2'),
     fog: new THREE.Color('#bce2fc'),
   },
+  desert: {
+    zenith: new THREE.Color('#1d93c0'),
+    horizon: new THREE.Color('#ffd595'),
+    ground: new THREE.Color('#ba6e56'),
+    sun: new THREE.Color('#ffe3af'),
+    fog: new THREE.Color('#ffc78b'),
+  },
   biolum: {
     zenith: new THREE.Color('#161741'),
     horizon: new THREE.Color('#37599e'),
@@ -115,6 +122,7 @@ export class HybridSplatRenderer {
   private marks: readonly SplatRange[] = [];
   private display?: readonly SplatRange[];
   private group = false;
+  private hideSurroundings = false;
   readonly finishLighting = createFinishLighting();
   readonly lighting = new SceneLighting(this.finishLighting);
   private readonly material: THREE.ShaderMaterial;
@@ -151,6 +159,7 @@ export class HybridSplatRenderer {
         uSunIntensity: { value: 1.05 },
         uStudioLighting: { value: 0.0 },
         uAmbient: { value: 1 },
+        uDesert: { value: false },
         uIsolation: { value: false },
       },
     });
@@ -186,6 +195,7 @@ export class HybridSplatRenderer {
 
     const ambient = atmo.ambient ?? 1;
     this.skyMaterial.uniforms.uAmbient.value = ambient;
+    this.skyMaterial.uniforms.uDesert.value = atmo.theme === 'desert';
     this.lighting.sunShadows = !!atmo.sunShadows;
     this.material.uniforms.uSunDir.value.copy(sunDir);
     this.material.uniforms.uSunColor.value.copy(palette.sun);
@@ -306,7 +316,14 @@ export class HybridSplatRenderer {
 
   get isolated(): boolean { return this.skyMaterial.uniforms.uIsolation.value; }
 
-  setContext(draft: boolean, group: boolean, marks: readonly SplatRange[]): void {
+  // The same mask applies to the main pass and a live transform. Never
+  // remove the hidden geometry from the project, the shadow atlas or exports.
+  private displayRanges(ranges: readonly SplatRange[]): readonly SplatRange[] {
+    const decorated = this.ranges.decorate(ranges, this.marks, this.group);
+    return this.hideSurroundings ? decorated.filter(range => !range.muted) : decorated;
+  }
+
+  setContext(draft: boolean, group: boolean, marks: readonly SplatRange[], hide = false): void {
     this.reusableView = false;
     this.skyMaterial.uniforms.uIsolation.value = draft || group;
     // Even an unused per-fragment isolation branch costs time on a dense
@@ -318,8 +335,9 @@ export class HybridSplatRenderer {
       this.group = group;
     }
     this.marks = marks;
-    this.floorCount = marks.reduce((n, mark) => n + (mark.floor ? 1 : 0), 0);
-    this.display = this.ranges.decorate(this.ranges.posed, marks, group);
+    this.hideSurroundings = group && hide;
+    this.display = this.displayRanges(this.ranges.posed);
+    this.floorCount = this.display.reduce((n, mark) => n + (mark.floor ? 1 : 0), 0);
   }
 
   private packClones(writer: CloneWriter, count: number, limit: number, relocated: boolean): number {
@@ -369,7 +387,7 @@ export class HybridSplatRenderer {
       this.lastView.copy(camera.matrixWorldInverse);
       this.lastProjection.copy(camera.projectionMatrix);
     }
-    const ranges = preview ? this.ranges.decorate(this.ranges.preview(preview), this.marks, this.group)
+    const ranges = preview ? this.displayRanges(this.ranges.preview(preview))
       : this.display ?? this.ranges.posed;
     this.floors.update(ranges, this.atlas.data, this.floorCount);
     if (preview) {
