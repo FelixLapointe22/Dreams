@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="732" viewBox="0 0 1400 732" font-family="Arial, Helvetica, sans-serif" role="img" aria-labelledby="title desc"><title id="title">Le sommet framboise · Profil</title><desc id="desc">De la nappe à la mèche. Hauteurs des appuis et centres des trois orbes</desc>
+<rect x="0" y="0" width="1400" height="732" rx="0" fill="#FAF8F2" stroke="none" stroke-width="1" />
+<text x="38" y="44" font-size="17" font-weight="700" text-anchor="start" fill="#006A65" letter-spacing="2">SPLATSHAPER     /     PROFIL     /     03</text>
+<text x="36" y="94" font-size="38" font-weight="700" text-anchor="start" fill="#142F39" >De la nappe à la mèche</text>
+<text x="1362" y="44" font-size="19" font-weight="700" text-anchor="end" fill="#142F39" >Le sommet framboise</text>
+<text x="1362" y="87" font-size="18" font-weight="500" text-anchor="end" fill="#456570" >Hauteurs des appuis et centres des trois orbes</text>
+<rect x="55" y="122" width="1290" height="499" rx="14" fill="#F9EBE4" stroke="#BDCECF" stroke-width="1.5" />
+<path d="M1297 123 L1297 621" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="1297" y="647" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >−6</text>
+<path d="M1149 123 L1149 621" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="1149" y="647" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >−4</text>
+<path d="M1001 123 L1001 621" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="1001" y="647" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >−2</text>
+<path d="M853 123 L853 621" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="853" y="647" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >0</text>
+<path d="M705 123 L705 621" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="705" y="647" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >2</text>
+<path d="M557 123 L557 621" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="557" y="647" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >4</text>
+<path d="M409 123 L409 621" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="409" y="647" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >6</text>
+<path d="M261 123 L261 621" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="261" y="647" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >8</text>
+<path d="M113 123 L113 621" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="113" y="647" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >10</text>
+<path d="M56 556 L1344 556" fill="none" stroke="#456570" stroke-width="2" />
+<text x="44" y="562" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >0</text>
+<path d="M56 482 L1344 482" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="488" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >1</text>
+<path d="M56 408 L1344 408" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="414" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >2</text>
+<path d="M56 334 L1344 334" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="340" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >3</text>
+<path d="M56 260 L1344 260" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="266" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >4</text>
+<path d="M56 186 L1344 186" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="192" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >5</text>
+<text x="44" y="125" font-size="16" font-weight="700" text-anchor="end" fill="#456570" >Y</text>
+<text x="1374" y="647" font-size="16" font-weight="700" text-anchor="end" fill="#456570" >Z</text>
+<rect x="113" y="556" width="1184" height="25.16" rx="3.7" fill="#E49898" stroke="#B2696D" stroke-width="1.85" />
+<rect x="531.1" y="547.12" width="740" height="8.88" rx="3.7" fill="#fffaf0" stroke="#B38B76" stroke-width="1.85" />
+<rect x="564.4" y="422.8" width="162.8" height="124.32" rx="3.7" fill="#FFE1A4" stroke="#876335" stroke-width="1.85" />
+<rect x="564.4" y="446.48" width="162.8" height="11.84" rx="3.7" fill="#BF3864" stroke="#AE4C45" stroke-width="1.85" />
+<rect x="564.4" y="422.8" width="162.8" height="15.54" rx="3.7" fill="#FFFCF5" stroke="#BE9262" stroke-width="1.85" />
+<circle cx="645.8" cy="389.5" r="11.47" fill="#DA8102" stroke="#FFFCF5" stroke-width="2" />
+<path d="M645.8 422.8 L645.8 402.82" fill="none" stroke="#876335" stroke-width="1.4" stroke-dasharray="8 7"/>
+<rect x="719.8" y="367.3" width="133.2" height="179.82" rx="3.7" fill="#FAC27A" stroke="#876335" stroke-width="1.85" />
+<rect x="719.8" y="390.98" width="133.2" height="11.84" rx="3.7" fill="#BF3864" stroke="#AE4C45" stroke-width="1.85" />
+<rect x="719.8" y="367.3" width="133.2" height="15.54" rx="3.7" fill="#FFFCF5" stroke="#BE9262" stroke-width="1.85" />
+<circle cx="786.4" cy="334" r="11.47" fill="#DA8102" stroke="#FFFCF5" stroke-width="2" />
+<path d="M786.4 367.3 L786.4 347.32" fill="none" stroke="#876335" stroke-width="1.4" stroke-dasharray="8 7"/>
+<rect x="853" y="315.5" width="207.2" height="231.62" rx="3.7" fill="#FFF2BD" stroke="#876335" stroke-width="1.85" />
+<rect x="853" y="339.18" width="207.2" height="11.84" rx="3.7" fill="#BF3864" stroke="#AE4C45" stroke-width="1.85" />
+<rect x="853" y="315.5" width="207.2" height="15.54" rx="3.7" fill="#FFFCF5" stroke="#BE9262" stroke-width="1.85" />
+<circle cx="956.6" cy="282.2" r="11.47" fill="#DA8102" stroke="#FFFCF5" stroke-width="2" />
+<path d="M956.6 315.5 L956.6 295.52" fill="none" stroke="#876335" stroke-width="1.4" stroke-dasharray="8 7"/>
+<rect x="994.34" y="228.18" width="28.12" height="87.32" rx="3.7" fill="#F9DECC" stroke="#A83743" stroke-width="1.85" />
+<path d="M1008.4 228.18 L1008.4 219.3" fill="none" stroke="#2C4956" stroke-width="3" />
+<circle cx="1008.4" cy="204.5" r="14.06" fill="#FFA529" stroke="#FFFCF5" stroke-width="2" />
+<rect x="349.8" y="548.6" width="162.8" height="14.06" rx="3.7" fill="#ABC5D4" stroke="#456570" stroke-width="1.85" />
+<rect x="349.8" y="433.9" width="162.8" height="14.06" rx="5.180000000000001" fill="#FFFCF5" stroke="#006A65" stroke-width="2.6" stroke-dasharray="8 7"/>
+<path d="M431.2 548.6 L431.2 433.9" fill="none" stroke="#006A65" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7"/>
+<path d="M309.84 548.6 L309.84 433.9" fill="none" stroke="#47606B" stroke-width="1.6" />
+<path d="M303.84 548.6 L315.84 548.6" fill="none" stroke="#47606B" stroke-width="1.6" />
+<path d="M303.84 433.9 L315.84 433.9" fill="none" stroke="#47606B" stroke-width="1.6" />
+<g transform="rotate(-90 309.84 491.25)"><rect x="272.43999999999994" y="478.25" width="74.80000000000001" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="309.84" y="497.25" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >1,55 m</text>
+</g><path d="M1165.28 556 L1165.28 315.5" fill="none" stroke="#47606B" stroke-width="1.6" />
+<path d="M1159.28 556 L1171.28 556" fill="none" stroke="#47606B" stroke-width="1.6" />
+<path d="M1159.28 315.5 L1171.28 315.5" fill="none" stroke="#47606B" stroke-width="1.6" />
+<g transform="rotate(-90 1165.28 435.75)"><rect x="1127.8799999999999" y="422.75" width="74.80000000000001" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="1165.28" y="441.75" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >3,25 m</text>
+</g><path d="M512.6 433.9 L512.6 381.36" fill="none" stroke="#456570" stroke-width="1.4" stroke-dasharray="8 7"/>
+<path d="M564.4 422.8 L564.4 381.36" fill="none" stroke="#456570" stroke-width="1.4" stroke-dasharray="8 7"/>
+<path d="M512.6 381.36 L564.4 381.36" fill="none" stroke="#456570" stroke-width="2" />
+<rect x="501.1" y="338.76" width="74.80000000000001" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="538.5" y="357.76" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >0,70 m</text>
+<rect x="175.5" y="509.70000000000005" width="74.80000000000001" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="212.9" y="528.7" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Départ</text>
+<rect x="384" y="389.08" width="94.4" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="431.2" y="408.08" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Bol haut</text>
+<rect x="388.9" y="503.78" width="84.60000000000001" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="431.2" y="522.78" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Bol bas</text>
+<rect x="588.8" y="468.26" width="114" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="645.8" y="487.26" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >A · 1,80 m</text>
+<rect x="729.4" y="415.72" width="114" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="786.4" y="434.72" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >B · 2,55 m</text>
+<rect x="899.6" y="369.1" width="114" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="956.6" y="388.1" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >C · 3,25 m</text>
+<rect x="1045.2" y="204.82" width="133.60000000000002" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="1112" y="223.82" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Mèche 4,55 m</text>
+<rect x="623.06" y="221.1" width="251.20000000000002" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="748.66" y="240.1" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Orbes à 45 cm des appuis</text>
+<text x="55" y="692" font-size="17" font-weight="700" text-anchor="start" fill="#006A65" >Axes en mètres     /     Z diminue vers la droite</text>
+<text x="1345" y="692" font-size="18" font-weight="500" text-anchor="end" fill="#456570" >Le bol est représenté aux deux extrémités de sa course verticale de 2,8 s.</text>
+</svg>

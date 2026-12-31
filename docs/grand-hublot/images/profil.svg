@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="928" viewBox="0 0 1400 928" font-family="Arial, Helvetica, sans-serif" role="img" aria-labelledby="title desc"><title id="title">Le grand hublot · Profil</title><desc id="desc">La vue à mi-course. Projection latérale, six secondes après le contact</desc>
+<rect x="0" y="0" width="1400" height="928" rx="0" fill="#FAF8F2" stroke="none" stroke-width="1" />
+<text x="38" y="44" font-size="17" font-weight="700" text-anchor="start" fill="#006A65" letter-spacing="2">SPLATSHAPER     /     PROFIL     /     04</text>
+<text x="36" y="94" font-size="38" font-weight="700" text-anchor="start" fill="#142F39" >La vue à mi-course</text>
+<text x="1362" y="44" font-size="19" font-weight="700" text-anchor="end" fill="#142F39" >Le grand hublot</text>
+<text x="1362" y="87" font-size="18" font-weight="500" text-anchor="end" fill="#456570" >Projection latérale, six secondes après le contact</text>
+<rect x="55" y="122" width="1290" height="695" rx="14" fill="#F0EEE8" stroke="#BDCECF" stroke-width="1.5" />
+<path d="M1303 123 L1303 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="1303" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >−12</text>
+<path d="M1211 123 L1211 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="1211" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >−10</text>
+<path d="M1119 123 L1119 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="1119" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >−8</text>
+<path d="M1027 123 L1027 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="1027" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >−6</text>
+<path d="M935 123 L935 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="935" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >−4</text>
+<path d="M843 123 L843 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="843" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >−2</text>
+<path d="M751 123 L751 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="751" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >0</text>
+<path d="M659 123 L659 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="659" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >2</text>
+<path d="M567 123 L567 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="567" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >4</text>
+<path d="M475 123 L475 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="475" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >6</text>
+<path d="M383 123 L383 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="383" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >8</text>
+<path d="M291 123 L291 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="291" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >10</text>
+<path d="M199 123 L199 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="199" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >12</text>
+<path d="M107 123 L107 817" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="107" y="843" font-size="16" font-weight="500" text-anchor="middle" fill="#456570" >14</text>
+<path d="M56 760 L1344 760" fill="none" stroke="#456570" stroke-width="2" />
+<text x="44" y="766" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >0</text>
+<path d="M56 714 L1344 714" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="720" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >1</text>
+<path d="M56 668 L1344 668" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="674" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >2</text>
+<path d="M56 622 L1344 622" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="628" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >3</text>
+<path d="M56 576 L1344 576" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="582" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >4</text>
+<path d="M56 530 L1344 530" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="536" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >5</text>
+<path d="M56 484 L1344 484" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="490" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >6</text>
+<path d="M56 438 L1344 438" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="444" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >7</text>
+<path d="M56 392 L1344 392" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="398" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >8</text>
+<path d="M56 346 L1344 346" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="352" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >9</text>
+<path d="M56 300 L1344 300" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="306" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >10</text>
+<path d="M56 254 L1344 254" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="260" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >11</text>
+<path d="M56 208 L1344 208" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="214" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >12</text>
+<path d="M56 162 L1344 162" fill="none" stroke="#A8BFC5" stroke-width="1" />
+<text x="44" y="168" font-size="16" font-weight="500" text-anchor="end" fill="#456570" >13</text>
+<text x="44" y="125" font-size="16" font-weight="700" text-anchor="end" fill="#456570" >Y</text>
+<text x="1374" y="843" font-size="16" font-weight="700" text-anchor="end" fill="#456570" >Z</text>
+<rect x="751" y="141.76" width="552" height="647.68" rx="0" fill="#84cbd4" stroke="none" stroke-width="0" opacity=".33"/>
+<rect x="107" y="760" width="299" height="21.62" rx="2.3000000000000003" fill="#EED5A6" stroke="#876335" stroke-width="1.85" />
+<rect x="406" y="760" width="207" height="21.62" rx="2.3000000000000003" fill="#EED5A6" stroke="#876335" stroke-width="1.85" />
+<rect x="107" y="541.5" width="299" height="11.5" rx="2.3000000000000003" fill="#938777" stroke="#142F39" stroke-width="1.85" />
+<rect x="740.65" y="162" width="20.7" height="322" rx="2.3000000000000003" fill="#2C4956" stroke="#142F39" stroke-width="1.85" />
+<rect x="740.65" y="741.6" width="20.7" height="41.4" rx="2.3000000000000003" fill="#2C4956" stroke="#142F39" stroke-width="1.85" />
+<rect x="765.49" y="175.8" width="12.42" height="285.2" rx="2.3000000000000003" fill="#B37E56" stroke="#876335" stroke-width="1.85" />
+<rect x="765.49" y="470.2" width="12.42" height="285.2" rx="0.92" fill="none" stroke="#876335" stroke-width="2" stroke-dasharray="8 7"/>
+<path d="M671.88 741.6 L671.88 484" fill="none" stroke="#456570" stroke-width="1.6" />
+<path d="M677.86 741.6 L665.9 741.6" fill="none" stroke="#456570" stroke-width="2" />
+<path d="M677.86 484 L665.9 484" fill="none" stroke="#456570" stroke-width="2" />
+<path d="M837.02 612.8 L837.02 318.4" fill="none" stroke="#47606B" stroke-width="1.6" />
+<path d="M831.02 612.8 L843.02 612.8" fill="none" stroke="#47606B" stroke-width="1.6" />
+<path d="M831.02 318.4 L843.02 318.4" fill="none" stroke="#47606B" stroke-width="1.6" />
+<g transform="rotate(-90 837.02 465.59999999999997)"><rect x="799.62" y="452.59999999999997" width="74.80000000000001" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="837.02" y="471.59999999999997" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >6,40 m</text>
+</g><path d="M613 759.08 L613 729.18" fill="none" stroke="#876335" stroke-width="5" />
+<path d="M1211 760 L1211 346" fill="none" stroke="#428698" stroke-width="5" />
+<rect x="560.33" y="711.7" width="31.74" height="48.3" rx="2.3000000000000003" fill="#8F7961" stroke="#876335" stroke-width="1.85" />
+<circle cx="935" cy="592.1" r="55.199999999999996" fill="#2F6F86" stroke="#142F39" stroke-width="2" />
+<circle cx="935" cy="592.1" r="5.52" fill="#FFFCF5" stroke="#FFFCF5" stroke-width="2" />
+<path d="M281.8 691 L935 536.9" fill="none" stroke="#0862A5" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7"/>
+<path d="M281.8 691 L935 647.3" fill="none" stroke="#0862A5" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7"/>
+<circle cx="281.8" cy="691" r="6.8999999999999995" fill="#0862A5" stroke="#FFFCF5" stroke-width="2" />
+<circle cx="537.1" cy="739.3" r="6.44" fill="#AF3817" stroke="#FFFCF5" stroke-width="2" />
+<rect x="634.48" y="500.9" width="74.80000000000001" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="671.88" y="519.9" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >5,60 m</text>
+<rect x="244.4" y="644.42" width="74.80000000000001" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="281.8" y="663.42" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Caméra</text>
+<rect x="222.01999999999998" y="571.74" width="84.60000000000001" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="264.32" y="590.74" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Couloir</text>
+<rect x="516.4200000000001" y="686.28" width="84.60000000000001" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="558.72" y="705.28" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Pupitre</text>
+<rect x="422.6" y="489.4" width="114" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="479.6" y="508.4" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Passerelle</text>
+<rect x="923.14" y="485.72" width="202.20000000000002" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="1024.24" y="504.72" font-size="17" font-weight="700" text-anchor="middle" fill="#0862A5" >Coupe de la baleine</text>
+<rect x="917.62" y="684.44" width="202.20000000000002" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="1018.72" y="703.44" font-size="17" font-weight="700" text-anchor="middle" fill="#0862A5" >Centre à Y = 3,65 m</text>
+<rect x="1140.2" y="303.56" width="114" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="1197.2" y="322.56" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Fond peint</text>
+<rect x="522.6" y="303.1" width="153.20000000000002" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="599.2" y="322.1" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Poche du volet</text>
+<rect x="881.86" y="206.04" width="153.20000000000002" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="958.46" y="225.04" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Ouvert à 1,6 s</text>
+<rect x="499.28000000000003" y="426.84" width="133.60000000000002" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="566.08" y="445.84" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Baie dégagée</text>
+<rect x="1050.78" y="384.98" width="74.80000000000001" height="26" rx="6" fill="#FFFCF5" stroke="#A8BDBE" stroke-width="1" />
+<text x="1088.18" y="403.98" font-size="17" font-weight="700" text-anchor="middle" fill="#142F39" >Canyon</text>
+<text x="55" y="888" font-size="17" font-weight="700" text-anchor="start" fill="#006A65" >Axes en mètres     /     Z diminue vers la droite</text>
+<text x="1345" y="888" font-size="18" font-weight="500" text-anchor="end" fill="#456570" >En bleu, les rayons de la caméra de galerie vers le dos et le ventre de la baleine.</text>
+</svg>
