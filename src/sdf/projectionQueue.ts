@@ -3,10 +3,20 @@ import type { EdgeSettings } from '../quality.ts';
 import { compilePrimitive } from './field.ts';
 import { projectBricks, type BrickPatch } from './projection.ts';
 
+/** Earlier geometry that a history step takes off the visible surface. Its
+ * footprint is projected again together with the shapes that follow it. */
+export interface Undone {
+  shapes: SculptPrimitive[];
+  strokes: DetailStroke[];
+}
+
 export type ProjectionRequest = {
   offset: number;
   edits: SculptPrimitive[];
-} & ({ step: number; from: number; lane: number; lanes: number; detail?: readonly DetailStroke[]; edges?: EdgeSettings; retile?: boolean } | { prepare: true });
+} & ({
+  step: number; from: number; lane: number; lanes: number;
+  detail?: readonly DetailStroke[]; edges?: EdgeSettings; retile?: boolean; undone?: Undone;
+} | { prepare: true });
 
 function createWorker(): Worker {
   return new Worker(new URL('./projectionWorker.ts', import.meta.url), { type: 'module' });
@@ -74,8 +84,8 @@ export class ProjectionQueue {
 
   append(
     edits: SculptPrimitive[], from: number, step: number,
-    commit: (patch: BrickPatch, replace: boolean) => void, rebuild = false,
-    detail?: readonly DetailStroke[], retile = false, edges?: EdgeSettings,
+    commit: (patch: BrickPatch, replace: boolean, shapes: SculptPrimitive[]) => void, rebuild = false,
+    detail?: readonly DetailStroke[], retile = false, edges?: EdgeSettings, undone?: Undone,
   ): void {
     // A stationary press deepens the latest dab without growing the list.
     // Resend that suffix even when its previous pose is still in flight.
@@ -84,10 +94,11 @@ export class ProjectionQueue {
     const batch = { from, previewFrom: rebuild ? edits.length : from };
     this.batch = batch;
 
-    const complete = (patch: BrickPatch, end: number) => {
+    const complete = (patch: BrickPatch, shapes: SculptPrimitive[]) => {
       if (this.batch !== batch) return;
-      commit(patch, batch.from === 0);
-      batch.from = batch.previewFrom = Math.min(end, this.sent);
+      commit(patch, batch.from === 0, shapes);
+      undone = undefined;
+      batch.from = batch.previewFrom = Math.min(shapes.length, this.sent);
       if (batch.from < edits.length) send();
       else this.finish();
       this.refresh();
@@ -102,15 +113,16 @@ export class ProjectionQueue {
       batch.from = retile ? edits.length : 0;
       this.sent = edits.length;
       complete(projectBricks(edits.map(compilePrimitive), step, batch.from, [], 0, 1,
-        detail, retile ? detail?.at(-1) : undefined, edges), edits.length);
+        detail, retile ? detail?.slice(-1) : undefined, edges), edits.slice());
     };
 
     const send = () => {
       const lanes = this.lanes;
       if (!lanes) return fallback();
-      const end = edits.length, offset = this.sent;
-      const changes = edits.slice(offset);
-      this.sent = end;
+      // A dab can still be deepened in place while this batch is in flight.
+      const shapes = edits.slice(), offset = this.sent;
+      const changes = offset ? shapes.slice(offset) : shapes;
+      this.sent = shapes.length;
       const results: BrickPatch[] = [];
       let remaining = lanes;
       const receive = (lane: number, patch: BrickPatch) => {
@@ -126,7 +138,7 @@ export class ProjectionQueue {
         if (lanes > 1 && !batch.from) {
           for (const [key, tile] of ordered) if (!tile) ordered.delete(key);
         }
-        complete(ordered, end);
+        complete(ordered, shapes);
       };
       try {
         for (let lane = 0; lane < lanes; lane++) {
@@ -140,6 +152,7 @@ export class ProjectionQueue {
           const request: ProjectionRequest = {
             offset, edits: changes, step, from: batch.from, lane, lanes, ...(edges ? { edges } : {}),
             ...(detail?.length ? { detail, retile } : {}),
+            ...(undone ? { undone } : {}),
           };
           worker.postMessage(request);
         }

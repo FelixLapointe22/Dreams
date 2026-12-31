@@ -128,6 +128,13 @@ export function compilePrimitive(p: SculptPrimitive): CompiledPrimitive {
   };
 }
 
+/** Convert a field-space band to a conservative world-space width. The
+ * pyramid uses max(|x|, |z|), so its corners can extend along both axes. */
+export function fieldStretch(p: CompiledPrimitive): number {
+  const aspect = Math.max(p.sx, p.sy, p.sz) / p.minScale;
+  return p.typeCode === TYPE_TO_CODE.pyramid ? aspect * Math.SQRT2 : aspect;
+}
+
 export function primitiveDistance(c: CompiledPrimitive, wx: number, wy: number, wz: number): number {
   const dx = wx - c.px;
   const dy = wy - c.py;

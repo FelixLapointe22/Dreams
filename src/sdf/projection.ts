@@ -11,7 +11,8 @@ export type BrickPatch = Map<string, Projection | null>;
  * projection removes geometry when the last solid in a brick was carved away. */
 export function projectBricks(
   primitives: CompiledPrimitive[], step: number, from = 0, replaced: CompiledPrimitive[] = [],
-  lane = 0, lanes = 1, strokes: readonly DetailStroke[] = [], touched?: DetailStroke, edges?: EdgeSettings,
+  lane = 0, lanes = 1, strokes: readonly DetailStroke[] = [], touched: readonly DetailStroke[] = [],
+  edges?: EdgeSettings,
 ): BrickPatch {
   const nearby: CompiledPrimitive[] = [];
   const clipped: CompiledPrimitive[] = [];
@@ -24,7 +25,12 @@ export function projectBricks(
   const extra = edges ? step * 2 : 0;
   const influence = extra + coarse.radius + coarse.probeRadius + coarse.captureBand + NORMAL_RADIUS;
   const patch: BrickPatch = new Map();
-  if (touched) density?.touched(touched, projectTile);
+  // An undone density stroke may leave no marks at all. Its old footprint
+  // still has to return to the base lattice.
+  if (touched.length) {
+    const index = density ?? new DetailIndex([], grid.cellStep);
+    for (const stroke of touched) index.touched(stroke, projectTile);
+  }
   for (let i = from; i < primitives.length; i++) {
     const source = primitives[i];
     if (from === 0 && source.isSub) continue;

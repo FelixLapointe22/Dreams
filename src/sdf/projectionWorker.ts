@@ -7,12 +7,14 @@ import type { ProjectionRequest } from './projectionQueue.ts';
 const primitives: CompiledPrimitive[] = [];
 
 self.onmessage = ({ data }: MessageEvent<ProjectionRequest>) => {
-  const replaced = data.offset && data.offset < primitives.length ? primitives.slice(data.offset) : [];
+  // A reset may have discarded the worker's copy of the visible surface.
+  const replaced = 'undone' in data && data.undone ? data.undone.shapes.map(compilePrimitive)
+    : data.offset && data.offset < primitives.length ? primitives.slice(data.offset) : [];
   primitives.length = data.offset;
   for (const edit of data.edits) primitives.push(compilePrimitive(edit));
   if ('prepare' in data) return;
   const patch = projectBricks(primitives, data.step, data.from, replaced, data.lane, data.lanes,
-    data.detail, data.retile ? data.detail?.at(-1) : undefined, data.edges);
+    data.detail, data.undone?.strokes ?? (data.retile ? data.detail?.slice(-1) : undefined), data.edges);
   const transfer: Transferable[] = [];
   for (const p of patch.values()) {
     if (!p) continue;
