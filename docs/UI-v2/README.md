@@ -51,6 +51,7 @@ Ce scénario donne trois priorités à la refonte.
 | La validation sur du matériel réel | [06 · Plan de recette](06-recette.md) | Scénarios reproductibles, mesures, critères d’acceptation et risques |
 | La conservation des commandes existantes | [07 · Correspondance des commandes](07-correspondance.md) | Identifiants HTML, commandes dynamiques, accès de remplacement et cas à tester |
 | La distinction entre rayon et pression | [08 · Story des curseurs verticaux](08-curseurs-verticaux.md) | Travail à réaliser, références Figma au repos et au toucher, critères d’acceptation |
+| La sélection dans la scène et dans la liste | [09 · Story du mode Objets](09-objets-arborescence.md) | Sélection directe, arborescence à la demande, groupes, déplacement et recette sur le sarcophage |
 
 La [planche commentée](reperes.html) conserve la vue d’origine avec ses six repères A à F et les cotes de référence. Le lien **Essayer les six modes** ouvre l’atelier interactif.
 
