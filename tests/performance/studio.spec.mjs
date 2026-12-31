@@ -346,7 +346,10 @@ test('orbit, colour, effects, play and carving at 500k points', async ({ page })
   await page.waitForTimeout(400);
   await measure(page, 'Orbit', async () => {
     await page.mouse.down({ button: 'right' });
-    await page.mouse.move(1120, 485, { steps: 120 });
+    // Play inherits editor pitch and retracts the camera against nearby
+    // walls. Starting at (650, 588), orbit through 2/3 of the 900 px
+    // viewport height to frame the open side of the workbench at .34 rad.
+    await page.mouse.move(1250, 588, { steps: 120 });
     await page.mouse.up({ button: 'right' });
   }, REFERENCE);
   await page.keyboard.press('Tab');

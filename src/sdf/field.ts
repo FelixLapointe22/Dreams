@@ -16,6 +16,8 @@ const MIN_UNION_WEIGHT = 0.001;
 const MIN_CUT_DEPTH = 0.02;
 
 interface Material {
+  recipe?: SculptPrimitive['recipe'];
+  anchor?: string;
   r: number;
   g: number;
   b: number;
@@ -82,6 +84,7 @@ export function compilePrimitive(p: SculptPrimitive): CompiledPrimitive {
     ? Math.min(samplingAxis * (p.type === 'torus' ? .36 : .72), 2 * sy) : 0;
 
   return {
+    anchor: p.id, recipe: p.recipe,
     typeCode: TYPE_TO_CODE[p.type],
     isSub: p.op === 'sub',
     px: p.position[0],
@@ -210,6 +213,8 @@ function copyMaterial(out: Material, src: Material): void {
   out.g = src.g;
   out.b = src.b;
   out.profile = src.profile;
+  out.anchor = src.anchor;
+  out.recipe = src.recipe;
   out.looseness = src.looseness;
   out.ruffle = src.ruffle;
   out.roughness = src.roughness;
@@ -239,6 +244,8 @@ function blendUnion(out: Material, src: Material, keep: number): void {
   out.hueCycle = out.hueCycle * keep + src.hueCycle * weight;
   if (weight >= 0.5) {
     out.profile = src.profile;
+    out.anchor = src.anchor;
+    out.recipe = src.recipe;
     out.effect = src.effect;
   }
 }
@@ -249,6 +256,8 @@ function blendCut(out: Material, src: Material, depth: number): void {
   blendFinish(out, src, 1 - tint, tint);
   if (depth > 0.45) {
     out.profile = src.profile;
+    out.anchor = src.anchor;
+    out.recipe = src.recipe;
     out.effect = src.effect;
     out.effectAmount = src.effectAmount;
     out.hueCycle = src.hueCycle;

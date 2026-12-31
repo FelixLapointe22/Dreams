@@ -23,6 +23,7 @@
     </section>
     <div id="app" inert>
       <main id="viewport-container" aria-label="Canevas de création et de jeu 3D">
+        <div id="zone-target-label" hidden></div>
         <div id="grid-point" aria-hidden="true" hidden></div>
         <svg id="selection-contour" aria-hidden="true" hidden>
           <defs>
@@ -319,6 +320,7 @@
           <button id="close-sheet" aria-label="Fermer la fiche"><svg aria-hidden="true"><use href="#croix"/></svg></button>
         </header>
         <div id="sheet-body">
+          <div id="quality-panel" data-pages="quality" class="stack"></div>
           <div data-pages="project" class="command-menu">
             <p id="project-state" role="status"></p>
             <button id="project-new"><svg aria-hidden="true"><use href="#plus"/></svg>Nouveau projet</button>
@@ -367,6 +369,7 @@
             <details id="camera-settings">
               <summary>Caméra et gestes</summary>
               <div>
+                <button class="row" id="camera-plans">Plans</button>
                 <button class="row" id="reset-view-btn"><svg aria-hidden="true"><use href="#zone"/></svg>Recentrer la caméra</button>
                 <div class="segments">
                   <button id="zoom-out" aria-label="Éloigner la caméra"><svg aria-hidden="true"><use href="#moins"/></svg></button>
@@ -434,6 +437,13 @@
                 <button class="row" id="guide-pause-btn" data-pause><svg aria-hidden="true"><use href="#pause"/></svg><span id="pause-label">Mettre en pause</span></button>
               </div>
             </details>
+            <details id="image-settings">
+              <summary>Image</summary>
+              <div>
+                <button class="row" id="image-grade">Étalonnage</button>
+                <button class="row" id="image-bloom">Halo lumineux</button>
+              </div>
+            </details>
             <details id="atmosphere-popover">
               <summary id="toggle-atmo-btn">Ciel et lumière</summary>
               <div>
@@ -463,6 +473,16 @@
                   <input id="slider-sun-intensity" type="range" min="0" max="1.9" step="0.01" value="1.12" />
                 </label>
                 <button class="row" id="sun-shadows">Ombres du soleil</button>
+                <label class="slider-field">
+                  <span>Douceur des ombres<output id="val-sun-softness"></output></span>
+                  <input id="slider-sun-softness" type="range" min="0" max="1" step=".01" />
+                </label>
+                <div class="stack" id="environment-tools">
+                  <button class="row" id="image-contact">Ombres de contact</button>
+                  <button class="row" id="image-bounce">Rebond de couleur</button>
+                  <button class="row" id="image-fog">Brumes locales</button>
+                  <button class="row" id="image-moods">Ambiances</button>
+                </div>
                 <label class="slider-field" for="slider-fog-density">
                   <span>Brume<output id="val-fog-density" for="slider-fog-density"></output></span>
                   <input id="slider-fog-density" type="range" min="0" max="0.95" step="0.01" value="0.25" />
@@ -580,6 +600,13 @@
               <button id="group-shapes-btn"><svg aria-hidden="true"><use href="#grouper"/></svg>Grouper des formes</button>
             </div>
             <button class="row" id="asm-tool-stamp" data-assembly="stamp"><svg aria-hidden="true"><use href="#pile"/></svg>Pose en série</button>
+            <details id="collections">
+              <summary>Collections</summary>
+              <div>
+                <button class="row" id="oasis-open">Rives de l’oasis</button>
+                <div class="stack" id="oasis-kit" hidden></div>
+              </div>
+            </details>
             <div id="blueprint-list" class="cards" role="group" aria-label="Catalogue d’objets"></div>
             <p id="catalog-cost"></p>
           </div>
@@ -616,6 +643,7 @@
             </div>
             <label class="field">Texture<select id="paint-profile"></select></label>
           </div>
+          <div data-pages="coat"><div id="zone-brush" class="stack"></div></div>
           <div id="panel-coat" data-pages="coat" class="field">Ce qui change
             <div class="segments checks" role="group" aria-label="Ce qui change">
               <button data-channel="applyTint">Teinte</button>
@@ -734,6 +762,7 @@
               </label>
             </div>
             <div class="stack" id="selection-options">
+              <button id="light-around" hidden>Éclairer autour</button>
               <div id="scope-tools" hidden>
                 <strong id="scope-name"></strong>
                 <button id="scope-hide" aria-label="Masquer le décor" title="Masquer le décor">
@@ -879,7 +908,12 @@
                 <button id="light-on">Allumé</button>
                 <button id="light-shadows">Ombres</button>
               </div>
-              <div id="light-colors" role="group" aria-label="Couleur de la lumière">
+              <label class="slider-field">
+                <span>Douceur des ombres<output id="val-lamp-shadowSoftness"></output></span>
+                <input id="slider-lamp-shadowSoftness" type="range" min="0" max="1" step=".01" />
+              </label>
+              <div id="light-link" class="stack tight"></div>
+              <div id="light-colors"  role="group" aria-label="Couleur de la lumière">
                 <input id="light-color" type="color" aria-label="Couleur personnalisée de la lumière" />
               </div>
               <label class="slider-field" for="slider-lamp-intensity">
@@ -965,6 +999,8 @@
           <details id="section-coat-material" data-pages="sculpt paint coat color">
             <summary>Matière</summary>
             <div>
+              <button class="row" id="oasis-palette" aria-controls="oasis-materials" aria-expanded="false">Rives de l’oasis</button>
+              <div class="stack" id="oasis-materials" hidden></div>
               <canvas id="finish-live" width="208" height="208" role="img" tabindex="0" title="Glisser pour tourner" aria-label="Aperçu de la matière. Glisser ou utiliser les flèches pour tourner."></canvas>
               <label class="slider-field" for="slider-wax-metal">
                 <span>Cire · Argile · Métal<output id="val-wax-metal" for="slider-wax-metal"></output></span>
@@ -984,7 +1020,8 @@
           <details id="section-style-flecks" data-pages="sculpt paint coat">
             <summary>Texture</summary>
             <div>
-              <label class="field">Profil<select id="style-profile"></select></label>
+              <label class="field">Base<select id="style-profile"></select></label>
+              <div id="recipe-fields" class="stack"></div>
               <label class="slider-field" for="slider-looseness">
                 <span>Épaisseur<output id="val-looseness" for="slider-looseness"></output></span>
                 <input id="slider-looseness" type="range" min="0.7" max="1.85" step="0.01" value="1.0" />
@@ -995,6 +1032,7 @@
               </label>
             </div>
           </details>
+          <div id="edge-fields" data-pages="sculpt detail" class="stack"></div>
           <details id="detail-settings" data-pages="sculpt">
             <summary>Précision de la scène</summary>
             <div>
@@ -1102,6 +1140,8 @@
             </section>
             <section id="export-tools">
               <h3>Exporter</h3>
+              <p id="v5-notice" hidden>Le projet enrichi exige un lecteur SplatShaper v5.</p>
+              <p>PLY et SPLAT conservent les points, axes et pigments. Profils, lampes, caméras, brume et effets d’image restent dans le JSON.</p>
               <div class="file-buttons">
                 <button type="button" class="chip-btn" id="export-json-btn" aria-description="Projet modifiable">Projet JSON</button>
                 <button type="button" class="chip-btn" id="export-ply-btn" aria-description="Géométrie visible uniquement">PLY</button>

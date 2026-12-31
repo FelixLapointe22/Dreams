@@ -4,7 +4,7 @@ import { serializeScene } from '../../src/io/sceneFile.ts';
 
 // Use real editable objects and fill the remaining slots with a short stroke.
 // Loading the document through Files exercises the unmodified production build.
-export function densityFixture(count) {
+export function densityScene(count) {
   const project = new SceneProject();
   project.load(workbench);
   const { assembly, sdf, paintStrokes } = project;
@@ -27,6 +27,10 @@ export function densityFixture(count) {
       ...source.samples[0], position: [(i % 40) * 0.04, 0.56, Math.floor(i / 40) * 0.04], radius: 0.018,
     })),
   });
-  const doc = project.document({ graph: workbench.logic, selectedId: null });
+  return project.document({ graph: workbench.logic, selectedId: null });
+}
+
+export function densityFixture(count) {
+  const doc = densityScene(count);
   return { name: 'density.json', mimeType: 'application/json', buffer: Buffer.from(serializeScene(doc)) };
 }

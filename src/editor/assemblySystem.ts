@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { writePaintSplats } from '../splats/paintSplats.ts';
+import type { SurfaceStroke } from '../quality.ts';
+import { resolveMaterial } from '../splats/surfaceMaterial.ts';
 import { pickStroke } from '../splats/paintBounds.ts';
 import { compileObject, type CompiledObject } from './objectGeometry.ts';
 import { InstanceMotion } from './instanceMotion.ts';
@@ -51,7 +53,7 @@ interface PackedClone {
 }
 
 function matchesPose(previous: PlacedCloneInstance, next: PlacedCloneInstance): boolean {
-  return previous.decorated === next.decorated && sameScale(previous, next) && sameRotation(previous, next) &&
+  return previous.surfaceStrokes === next.surfaceStrokes && previous.decorated === next.decorated && sameScale(previous, next) && sameRotation(previous, next) &&
     previous.tintHex === next.tintHex && previous.tintAmount === next.tintAmount &&
     reflectionStrength(previous) === reflectionStrength(next) && previous.position.every((value, i) => value === next.position[i]);
 }
@@ -59,6 +61,7 @@ function matchesPose(previous: PlacedCloneInstance, next: PlacedCloneInstance): 
 /** Instances share source splats and a local distance field. Animation overrides
  * the live transform without changing the authored placement. */
 export class AssemblySystem {
+  private selectionHit?: { clone: PlacedCloneInstance; offset: THREE.Vector3 };
   private readonly basis = new THREE.Matrix4();
   private readonly size = new THREE.Vector3();
   private readonly packed: PackedClone[] = [];
@@ -118,6 +121,8 @@ export class AssemblySystem {
       });
     }
   }
+
+  livePose(id: string) { return this.animated.get(id) ?? this.clones.find(c => c.id === id); }
 
   public getClones(): PlacedCloneInstance[] {
     return this.clones;
@@ -621,8 +626,71 @@ export class AssemblySystem {
     return null;
   }
 
+  /** The material tool has no forgiving pivot or bounding-sphere fallback. */
+  surfaceContact(ray: THREE.Ray, limit: number, tolerance: number) {
+    let best: { clone: PlacedCloneInstance; position: THREE.Vector3; normal: THREE.Vector3;
+      distance: number; blocked: boolean; label: string } | undefined;
+    for (const clone of this.clones) {
+      if (this.index.scope && !this.index.unitOf(clone.id)) continue;
+      const entry = this.cache.get(clone.blueprintId);
+      if (!entry) continue;
+      const scale = localScale(clone);
+      const matrix = rotationMatrix(clone).scale(scale).setPosition(...clone.position);
+      const inverse = matrix.clone().invert();
+      const local = ray.clone().applyMatrix4(inverse);
+      const speed = ray.direction.clone().applyMatrix3(new THREE.Matrix3().setFromMatrix4(inverse)).length();
+      const model = this.personal.get(clone.blueprintId);
+      if (model && !local.intersectsBox(model.bounds)) continue;
+      let t = Infinity;
+      const normal = new THREE.Vector3(0,1,0);
+      if (clone.blueprintId === STUDIO_FLOOR.id) t = floorHit(local);
+      else if (entry.sdf instanceof SdfSurface) {
+        const hit = entry.sdf.raycast(local.origin, local.direction, limit * speed,
+          Math.min(.001, tolerance / Math.max(scale.x, scale.y, scale.z)));
+        if (hit.hit) { t = hit.distance; normal.copy(hit.normal); }
+      } else {
+        for (let j = 0, d = .01; j < 128 && d < limit * speed; j++) {
+          const q = local.at(d, new THREE.Vector3());
+          const step = entry.sdf.evaluateDistance(q.x, q.y, q.z);
+          if (step < .004) { t = d; break; }
+          d += step * .9;
+        }
+      }
+      t /= speed;
+      if (t < .001 || t >= limit) continue;
+      limit = t;
+      const copies = this.clones.filter(c => c.blueprintId === clone.blueprintId);
+      const rank = copies.length > 1 ? ' ' + (copies.indexOf(clone) + 1) + '/' + copies.length : '';
+      best = { clone, position: ray.at(t, new THREE.Vector3()), normal: normal.applyNormalMatrix(
+        new THREE.Matrix3().getNormalMatrix(matrix)), distance: t, blocked: !model,
+        label: model ? model.source.name + rank + ' · Cet exemplaire' :
+          clone.blueprintId === STUDIO_FLOOR.id ? 'Le disque ne reçoit pas de retouches.' :
+          clone.blueprintId.startsWith('scan-') ? 'Zone indisponible sur un scan.' : 'Ouvrez Modifier pour créer une variante.' };
+    }
+    return best;
+  }
+
+  previewRecord(model: CompiledObject, clone: PlacedCloneInstance, i: number, record: Float32Array) {
+    if (!clone.surfaceStrokes || !privateMaterial(model,i,clone,previewTint.set(clone.tintHex),clone.surfaceStrokes,record))
+      record.set(model.localSplats.subarray(i*SPLAT_STRIDE,(i+1)*SPLAT_STRIDE));
+  }
+
+  markChangesClone(clone: PlacedCloneInstance, next: SurfaceStroke[]) {
+    const model = this.personal.get(clone.blueprintId);
+    if (!model) return false;
+    const before = new Float32Array(SPLAT_STRIDE), after = new Float32Array(SPLAT_STRIDE);
+    const tint = new THREE.Color(clone.tintHex);
+    for (let i = 0; i < model.sculptCount; i++) {
+      if (!privateMaterial(model, i, clone, tint, next, after)) continue;
+      if (!privateMaterial(model, i, clone, tint, clone.surfaceStrokes ?? [], before))
+        copyTinted(model.localSplats, i * SPLAT_STRIDE, clone, tint, before);
+      if (!before.every((value, k) => value === after[k])) return true;
+    }
+    return false;
+  }
+
   /** Raycasts against placed clones to select/grab them in Assembly Mode */
-  public pickClone(origin: THREE.Vector3, dir: THREE.Vector3, onlyId?: string): PlacedCloneInstance | null {
+  public pickClone(origin: THREE.Vector3, dir: THREE.Vector3, onlyId?: string, remember = false): PlacedCloneInstance | null {
     let bestT = Infinity;
     let bestClone: PlacedCloneInstance | null = null;
     let fallback: PlacedCloneInstance | null = null, fallbackT = Infinity;
@@ -694,7 +762,39 @@ export class AssemblySystem {
         }
       }
     }
+    if (remember) {
+      this.selectionHit = undefined;
+      if (bestClone) {
+        const inverse = rotationMatrix(bestClone).scale(localScale(bestClone)).setPosition(...bestClone.position).invert();
+        const offset = origin.clone().addScaledVector(dir, bestT).applyMatrix4(inverse);
+        this.selectionHit = { clone: bestClone, offset };
+      }
+    }
     return bestClone ?? fallback;
+  }
+
+  /** Sample the visible pigment on demand, after tint and private edits. */
+  lightOrigin(clone: PlacedCloneInstance) {
+    const p = this.selectionHit?.clone === clone ? this.selectionHit.offset : new THREE.Vector3();
+    const color = new THREE.Color(clone.tintHex);
+    const entry = this.cache.get(clone.blueprintId);
+    const model = this.personal.get(clone.blueprintId);
+    if (entry) {
+      const count = splatCountFor(entry, clone.decorated);
+      let nearest = -1, best = Infinity;
+      for (let i = 0; i < count; i++) {
+        const offset = i * SPLAT_STRIDE;
+        if (!entry.localSplats[offset + Field.opacity]) continue;
+        const distance = center.fromArray(entry.localSplats, offset).distanceToSquared(p);
+        if (distance < best) { best = distance; nearest = i; }
+      }
+      if (nearest >= 0) {
+        if (!model || !privateMaterial(model, nearest, clone, color, clone.surfaceStrokes ?? [], scratch))
+          copyTinted(entry.localSplats, nearest * SPLAT_STRIDE, clone, color, scratch);
+        color.fromArray(scratch, Field.red);
+      }
+    }
+    return { offset: p.toArray(), color: '#' + color.getHexString() };
   }
 
   /** Generates interpolated Multi-Clone array between startPos and endPos (linear or curved bridge/staircase!) */
@@ -717,6 +817,8 @@ export class AssemblySystem {
     const n = Math.max(1, Math.min(12, Math.round(count)));
     const out: PlacedCloneInstance[] = [];
     const tilt = rotationX || rotationZ ? { rotationX, rotationZ } : {};
+    const decoration = blueprintId.startsWith('object-oasis-') &&
+      !this.object(blueprintId)?.source.sculptEdits.length ? { castShadow:false } : {};
 
     if (n === 1 || startPos.distanceToSquared(endPos) < 0.0025) {
       out.push({
@@ -724,7 +826,7 @@ export class AssemblySystem {
         blueprintId,
         position: [startPos.x, startPos.y, startPos.z],
         rotationY: baseRotationY,
-        ...tilt,
+        ...tilt, ...decoration,
         ...proportions,
         scale: baseScale,
         tintHex,
@@ -749,7 +851,7 @@ export class AssemblySystem {
         blueprintId,
         position: [px, py, pz],
         rotationY: rot,
-        ...tilt,
+        ...tilt, ...decoration,
         ...proportions,
         scale: s,
         tintHex,
@@ -794,7 +896,7 @@ export class AssemblySystem {
           continue;
         }
 
-        const src = entry.localSplats;
+        const personal = inst.surfaceStrokes?.length ? this.personal.get(inst.blueprintId) : undefined;
         const isSelected = highlight && !isPreview && this.picked.ids.has(inst.id);
         if (!isPreview && retained !== undefined) {
           const previous = this.packed[cIdx];
@@ -827,7 +929,9 @@ export class AssemblySystem {
 
         for (let i = 0; i < count; i++) {
           if (cursor >= maxSplats) return;
-          const sOff = i * SPLAT_STRIDE;
+          const patched = personal && privateMaterial(personal, i, inst, tintColor, inst.surfaceStrokes!, scratch);
+          const src = patched ? scratch : entry.localSplats;
+          const sOff = patched ? 0 : i * SPLAT_STRIDE;
           const dOff = cursor * SPLAT_STRIDE;
 
           const lx = src[sOff + Field.x];
@@ -858,7 +962,7 @@ export class AssemblySystem {
           let cr = src[sOff + Field.red];
           let cg = src[sOff + Field.green];
           let cb = src[sOff + Field.blue];
-          if (tintW > 0.005) {
+          if (!patched && tintW > 0.005) {
             cr = cr * (1 - tintW) + tr * tintW;
             cg = cg * (1 - tintW) + tg * tintW;
             cb = cb * (1 - tintW) + tb * tintW;
@@ -889,4 +993,38 @@ export class AssemblySystem {
 
     return cursor - startCursor;
   }
+}
+
+// One scratch record, independent of the size of the source and number of copies.
+const scratch = new Float32Array(SPLAT_STRIDE);
+const previewTint = new THREE.Color();
+const center = new THREE.Vector3(), localNormal = new THREE.Vector3();
+function copyTinted(data: Float32Array, offset: number, clone: PlacedCloneInstance, tint: THREE.Color, out: Float32Array) {
+  out.set(data.subarray(offset, offset + SPLAT_STRIDE));
+  if (clone.tintAmount > .005) {
+    out[Field.red] += (tint.r - out[Field.red]) * clone.tintAmount;
+    out[Field.green] += (tint.g - out[Field.green]) * clone.tintAmount;
+    out[Field.blue] += (tint.b - out[Field.blue]) * clone.tintAmount;
+  }
+}
+
+function privateMaterial(model: CompiledObject, i: number, clone: PlacedCloneInstance, tint: THREE.Color,
+  strokes: readonly SurfaceStroke[], out: Float32Array) {
+  if (i >= model.sculptCount || !strokes.length) return false;
+  const offset = i * SPLAT_STRIDE;
+  center.fromArray(model.localSplats, offset);
+  if (!strokes.some(s => s.samples.some(pt => {
+    const [x,y,z] = pt.position, m = s.metric;
+    return ((center.x-x)*(m?.[0] ?? 1))**2 + ((center.y-y)*(m?.[1] ?? 1))**2 +
+      ((center.z-z)*(m?.[2] ?? 1))**2 <= pt.radius**2;
+  }))) return false;
+  const anchor = model.sdf.anchorAt(center);
+  if (!anchor) return false;
+  copyTinted(model.localSplats, offset, clone, tint, out);
+  model.sdf.evaluateNormal(center.x, center.y, center.z, localNormal);
+  // A tile or primitive inserted before this one must not reshuffle its grain.
+  const key = Math.imul(Math.round(center.x * 100000), 73856093) ^
+    Math.imul(Math.round(center.y * 100000), 19349663) ^ Math.imul(Math.round(center.z * 100000), 83492791);
+  resolveMaterial(out, 0, anchor, localNormal, strokes, key, model.sdf.distanceAt);
+  return true;
 }

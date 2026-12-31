@@ -3,7 +3,10 @@ import { buttons, byId, describe, pressed } from './controls';
 import { decide } from './decision';
 import { FilePanel } from './filePanel';
 import { ToolSheet } from './toolSheet';
+import { bindSurfacePanel } from './surfacePanel';
+import { bindImagePanel } from './imagePanel';
 import { bindLights } from './lights';
+import { bindRiverbank } from './riverbankPanel';
 import { bindObjectPanel } from './objectPanel';
 
 /** The edge tab owns the whole press, even over a control that will reappear. */
@@ -66,9 +69,16 @@ export function bindToolbar(editor: DreamsEditorController) {
   const sheet = new ToolSheet(editor);
   const files = new FilePanel(editor, () => sheet.close(true));
   const objects = bindObjectPanel(editor, sheet);
+  bindRiverbank(editor,sheet);
   const lights = bindLights(editor, sheet);
+  const quality = bindImagePanel(editor, sheet);
+  const surface = bindSurfacePanel(editor);
   const project = byId('project-btn', 'button');
   const name = project.querySelector('span')!;
+  editor.confirmLostMarks = async count => await decide({
+    title: 'Retirer les retouches sans support ?', description: count + ' retouche(s) sur les exemplaires concernés.',
+    accept: 'Retirer et terminer', destructive: true,
+  }) === 'accept';
   editor.confirmRemoval = async (kind, count, objects = 1) => {
     const object = kind === 'object';
     const links = object ? (count === 1 ? 'gadget sera détaché' : 'gadgets seront détachés')
@@ -166,6 +176,7 @@ export function bindToolbar(editor: DreamsEditorController) {
     const playing = editor.puppet.isPossessed;
     syncActions();
     sheet.render();
+    quality();
     syncVisibility();
     name.textContent = editor.projectName;
     if (playing && !app.classList.contains('playing')) byId('studio-message').classList.add('hidden');
@@ -185,6 +196,7 @@ export function bindToolbar(editor: DreamsEditorController) {
     if (mode === 'assembly' && !editor.objects.selection) byId('palette').hidden = true;
     objects();
     lights();
+    surface();
     for (const tab of tabs) pressed(tab, tab.dataset.mode === mode);
   }
   return { sync, files };

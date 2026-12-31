@@ -1,5 +1,8 @@
 import type { DreamsEditorController } from '../editor/editorController';
-import { MAX_LIGHTS, type LightGadget, type LightKind, type LightPattern } from '../logic/logicTypes';
+import { linkHere, linkedPosition } from '../editor/lightLink';
+import { decide } from './decision';
+import { button, cloneLabels, group, node, select } from './qualityControls';
+import { createGadget, MAX_LIGHTS, type LightGadget, type LightKind, type LightPattern } from '../logic/logicTypes';
 import { bindSlider, buttons, byId, decimal, degrees, percent, pressed } from './controls';
 import type { ToolSheet } from './toolSheet';
 
@@ -58,11 +61,74 @@ export function bindLights(editor: DreamsEditorController, sheet: ToolSheet): ()
   const set = (patch: Partial<LightGadget>) => {
     const g = lamp();
     preview();
-    if (g && Object.entries(patch).some(([key, value]) => g[key as keyof LightGadget] !== value)) {
-      logic.edit(() => Object.assign(g, patch));
+    if (g && Object.entries(patch).some(([key, value]) =>
+      JSON.stringify(g[key as keyof LightGadget]) !== JSON.stringify(value))) {
+      logic.edit(() => {
+        Object.assign(g,patch);
+        if (patch.type === 'point') {
+          for (const volume of editor.visuals.fog ?? []) if (volume.source === g.id) delete volume.source;
+        }
+      });
     }
   };
-  for (const button of types) button.onclick = () => set({ type: button.dataset.lamp as LightKind });
+  for (const b of types) b.onclick = async () => {
+    const g = lamp(), type = b.dataset.lamp as LightKind;
+    if (g?.link && type === 'spot') {
+      if (await decide({ title: 'Délier cette lampe ?', description: 'Le spot restera à la position actuelle.',
+        accept: 'Délier sur place' }) !== 'accept' || g !== lamp()) return;
+      set({ type, link: undefined, position: logic.lightPosition(g) });
+    } else set({ type });
+  };
+  const around = byId('light-around','button');
+  let target = '';
+  around.onclick = async () => {
+    const clone = editor.assembly.getSelectedClone();
+    if (!clone) return;
+    const count = logic.lights.length, full = count >= MAX_LIGHTS;
+    const answer = await decide({ title: 'Éclairer autour · ' + count + ' / 6',
+      description: cloneLabels(editor.assembly).get(clone.id)!, accept: full ? 'Lier une lampe existante' : 'Créer une lampe',
+      alternate: full || !count ? undefined : 'Lier une lampe existante' });
+    if (answer === 'cancel' || editor.signal.aborted || editor.assembly.getSelectedClone() !== clone) return;
+    target = clone.id;
+    if (full || answer === 'alternate') {
+      const point = logic.lights.find(lamp => lamp.type==='point' && !lamp.link) ?? logic.lights.find(lamp=>lamp.type==='point');
+      if (point) logic.select(point.id);
+      else editor.onMessage?.('Choisissez un spot à convertir en lampe ponctuelle.');
+    }
+    if (!full && answer === 'accept') {
+      const { color, offset } = editor.assembly.lightOrigin(clone);
+      const lamp = createGadget('light', linkedPosition(clone, offset), '');
+      if (lamp.kind !== 'light') return;
+      Object.assign(lamp, { type: 'point', color, intensity: 2, range: 3, shadows: false,
+        link: { cloneId: clone.id, offset } });
+      logic.edit(() => { logic.graph.gadgets.push(lamp); logic.selectedId = lamp.id; });
+    }
+    entry.click();
+  };
+  function drawLink(g: LightGadget) {
+    const area = byId('light-link');
+    area.hidden = g.type !== 'point';
+    if (area.hidden) return;
+    const clones = editor.assembly.getClones();
+    const labels = cloneLabels(editor.assembly);
+    if (g.link) target = g.link.cloneId;
+    const bind = (center: boolean) => {
+      const source = clones.find(c => c.id === target);
+      if (!source) return;
+      const position = center ? [...source.position] as LightGadget['position'] : logic.lightPosition(g);
+      set({ link: linkHere(source, position), position });
+    };
+    area.replaceChildren(node('p','advice',g.link ? 'Décalage local · ' + labels.get(g.link.cloneId) : 'Position libre'),
+      select('Suivre un objet', [['','Choisir un exemplaire'], ...labels], target, v => { target = v; }, 'lamp-follow'),
+      group(button('Lier ici', () => bind(false), 'lamp-link'),button('Centrer', () => bind(true), 'lamp-center'),
+        button('Viser', () => editor.pickSurface(ray => {
+          const c = editor.assembly.pickClone(ray.origin, ray.direction);
+          if (c) { target = c.id; bind(false); }
+          return !!c;
+        }))));
+    if (g.link) area.append(node('p','','Monde · ' + logic.lightPosition(g).map(decimal).join(' / ') + ' m'),
+      button('Délier', () => set({ position: logic.lightPosition(g), link: undefined }), 'lamp-unlink'));
+  }
   power.onclick = () => set({ enabled: !lamp()?.enabled });
   shadows.onclick = () => set({ shadows: !lamp()?.shadows });
   invert.onclick = () => set({ invert: !lamp()?.invert });
@@ -83,16 +149,19 @@ export function bindLights(editor: DreamsEditorController, sheet: ToolSheet): ()
       const g = lamp();
       if (!g) return;
       const value = input.valueAsNumber;
-      if (isFinite(value) && Math.abs(value) <= 1e12 && value !== g.position[i]) {
-        const position = [...g.position] as LightGadget['position'];
+      if (isFinite(value) && Math.abs(value) <= 1e12 && value !== (g.link?.offset ?? g.position)[i]) {
+        const position = [...(g.link?.offset ?? g.position)] as LightGadget['position'];
         position[i] = value;
-        set({ position });
+        if (g.link) {
+          const clone = editor.assembly.livePose(g.link.cloneId);
+          if (clone) set({ position: linkedPosition(clone, position), link: { ...g.link, offset: position } });
+        } else set({ position });
       }
-      input.value = String(+g.position[i].toFixed(3));
+      input.value = String(+(g.link?.offset ?? g.position)[i].toFixed(3));
     };
   });
   const fields = [
-    ['intensity', percent], ['range', (x: number) => decimal(x) + ' m'],
+    ['shadowSoftness', percent], ['intensity', percent], ['range', (x: number) => decimal(x) + ' m'],
     ['angle', degrees], ['softness', percent], ['yaw', degrees], ['pitch', degrees],
   ] as const;
   const sliders = fields.map(([key, format]) => bindSlider(
@@ -102,6 +171,7 @@ export function bindLights(editor: DreamsEditorController, sheet: ToolSheet): ()
 
   return () => {
     const { lights } = logic;
+    around.hidden = !editor.assembly.getSelectedClone() || !editor.canManageFiles;
     entry.disabled = !!(editor.objects.draft || editor.objects.selection || editor.pendingPlacement ||
       logic.recording || logic.engine || logic.wiring || logic.choosingSource);
     byId('light-count').textContent = lights.length + ' / ' + MAX_LIGHTS;
@@ -126,6 +196,10 @@ export function bindLights(editor: DreamsEditorController, sheet: ToolSheet): ()
     power.textContent = g.enabled ? 'Allumée' : 'Éteinte';
     pressed(power, g.enabled);
     pressed(shadows, g.shadows);
+    const softness = byId('slider-lamp-shadowSoftness','input');
+    softness.disabled = !g.shadows;
+    softness.title = g.shadows ? '' : 'Activez les ombres de cette lumière';
+    drawLink(g);
     invert.hidden = !logic.graph.wires.some(w => w.to === g.id);
     pressed(invert, g.invert);
     byId('spot-options').hidden = byId('spot-aim').hidden = g.type !== 'spot';
@@ -134,7 +208,7 @@ export function bindLights(editor: DreamsEditorController, sheet: ToolSheet): ()
     presets.forEach((button, i) => pressed(button, colors[i][1] === g.color.toLowerCase()));
     for (const draw of sliders) draw();
     axes.forEach((input, i) => {
-      if (document.activeElement !== input) input.value = String(+g.position[i].toFixed(3));
+      if (document.activeElement !== input) input.value = String(+(g.link?.offset ?? g.position)[i].toFixed(3));
     });
   };
 }

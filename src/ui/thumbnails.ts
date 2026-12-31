@@ -130,7 +130,7 @@ function object(c: Context, type: number) {
 }
 
 function texture(c: Context, profile: number) {
-  const t = ['#739dd5', '#ef8148', '#77b965', '#da91b2', '#b4d8ff'][profile];
+  const t = ['#739dd5', '#ef8148', '#77b965', '#da91b2', '#b4d8ff', '', '#ca9558', '#69ae76', '#57afb0', '#ca7550'][profile];
   const nuance = mix(t, '#321e39', .08);
   c.scale(.8, .75);
   c.translate(0, .19);
@@ -142,6 +142,13 @@ function texture(c: Context, profile: number) {
     }
   } else if (profile === 3) {
     c.rotate(.66); c.fillStyle = nuance; c.fillRect(-.67, -.65, 1.3, 1.31);
+  } else if (profile >= 6) {
+    for (let i = -3; i <= 3; i++) {
+      const x = i * .19, y = .2 * Math.sin(i * 2.2);
+      if (profile === 8) oval(c, x, i % 2 * .36, .25, .53, nuance, .45);
+      else oval(c, x, y, profile === 9 ? .135 : .066, .8 - Math.abs(x) * .32, nuance,
+        profile === 7 ? -x * .48 : -.28);
+    }
   } else if (profile === 4) {
     c.globalAlpha*=.52; oval(c, 0, 0, .8, .7, nuance); oval(c, .32, -.2, .6, .68, nuance); oval(c, -.48, .05, .62, .48, nuance);
   } else {

@@ -117,13 +117,20 @@ export class WireRenderer {
   private readonly right = new THREE.Vector3();
   private readonly probe = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 8),
     new THREE.MeshBasicMaterial({ color: 0xd9fff8, transparent: true, depthWrite: false }));
+  private readonly follow = new THREE.Line(
+    new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(6),3)),
+    new THREE.LineBasicMaterial({color:0xffc47b,depthTest:false,depthWrite:false,transparent:true,opacity:.85}),
+  );
   private readonly pending = makeWire();
 
   constructor() {
     this.root.visible = false;
+    this.follow.frustumCulled=false;
+    this.follow.visible=false;
+    this.follow.renderOrder=6;
     this.probe.renderOrder = 6;
     this.probe.visible = false;
-    this.root.add(this.probe, this.pending.line);
+    this.root.add(this.probe, this.pending.line, this.follow);
   }
 
   rebuild(graph: LogicGraph, selectedId: string | null): void {
@@ -134,7 +141,7 @@ export class WireRenderer {
       this.showRegion(graph.gadgets.find(g => g.id === selectedId));
       return;
     }
-    this.root.remove(this.probe, this.pending.line);
+    this.root.remove(this.probe, this.pending.line, this.follow);
     this.root.traverse(obj => {
       if (obj instanceof THREE.Sprite) {
         obj.material.map?.dispose();
@@ -145,7 +152,7 @@ export class WireRenderer {
       }
     });
     this.root.clear();
-    this.root.add(this.probe, this.pending.line);
+    this.root.add(this.probe, this.pending.line, this.follow);
     this.badges.clear();
     this.cables.length = this.regions.length = 0;
     graph.gadgets.forEach((g, i) => {
@@ -226,7 +233,9 @@ export class WireRenderer {
   update(
     camera: THREE.PerspectiveCamera, viewportHeight: number, time: number,
     engine: LogicEngine | null, showLogic: boolean, selectedId: string | null,
-    wiring: string | null, cursor: THREE.Vector3, testing: boolean
+    wiring: string | null, cursor: THREE.Vector3, testing: boolean,
+    lightPosition: (g: LightGadget) => Point3,
+    pivot?: Point3
   ): void {
     this.root.visible = showLogic;
     if (!showLogic) return;
@@ -236,7 +245,7 @@ export class WireRenderer {
     const unit = 2 * Math.tan(camera.fov * Math.PI / 360) / (camera.zoom * Math.max(1, viewportHeight));
     for (const [id, sprite] of this.badges) {
       const g: LogicGadget = sprite.userData.gadget;
-      sprite.position.set(...g.position);
+      sprite.position.set(...(g.kind === 'light' ? lightPosition(g) : g.position));
       const depth = -this.point.copy(sprite.position).applyMatrix4(camera.matrixWorldInverse).z;
       if (g.kind === 'prize' || g.kind === 'checkpoint') {
         const side = g.kind === 'prize' ? 1 : -1;
@@ -248,8 +257,16 @@ export class WireRenderer {
       sprite.material.opacity = selected || engine?.value(id) ? 1 : 0.82;
       sprite.renderOrder = selected ? 10 : 9;
     }
+    const light = selectedId && this.badges.get(selectedId);
+    this.follow.visible=!!(light && pivot);
+    if (light && pivot) {
+      const points=this.follow.geometry.getAttribute('position');
+      points.setXYZ(0,...pivot);
+      points.setXYZ(1,...light.position.toArray());
+      points.needsUpdate=true;
+    }
     for (const line of this.regions) {
-      if (selectedId) line.position.set(...this.badges.get(selectedId)!.userData.gadget.position as Point3);
+      if (selectedId) line.position.copy(this.badges.get(selectedId)!.position);
     }
     for (const cable of this.cables) {
       const wire = cable.wire!;

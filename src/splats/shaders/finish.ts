@@ -3,6 +3,15 @@
 export const FINISH_GLSL = /* glsl */ `
   uniform vec3 uSunDir, uSunColor, uSkyColor, uGroundColor;
   uniform float uSunIntensity, uStudioLighting;
+  uniform bool uLinear, uSurfacePass, uBounceOnly;
+  uniform float uContactStrength, uBounceForce;
+  #ifdef SURFACE_LIGHT
+    uniform vec2 uPixel;
+    uniform sampler2D uContactMap;
+    uniform highp sampler3D uBounce, uBounceNormal;
+    uniform vec3 uBounceMin, uBounceSize;
+    vec3 receiver;
+  #endif
 
   const vec3 PANEL_AXIS = vec3(0.900, 0.198, 0.387);
   const vec3 PANEL_FACE = vec3(-0.47, 0.64, 0.59);
@@ -21,7 +30,28 @@ export const FINISH_GLSL = /* glsl */ `
     float wrap = 0.18 + 0.61 * wax;
     float diffuse = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);
     vec3 ambient = mix(ground, sky, n.y * 0.5 + 0.5);
-    vec3 body = pigment * (ambient * 0.44 + sun * (diffuse * 0.88));
+    vec3 indirect = ambient * .44;
+    #ifdef SURFACE_LIGHT
+      if (uContactStrength > 0.) {
+        vec4 nearby = texture2D(uContactMap, gl_FragCoord.xy * uPixel);
+        float valid = smoothstep(.2, .95, dot(n, nearby.gba * 2. - 1.));
+        indirect *= 1. - nearby.r * uContactStrength * valid;
+      }
+      vec3 reflectedLight = vec3(0.);
+      if (uBounceForce > 0.) {
+        vec3 coord = (receiver - uBounceMin) * uBounceSize;
+        if (all(greaterThan(coord,vec3(0.))) && all(lessThan(coord,vec3(1.)))) {
+          vec4 energy = texture(uBounce, coord);
+          vec4 axis = texture(uBounceNormal,coord);
+          vec3 axisNormal = (axis.rgb * 2. - axis.a) / max(.2,axis.a);
+          float confidence = smoothstep(.48,.88,dot(n,axisNormal));
+          reflectedLight = confidence * energy.rgb * uBounceForce * (1. - metal) / max(.3, energy.a);
+        }
+      }
+      if (uBounceOnly) return reflectedLight * pigment;
+      indirect += reflectedLight;
+    #endif
+    vec3 body = pigment * (indirect + sun * (diffuse * 0.88));
     if (wax > 0.0) {
       // Soft, pigmented light across the terminator and through thin edges.
       float against = max(-dot(v, light), 0.0);
@@ -68,6 +98,7 @@ export const FINISH_GLSL = /* glsl */ `
     }
     result += localLight;
     // A short shoulder preserves hue in glints on light pigments.
+    if (uLinear) return result + pigment * (glow * 1.32);
     vec3 excess = max(result - 0.70, 0.0);
     result = min(result, 0.70) + excess / (1.0 + 3.0 * excess);
     return result + pigment * (glow * 1.32);

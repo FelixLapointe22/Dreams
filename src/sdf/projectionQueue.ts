@@ -1,11 +1,12 @@
 import type { DetailStroke, SculptPrimitive } from '../types.ts';
+import type { EdgeSettings } from '../quality.ts';
 import { compilePrimitive } from './field.ts';
 import { projectBricks, type BrickPatch } from './projection.ts';
 
 export type ProjectionRequest = {
   offset: number;
   edits: SculptPrimitive[];
-} & ({ step: number; from: number; lane: number; lanes: number; detail?: readonly DetailStroke[]; retile?: boolean } | { prepare: true });
+} & ({ step: number; from: number; lane: number; lanes: number; detail?: readonly DetailStroke[]; edges?: EdgeSettings; retile?: boolean } | { prepare: true });
 
 function createWorker(): Worker {
   return new Worker(new URL('./projectionWorker.ts', import.meta.url), { type: 'module' });
@@ -74,7 +75,7 @@ export class ProjectionQueue {
   append(
     edits: SculptPrimitive[], from: number, step: number,
     commit: (patch: BrickPatch, replace: boolean) => void, rebuild = false,
-    detail?: readonly DetailStroke[], retile = false,
+    detail?: readonly DetailStroke[], retile = false, edges?: EdgeSettings,
   ): void {
     // A stationary press deepens the latest dab without growing the list.
     // Resend that suffix even when its previous pose is still in flight.
@@ -101,7 +102,7 @@ export class ProjectionQueue {
       batch.from = retile ? edits.length : 0;
       this.sent = edits.length;
       complete(projectBricks(edits.map(compilePrimitive), step, batch.from, [], 0, 1,
-        detail, retile ? detail?.at(-1) : undefined), edits.length);
+        detail, retile ? detail?.at(-1) : undefined, edges), edits.length);
     };
 
     const send = () => {
@@ -137,7 +138,7 @@ export class ProjectionQueue {
             fallback();
           };
           const request: ProjectionRequest = {
-            offset, edits: changes, step, from: batch.from, lane, lanes,
+            offset, edits: changes, step, from: batch.from, lane, lanes, ...(edges ? { edges } : {}),
             ...(detail?.length ? { detail, retile } : {}),
           };
           worker.postMessage(request);

@@ -1,6 +1,7 @@
+import type { Focus, SceneVisuals, SurfaceEdits, SurfaceStroke, TextureRecipe, ZoneSettings } from './quality.ts';
 import type { LogicGraph } from './logic/logicTypes';
 
-export type SplatProfileId = 0 | 1 | 2 | 3 | 4;
+export type SplatProfileId = 0 | 1 | 2 | 3 | 4 | 6 | 7 | 8 | 9;
 export type SplatEffectId = 0 | 1 | 2 | 3 | 4 | 5;
 
 export interface SplatProfileMeta {
@@ -41,6 +42,10 @@ export const SPLAT_PROFILES: SplatProfileMeta[] = [
     label: 'Nuage',
     subtitle: 'Petites taches de couleur',
   },
+  { id: 6, key: 'hatch', label: 'Hachures', subtitle: 'Traces parallèles gravées' },
+  { id: 7, key: 'fibers', label: 'Fibres', subtitle: 'Faisceaux effilés' },
+  { id: 8, key: 'scales', label: 'Écailles', subtitle: 'Crêtes courbes et pointes courtes' },
+  { id: 9, key: 'dry', label: 'Brosse sèche', subtitle: 'Pigment strié aux bords irréguliers' },
 ];
 
 export interface SplatEffectMeta {
@@ -96,6 +101,8 @@ export interface GalleryView {
   position: Point3;
   target: Point3;
   far: number;
+  fov?: number;
+  focus?: Focus;
 }
 
 export const PRIMITIVE_TYPES = ['sphere', 'box', 'cylinder', 'capsule', 'torus', 'cone', 'pyramid'] as const;
@@ -112,6 +119,7 @@ export interface CoatChannels {
 
 /** Common material persisted by both sculpt primitives and paint strokes. */
 export interface SplatMaterial {
+  recipe?: TextureRecipe;
   profile: SplatProfileId;
   looseness: number;
   ruffle: number;
@@ -163,6 +171,7 @@ export interface PaintSample {
 }
 
 export interface PaintStroke extends SplatMaterial {
+  surfaceStrokes?: readonly SurfaceStroke[];
   id: string;
   /** Fragments on separate surfaces can belong to one selectable gesture. */
   strokeId?: string;
@@ -185,7 +194,7 @@ export type ScanId = `scan-${string}`;
 export type ObjectId = `object-${string}`;
 
 /** An immutable, editable edition. Copies share an id, never a mutable transform. */
-export interface ObjectSource {
+export interface ObjectSource extends SurfaceEdits {
   id: ObjectId;
   name: string;
   sculptureDetail: number;
@@ -232,6 +241,7 @@ export interface LocalScale {
 }
 
 export interface PlacedCloneInstance extends LocalScale {
+  surfaceStrokes?: readonly SurfaceStroke[];
   id: string;
   /** Opt-in local ornaments. Existing instances keep their original appearance and cost. */
   decorated?: boolean;
@@ -263,6 +273,7 @@ export interface AtmosphereSettings {
   theme: SkyThemeId;
   ambient?: number;
   sunShadows?: boolean;
+  shadowSoftness?: number;
   sunAzimuth: number;
   sunElevation: number;
   sunIntensity: number;
@@ -277,7 +288,8 @@ export interface CloneGroup {
   readonly members: readonly string[];
 }
 
-export interface ScenePreset {
+export interface ScenePreset extends SurfaceEdits {
+  visuals?: SceneVisuals;
   /** Optional authored home view. Independent of the last gallery thumbnail. */
   view?: GalleryView;
   id: string;
@@ -359,6 +371,7 @@ export interface BrushSettings extends Required<SplatMaterial> {
   opacity: number;
   sculptureDetail: number;
   coatChannels: CoatChannels;
+  zone: ZoneSettings;
   assembly: AssemblyToolSettings;
 }
 

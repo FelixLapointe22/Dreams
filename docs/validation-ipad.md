@@ -4,6 +4,15 @@
 
 Le profil **Tablette** se choisit dans **Réglages rapides → Tous les réglages → Profil de cet appareil**. Dans Safari, **Classique** reste sélectionné par défaut. [L’app installée avec Xcode](./installation-ipad.md) démarre en profil **Tablette**. Pour comparer les deux environnements, utilisez le même projet JSON et conservez les mesures séparément. Les mesures de fluidité, de pression et de rejet de la paume demandent un iPad et un Pencil physiques.
 
+### Qualité visuelle · vérification sur appareil
+
+Le [bilan des 18 fiches](improve-visual-quality/implementation.md) donne les mesures sur Mac et la commande pour générer un projet autonome de démonstration.
+
+- [ ] Ouvrir le paquet hors ligne puis importer **La porte du couchant**. Passer de **Vue de la rive** à **Lotus** en portrait et en paysage. Vérifier la vignette et le retour de jeu.
+- [ ] Retoucher la dalle au Pencil en réglant le rayon au pouce. Interrompre un second tracé au doigt, gommer sur un seul canal puis annuler. Vérifier les autres copies après réouverture.
+- [ ] Tester les brumes, la mise au point et la comparaison des ambiances. Contrôler les messages de réduction de résolution et de calcul du rebond. Comparer la fluidité avec le témoin au repos et en orbite.
+- [ ] Reprendre après mise en arrière-plan. Vérifier l’export et la récupération du fichier sur un stockage vierge. Répéter dans Safari et dans l’app selon la [recette](improve-visual-quality/recette.md).
+
 <a id="curseurs-013"></a>
 ### Version 0.1.13 (build 15) · Rayon et pression
 

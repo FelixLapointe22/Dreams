@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>La porte du couchant · SplatShaper</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; font: 15px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif; background: #141919; color: #fbf6e8 }
+    main { margin: auto; max-width: min(1488px, 100%, max(880px, 160vh - 350px)); padding: 22px 24px }
+    header, nav, footer, .picker, a { display: flex; align-items: center; gap: 10px }
+    header, nav, footer { justify-content: space-between; flex-wrap: wrap }
+    header { padding-bottom: 16px; border-bottom: 1px solid #39403e }
+    h1 { margin: 0; font: 400 clamp(25px, 4vw, 38px)/1.08 Georgia, serif; letter-spacing: -.025em }
+    small { display: block; margin-bottom: 6px; color: #e0b491; text-transform: uppercase; font-size: 10px; letter-spacing: .18em; font-weight: 700 }
+    nav { margin: 13px 0 }
+    .picker { gap: 3px; background: #242b2a; padding: 3px; border-radius: 12px }
+    button, select, a { color: inherit; font-family: inherit; line-height: 1.2; font-size: 14px; font-weight: 550;
+      border-radius: 9px; padding: 0 15px; background: none; border: 0; cursor: pointer; min-height: 40px }
+    button[aria-pressed="true"] { color: #152521; background: #ace3cf }
+    select, a { background: #242b2a; border: 1px solid #454f4a; min-height: 44px; text-decoration: none }
+    a:hover, button:hover, select:hover { border-color: #ace3cf; background-color: #394340; color: white }
+    a svg { width: 19px; height: 19px }
+    label { color: #bdc4be; font-size: 13px; display: flex; align-items: center; gap: 10px }
+    label select { color: #fbf6e8; appearance: none; -webkit-appearance: none; padding-right: 36px;
+      background-image: linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+      background-position: right 20px center,right 14px center; background-size: 6px 6px; background-repeat: no-repeat }
+    figure { --split: 44%; position: relative; margin: 0; aspect-ratio: 8/5; background: #29302e; overflow: hidden; border-radius: 13px; isolation: isolate }
+    img, input { display: block; position: absolute; inset: 0; width: 100%; height: 100% }
+    img { user-select: none; pointer-events: none }
+    #reference { clip-path: inset(0 calc(100% - var(--split)) 0 0) }
+    .badge { position: absolute; top: 13px; background-color: #161e1edb; color: white; padding: 6px 10px; border-radius: 7px; font-weight: 540; font-size: 12px }
+    .left { left: 13px }
+    .right { right: 13px }
+    .line { position: absolute; top: 0; bottom: 0; left: var(--split); width: 2px; margin-left: -1px; background: white; box-shadow: 0 0 5px #0003 }
+    .line svg { position: absolute; top: 50%; width: 42px; height: 42px; background: white; padding: 9px; border-radius: 50%; transform: translate(-48%, -50%); box-shadow: 0 2px 10px #0003 }
+    input { appearance: none; -webkit-appearance: none; margin: 0; background: transparent; cursor: ew-resize; opacity: 0; touch-action: pan-y }
+    input::-webkit-slider-thumb { -webkit-appearance: none; width: 1px; height: 100vh }
+    figure:focus-within, :focus-visible { outline: 3px solid #ace3cf; outline-offset: 3px }
+    footer { padding-top: 12px; color: #bdc4be; font-size: 13px }
+    footer span:last-child { font-variant-numeric: tabular-nums; color: #92a49c }
+    p { margin: 0 }
+    @media (max-width: 650px) {
+      main { padding: 15px 12px }
+      header a { padding: 0 10px; font-size: 12px }
+      nav > * { width: 100% }
+      .picker button { flex: 1 }
+      select { flex: 1; min-width: 0 }
+      footer { font-size: 12px }
+      .badge { padding: 4px 6px; font-size: 10px; top: 8px }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <small>SplatShaper &nbsp; / &nbsp; Rives de l’oasis</small>
+      <h1>La porte du couchant</h1>
+    </div>
+    <a href="oasis.json" download="oasis.json">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+      Projet JSON
+    </a>
+  </header>
+  <nav aria-label="Comparer le rendu">
+    <div class="picker" role="group" aria-label="Plan de caméra">
+      <button data-view="rive" aria-pressed="true">Vue de la rive</button>
+      <button data-view="lotus" aria-pressed="false">Lotus</button>
+    </div>
+    <label>Effet comparé
+      <select>
+        <option value="all">Ensemble des effets</option>
+        <option value="shadow">Douceur du soleil</option>
+        <option value="contact">Ombres de contact</option>
+        <option value="grade">Étalonnage</option>
+        <option value="bloom">Halo lumineux</option>
+        <option value="fog">Brumes locales</option>
+        <option value="focus" disabled>Mise au point du lotus</option>
+      </select>
+    </label>
+  </nav>
+  <figure>
+    <img id="final" alt="Rendu de la scène" src="rive.png">
+    <img id="reference" alt="Même plan sans les effets choisis" src="temoins/rive-all.png">
+    <span class="badge left">Témoin</span>
+    <span class="badge right">Rendu final</span>
+    <div class="line">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#152521" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6m8-12 6 6-6 6"/></svg>
+    </div>
+    <input type="range" min="0" max="100" value="44" step=".1" aria-label="Part du témoin à gauche">
+  </figure>
+  <footer>
+    <p aria-live="polite">Faites glisser la séparation. À gauche, les effets d’image et la douceur du soleil sont coupés.</p>
+    <span>1 440 × 900 px</span>
+  </footer>
+</main>
+<script>
+  const figure = document.querySelector('figure');
+  const slider = document.querySelector('input');
+  const effect = document.querySelector('select');
+  const plans = document.querySelectorAll('button');
+  const hint = document.querySelector('p');
+  const initial = hint.textContent;
+  let view = 'rive', revision = 0;
+
+  function split() {
+    const value = slider.valueAsNumber;
+    slider.setAttribute('aria-valuetext',Math.round(value) + ' % témoin');
+    figure.style.setProperty('--split',value+'%');
+    figure.querySelector('.left').hidden = value < 22;
+    figure.querySelector('.right').hidden = value > 72;
+  }
+  function display() {
+    const id = ++revision;
+    const files = [view+'.png','temoins/'+view+'-'+effect.value+'.png'];
+    const images = files.map(file => { const image = new Image(); image.src = file; return image; });
+    Promise.all(images.map(image => image.decode())).then(() => {
+      if (id !== revision) return;
+      document.querySelector('#final').src = files[0];
+      document.querySelector('#reference').src = files[1];
+      hint.textContent = effect.value === 'all' ? initial :
+        'Seul le réglage « ' + effect.selectedOptions[0].text + ' » est désactivé à gauche.';
+    }).catch(() => { if (id === revision) hint.textContent = 'Conservez les images et le dossier temoins à côté de cette page.'; });
+  }
+  for (const plan of plans) plan.onclick = () => {
+    view = plan.dataset.view;
+    for (const item of plans) item.setAttribute('aria-pressed', String(item === plan));
+    effect.querySelector('[value=focus]').disabled = view !== 'lotus';
+    if (view !== 'lotus' && effect.value === 'focus') effect.value = 'all';
+    display();
+  };
+  slider.oninput = split;
+  effect.onchange = display;
+  split();
+</script>
+</body>
+</html>

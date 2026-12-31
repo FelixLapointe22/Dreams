@@ -1,4 +1,5 @@
 import { MathUtils, Quaternion, Vector3 } from 'three';
+import { hasRecipe } from '../../quality.ts';
 import { FINE_AXIS_THRESHOLD, MIN_SCULPT_RADIUS } from '../../sdf/bounds.ts';
 import { paintBounds } from '../../splats/paintBounds.ts';
 import type { BrushSettings, PaintStroke, SculptPrimitive, SplatMaterial } from '../../types.ts';
@@ -17,9 +18,9 @@ function effectsFrom(brush: BrushSettings) {
   };
 }
 
-function materialFrom(brush: BrushSettings): Required<SplatMaterial> {
+function materialFrom(brush: BrushSettings): SplatMaterial & { waxMetal: number } {
   const { profile, looseness, ruffle, roughness, waxMetal, glow } = brush;
-  return { profile, looseness, ruffle, roughness, waxMetal, glow, ...effectsFrom(brush) };
+  return { profile, looseness, ruffle, roughness, waxMetal, glow, ...(hasRecipe(brush.recipe) ? { recipe: { ...brush.recipe } } : {}), ...effectsFrom(brush) };
 }
 
 function tipGeometry(brush: BrushSettings, scale: Vector3, radius: number) {
@@ -137,6 +138,8 @@ function coatStroke(
   }
   if (applyStyle) {
     next.profile = brush.profile;
+    if (hasRecipe(brush.recipe)) next.recipe = { ...brush.recipe };
+    else delete next.recipe;
     next.looseness = brush.looseness;
     next.ruffle = brush.ruffle;
   }

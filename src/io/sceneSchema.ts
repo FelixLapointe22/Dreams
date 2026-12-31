@@ -1,3 +1,4 @@
+import { checkCapabilities, requiredCapabilities, validateMarks, validateProfile, validateVisuals } from './visualSchema.ts';
 import { ELEMENT_CATALOG } from '../catalog/elements.ts';
 import { MAX_LIGHTS, PORTS, type GadgetKind, type LogicGraph } from '../logic/logicTypes.ts';
 import { BRICK_SIZE, MAX_FINE_ASPECT, MIN_SCULPT_AXIS, primitiveExtent } from '../sdf/bounds.ts';
@@ -14,7 +15,8 @@ export { SCAN_ENCODING };
 
 /** The editable document contains scan sources without their derived collision data. */
 export interface SceneDocument extends ScenePreset {
-  version: typeof SCENE_VERSION;
+  version: typeof SCENE_VERSION | 5;
+  requiredCapabilities?: string[];
   app: string;
   genealogy: Genealogy;
   logic: LogicGraph;
@@ -55,8 +57,9 @@ const hex = (v: unknown) => text(v) && /^#[0-9a-f]{6}$/i.test(v);
 const oneOf = (v: unknown, choices: readonly string[]) => text(v) && choices.includes(v);
 const gadgetKind = (v: unknown): v is GadgetKind => text(v) && Object.hasOwn(PORTS, v);
 
-function validateSky(sky: unknown, partial = false): void {
+export function validateSky(sky: unknown, partial = false): void {
   check(isObject(sky), 'ciel');
+  check(sky.shadowSoftness === undefined || number(sky.shadowSoftness) && sky.shadowSoftness >= 0 && sky.shadowSoftness <= 1, 'douceur du soleil');
   check(sky.sunShadows === undefined || typeof sky.sunShadows === 'boolean', 'ombres du soleil');
   check(sky.ambient === undefined || number(sky.ambient) && sky.ambient >= 0 && sky.ambient <= 1, 'lumière ambiante');
   if (!partial || sky.theme !== undefined) check(oneOf(sky.theme, ['dusk', 'dawn', 'daylight', 'biolum', 'desert']), 'ambiance');
@@ -100,6 +103,10 @@ function validateGraph(graph: unknown, clones: Set<string>): void {
         check(positive(g.radius), 'rayon');
         break;
       case 'light':
+        check(g.link === undefined || g.type === 'point' && isObject(g.link) && id(g.link.cloneId) &&
+          clones.has(g.link.cloneId) && vector(g.link.offset), 'liaison de lampe');
+        check(g.shadowSoftness === undefined || number(g.shadowSoftness) && g.shadowSoftness >= 0 && g.shadowSoftness <= 1,
+          'douceur des ombres');
         check(++lights <= MAX_LIGHTS, 'nombre de lumières');
         check(oneOf(g.type, ['spot', 'point']) && oneOf(g.pattern, ['plain', 'window', 'blinds', 'leaves']) &&
           hex(g.color) && number(g.intensity) && g.intensity >= 0 && g.intensity <= 6 &&
@@ -133,7 +140,8 @@ function validateGraph(graph: unknown, clones: Set<string>): void {
 }
 
 function validateMaterial(p: Fields): void {
-  check(id(p.id) && number(p.profile) && Number.isInteger(p.profile) && p.profile >= 0 && p.profile <= 4 &&
+  validateProfile(p.profile, p.recipe);
+  check(id(p.id) &&
     [p.looseness, p.ruffle, p.roughness, p.glow, p.waxMetal ?? 0, p.effect ?? 0, p.effectAmount ?? 0, p.hueCycle ?? 0].every(number), 'matériau');
 }
 
@@ -185,6 +193,7 @@ function validatePaint(strokes: Fields[]): void {
   for (const s of strokes) {
     validateMaterial(s);
     check(number(s.anisotropy) && objects(s.samples) && (s.strokeId === undefined || id(s.strokeId)), 'ruban');
+    validateMarks(s, [s], s.samples.length);
     for (const pt of s.samples) {
       check(vector(pt.position) && vector(pt.normal) && vector(pt.tangent) && vector(pt.color)
         && positive(pt.radius) && number(pt.opacity), 'échantillon de peinture');
@@ -197,6 +206,7 @@ export function validateObject(source: unknown): asserts source is ObjectSource 
     id(source.name) && source.name.trim() && positive(source.sculptureDetail) &&
     objects(source.sculptEdits) && objects(source.paintStrokes), 'modèle personnel');
   validateSculpture(source.sculptEdits);
+  validateMarks(source, source.sculptEdits);
   validateDetail(source.detailStrokes, source.sculptEdits);
   validatePaint(source.paintStrokes);
   const points = source.paintStrokes.reduce((total, s) => total + (s.samples as unknown[]).length, 0);
@@ -204,12 +214,14 @@ export function validateObject(source: unknown): asserts source is ObjectSource 
 }
 
 function validateClones(scans: Fields[], clones: Fields[], models: unknown): Set<string> {
+  const sources = new Map<string, Fields[]>();
   const catalog = new Set<string>(ELEMENT_CATALOG.map(bp => bp.id));
   if (models !== undefined) {
     check(objects(models), 'modèles');
     for (const source of models) {
       validateObject(source);
       check(!catalog.has(source.id), 'modèle en double');
+      sources.set(source.id, source.sculptEdits as unknown as Fields[]);
       catalog.add(source.id);
     }
   }
@@ -233,6 +245,7 @@ function validateClones(scans: Fields[], clones: Fields[], models: unknown): Set
       (c.reflections === undefined || typeof c.reflections === 'boolean') &&
       (c.reflectionIntensity === undefined || number(c.reflectionIntensity) && c.reflectionIntensity >= 0 && c.reflectionIntensity <= 1) &&
       hex(c.tintHex) && (c.tag === undefined || text(c.tag)), 'clone');
+    validateMarks(c, sources.get(c.blueprintId) ?? [], undefined, true);
     placed.add(c.id);
   }
   return placed;
@@ -271,7 +284,7 @@ function validateGroups(groups: unknown, placed: Set<string>): void {
 
 /** Reject malformed objects and broken references before decoding scan buffers or building grids. */
 export function validateScene(value: unknown): asserts value is StoredScene {
-  check(isObject(value) && value.version === SCENE_VERSION && text(value.app), 'version');
+  check(isObject(value) && (value.version === SCENE_VERSION || value.version === 5) && text(value.app), 'version');
   const { genealogy, sculptEdits, paintStrokes, scans, clones } = value;
   check(text(value.name) && typeof value.description === 'string' && isObject(genealogy) && id(genealogy.id)
     && value.id === genealogy.id && text(genealogy.author) && Array.isArray(genealogy.ancestors)
@@ -280,9 +293,18 @@ export function validateScene(value: unknown): asserts value is StoredScene {
   validateSky(value.atmosphere);
   check(objects(sculptEdits) && objects(paintStrokes) && objects(clones) && objects(scans), 'objets');
   validateSculpture(sculptEdits);
+  validateMarks(value, sculptEdits);
   validateDetail(value.detailStrokes, sculptEdits);
   validatePaint(paintStrokes);
   const placed = validateClones(scans, clones, value.objects);
   validateGroups(value.groups, placed);
   validateGraph(value.logic, placed);
+  const scene = value as unknown as StoredScene;
+  if (value.visuals !== undefined) {
+    const spots = new Set(scene.logic.gadgets.filter(g => g.kind === 'light' && g.type === 'spot').map(g => g.id));
+    validateVisuals(value.visuals, spots);
+  }
+  if (value.version === 5) checkCapabilities(value.requiredCapabilities);
+  const required = requiredCapabilities(scene);
+  check(!required.length || value.version === 5 && required.every(c => scene.requiredCapabilities?.includes(c)), 'capacités du projet');
 }

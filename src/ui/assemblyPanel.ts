@@ -73,7 +73,7 @@ export function bindAssemblyPanel(editor: DreamsEditorController): () => void {
     picker.replaceChildren();
     cards = shownCatalog.map(({ id, name, subtitle }, i) => {
       const scan = id.startsWith('scan-'), custom = assembly.object(id);
-      picker.add(new Option((scan ? 'Scan · ' : custom ? 'Mes objets · ' : '') + name, id));
+      picker.add(new Option((scan ? 'Scan · ' : id.startsWith('object-oasis-') ? 'Oasis · ' : custom ? 'Mes objets · ' : '') + name, id));
       const button = createCard(`bp-${id}-btn`, custom ? objectThumbnail(custom) : scan ? SCAN_SVG : thumbnail('object', i),
         name, subtitle, () => choose(i));
       button.dataset.bpId = id;

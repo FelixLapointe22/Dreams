@@ -1,3 +1,4 @@
+import { PROFILE_COVERAGE } from './profiles.ts';
 import { MAX_LIGHTS } from '../../logic/logicTypes.ts';
 
 import { MOTION_UNIFORM, SPLAT_FRAME } from './splatFrame.ts';
@@ -9,6 +10,7 @@ export const LOCAL_LIGHTS = /* glsl */ `
   uniform int uLampCount;
   uniform vec4 uLampOrigin[${MAX_LIGHTS}], uLampColor[${MAX_LIGHTS}];
   uniform vec4 uLampAxis[${MAX_LIGHTS}], uLampRight[${MAX_LIGHTS}];
+  uniform float uLampSoftness[${MAX_LIGHTS}], uSunSoftness;
   uniform float uLampTile[${MAX_LIGHTS}], uSunTile, uShadowGrid;
   uniform mat4 uSunProjection;
   uniform highp sampler2DShadow uShadowDepth;
@@ -50,6 +52,40 @@ export const LOCAL_LIGHTS = /* glsl */ `
     return texture(uShadowDepth, vec3(uv, depth - bias));
   }
 
+  // Estimate blocker separation by probing the same comparison texture at
+  // increasing biases. No second atlas or unbounded neighbourhood search.
+  float softVisibility(float tile, vec2 q, float depth, float nl, float softness, float flip) {
+    float center = visibility(tile, q, depth, nl);
+    if (softness <= 0. || depth <= 0. || depth >= 1.) return center;
+    float span = 0.;
+    for (int k = 0; k < 4; k++) {
+      vec2 dir = vec2(cos(float(k)*1.5708), sin(float(k)*1.5708));
+      vec2 at = q + dir * (.012 * softness);
+      float t = tile;
+      if (flip != 0. && dot(at,at) > 1.) {
+        at /= dot(at,at);
+        t += flip;
+      }
+      span += 1. - visibility(t, at, depth - .003, nl);
+      span += 2. * (1. - visibility(t, at, depth - .016, nl));
+      span += 4. * (1. - visibility(t, at, depth - .055, nl));
+    }
+    if (span == 0. && center > .999) return center;
+    float radius = (.0018 + span * .00115) * softness;
+    float sum = center;
+    for (int k = 0; k < 12; k++) {
+      float a = 2.39996 * float(k);
+      vec2 at = q + vec2(cos(a),sin(a)) * (radius * sqrt((float(k)+.5)/12.));
+      float t = tile;
+      if (flip != 0. && dot(at,at) > 1.) {
+        at /= dot(at,at);
+        t += flip;
+      }
+      sum += visibility(t, clamp(at, vec2(-.998), vec2(.998)), depth, nl);
+    }
+    return sum / 13.;
+  }
+
   float projectionMask(vec2 q, float pattern) {
     if (pattern < 0.5) return 1.0;
     if (pattern < 1.5) {
@@ -68,7 +104,7 @@ export const LOCAL_LIGHTS = /* glsl */ `
     float sunVisibility = 1.0;
     if (uSunTile >= 0.0) {
       vec3 q = (uSunProjection * vec4(world, 1.0)).xyz;
-      sunVisibility = visibility(uSunTile, q.xy, q.z * 0.5 + 0.5, dot(n, sunDir));
+      sunVisibility = softVisibility(uSunTile, q.xy, q.z * 0.5 + 0.5, dot(n, sunDir), uSunSoftness, 0.);
       #ifdef PLAYER_SHADOWS
         if (uPlayer.w > .5) sunVisibility *= playerVisibility(world, sunDir, 100.0);
       #endif
@@ -97,11 +133,12 @@ export const LOCAL_LIGHTS = /* glsl */ `
         if (r2 >= 1.0) continue;
         strength *= 1.0 - smoothstep(1.0 - max(0.01, uLampAxis[i].w), 1.0, sqrt(r2));
         strength *= projectionMask(q, uLampRight[i].w);
-        if (tile >= 0.0) strength *= visibility(tile, q, dist * invRange, nl);
+        if (tile >= 0.0) strength *= softVisibility(tile, q, dist * invRange, nl, uLampSoftness[i], 0.);
       } else if (tile >= 0.0) {
         // Dual paraboloid projection covers a point source in two tiles.
         vec2 q = delta.xy / (dist + abs(delta.z));
-        strength *= visibility(tile + (delta.z < 0.0 ? 1.0 : 0.0), q, dist * invRange, nl);
+        strength *= softVisibility(tile + (delta.z < 0.0 ? 1.0 : 0.0), q, dist * invRange, nl,
+          uLampSoftness[i], delta.z < 0. ? -1. : 1.);
       }
       #ifdef PLAYER_SHADOWS
         if (uPlayer.w > .5 && tile >= 0.0) strength *= playerVisibility(world, l, dist);
@@ -133,10 +170,12 @@ export const DEPTH_VERTEX = /* glsl */ `
   uniform vec3 uAxis, uRight;
   uniform float uCone, uSide;
   varying vec2 vLocal;
+  flat varying vec3 vBrush;
 
   void main() {
     ${SPLAT_FRAME}
     vLocal = position.xy;
+    vBrush = vec3(aAxisU.w, aAxisV.w, aCenter.w);
     vec3 world = aCenter.xyz + aAxisU.xyz * position.x + aAxisV.xyz * position.y;
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     if (abs(aCenter.w) < 0.09) return;
@@ -161,8 +200,13 @@ export const DEPTH_VERTEX = /* glsl */ `
 
 export const DEPTH_FRAGMENT = /* glsl */ `
   varying vec2 vLocal;
+  flat varying vec3 vBrush;
+  ${PROFILE_COVERAGE}
   void main() {
-    if (dot(vLocal, vLocal) > 0.86) discard;
+    if (vBrush.x >= 6.) {
+      vec3 unused = vec3(0.);
+      if (profileAlpha(int(vBrush.x), vLocal, vBrush.y, unused) * vBrush.z < .32) discard;
+    } else if (dot(vLocal, vLocal) > 0.86) discard;
     gl_FragColor = vec4(0.0);
   }
 `;

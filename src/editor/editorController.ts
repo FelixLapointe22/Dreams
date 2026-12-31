@@ -9,6 +9,10 @@ import { serializeScene, type LoadedScene, type SceneDocument } from '../io/scen
 import type { ImportedScan } from '../io/splatImporter.ts';
 import { readGamepads, type PadList } from './gamepads.ts';
 import { bindEditorInput } from './editorInput.ts';
+import { BounceLighting } from '../splats/bounceLighting.ts';
+import { ImagePipeline, type Diagnostic } from '../splats/imagePipeline.ts';
+import type { SceneVisuals } from '../quality.ts';
+import { linkedPosition } from './lightLink.ts';
 import { LogicEditor } from './logicEditor.ts';
 import { EditorNavigation } from './navigation.ts';
 import { BLANK_STUDIO } from './presets.ts';
@@ -18,6 +22,7 @@ import { SceneProject } from './sceneProject.ts';
 import { ObjectEditor } from './objectEditor.ts';
 import { MAX_RADIUS, MIN_RADIUS } from './tools/brushGeometry.ts';
 import { StrokeTool } from './tools/strokeTool.ts';
+import { SurfacePreview } from './viewport/surfacePreview.ts';
 import { EditorViewport } from './viewport/editorViewport.ts';
 import { PadCamera } from './viewport/padCamera.ts';
 import { TransformHandles } from './viewport/transformHandles.ts';
@@ -26,14 +31,30 @@ import { TransformHandles } from './viewport/transformHandles.ts';
 export class DreamsEditorController {
   private readonly project = new SceneProject();
   private readonly projections = new ProjectionQueue(() => this.scheduleStrokePreview());
-  private readonly viewport: EditorViewport;
+  readonly image = new ImagePipeline();
+  visualPreview?: SceneVisuals;
+  skyPreview?: AtmosphereSettings;
+  diagnostic?: Diagnostic;
+  freezePreview = false;
+  compareBounce = false;
+  cancelPick?: () => void;
+  private imageWarning = '';
+  onImageStatus?: (message: string) => void;
+  get imageStatus() { return [this.bounceStatus, this.imageWarning].filter(Boolean).join(' · '); }
+  readonly viewport: EditorViewport;
   private readonly strokes = new StrokeTool(this.project, () => this.pushUndoState());
   private readonly lifetime = new AbortController();
   private readonly timer = new THREE.Timer();
   private readonly padCamera = new PadCamera();
   private away = false;
+  private contextLost = false;
   private observing = false;
   private effectClock = 0;
+  showMask = false;
+  showDirections = false;
+  showEdges = false;
+  private surfacePreview?: SurfacePreview;
+  private readonly zoneLabel = document.getElementById('zone-target-label')!;
   private strokePending = false;
   private pointerActive = false;
   private restoreTool?: () => void;
@@ -50,11 +71,15 @@ export class DreamsEditorController {
   readonly guides = this.project.guides;
   readonly atmosphere = this.project.atmosphere;
   readonly splats = new HybridSplatRenderer();
+  readonly bounce = new BounceLighting(this.splats.finishLighting);
+  private bounceRevision = -1;
+  private bounceStatus = '';
   readonly puppet = new PuppetController();
   private readonly player = new WoodenPuppet(this.splats.finishLighting);
   readonly logic: LogicEditor;
   readonly navigation: EditorNavigation;
 
+  confirmLostMarks?: (count: number) => Promise<boolean>;
   confirmRemoval?: (kind: 'object' | 'gadget', count: number, objects?: number) => Promise<boolean>;
   releasePointers?: () => void;
   afterRender?: () => void;
@@ -73,6 +98,8 @@ export class DreamsEditorController {
       this.viewport = new EditorViewport(container, this.project, this.splats.finishLighting);
     } catch (error) {
       this.projections.dispose();
+      this.bounce.invalidate();
+      this.image.dispose();
       this.splats.dispose();
       throw error;
     }
@@ -81,6 +108,33 @@ export class DreamsEditorController {
     this.navigation = new EditorNavigation(this, this.project, this.viewport);
     this.objects = new ObjectEditor(this, this.project, this.viewport);
     this.handles = new TransformHandles(this);
+    this.renderer.domElement.addEventListener('webglcontextlost', event => {
+      event.preventDefault();
+      this.contextLost = true;
+      // Release listeners while the original context still owns its handles.
+      // Disposing a Three resource keeps the CPU data for the next upload.
+      this.bounce.invalidate();
+      this.image.dispose();
+      this.splats.releaseContext();
+      this.scene.traverse(object => {
+        if (object instanceof THREE.InstancedMesh) object.dispose();
+        if (!(object instanceof THREE.Mesh || object instanceof THREE.Line ||
+          object instanceof THREE.Points || object instanceof THREE.Sprite)) return;
+        object.geometry.dispose();
+        const materials: THREE.Material[] = Array.isArray(object.material) ? object.material : [object.material];
+        for (const material of materials) {
+          if ('map' in material && material.map instanceof THREE.Texture) material.map.dispose();
+          material.dispose();
+        }
+      });
+      this.padCamera.suspend(this.navigation.flight);
+      this.onMessage?.('Affichage interrompu. Le projet est conservé.', 5000);
+    }, { signal: this.signal });
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.timer.reset();
+      this.contextLost = false;
+      this.onMessage?.('Affichage rétabli.', 1800);
+    }, { signal: this.signal });
     // The last reading before the page left the screen may still hold a stick.
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) this.padCamera.suspend(this.navigation.flight);
@@ -128,7 +182,10 @@ export class DreamsEditorController {
     this.projections.dispose();
     this.timer.dispose();
     this.logic.audio.dispose();
+    this.surfacePreview?.dispose();
     this.player.dispose();
+    this.bounce.invalidate();
+    this.image.dispose();
     this.splats.dispose();
     this.viewport.dispose();
   }
@@ -236,8 +293,60 @@ export class DreamsEditorController {
     if (mode === 'assembly' && this.brush.mode !== 'assembly') this.brush.assembly.subTool = 'select';
     if ((this.assembly.selection.ids.size || this.assembly.groups.scope) && mode !== this.brush.mode) this.scheduleStrokePreview();
     if (mode !== 'sculpt') this.brush.detailLevel = undefined;
+    if (mode !== 'coat') this.showMask = this.showDirections = false;
+    if (mode !== 'sculpt') this.showEdges = false;
     this.brush.mode = mode;
     this.notifyUi();
+  }
+
+  /** A pointing tool owns the full pointer sequence. Never let a focus tap
+   * fall through to orbit, painting or a previously selected logic tool. */
+  pickSurface(pick: (ray: THREE.Ray, uv: THREE.Vector2) => boolean) {
+    this.cancelPick?.();
+    const canvas = this.renderer.domElement;
+    const overlay = document.createElement('div');
+    overlay.className = 'qv-pick';
+    canvas.parentElement!.append(overlay);
+    const lifetime = new AbortController();
+    const stop = this.cancelPick = () => { overlay.remove(); lifetime.abort(); this.cancelPick = undefined; };
+    const ids = new Set<number>();
+    let cancel = false;
+    overlay.onpointerdown = e => {
+      overlay.setPointerCapture(e.pointerId);
+      ids.add(e.pointerId);
+      if (ids.size > 1) cancel = true;
+    };
+    overlay.onpointercancel = stop;
+    overlay.onpointerup = e => {
+      ids.delete(e.pointerId);
+      if (ids.size) return;
+      const rect = canvas.getBoundingClientRect();
+      const ray = this.viewport.cursor.pointerRay(e.clientX, e.clientY, rect, this.camera);
+      const uv = new THREE.Vector2((e.clientX - rect.left)/rect.width, 1 - (e.clientY-rect.top)/rect.height);
+      stop();
+      if (!cancel && !pick(ray, uv)) this.hint('Touchez une surface visible');
+    };
+    window.addEventListener('keydown', e => { if (e.key === 'Escape') stop(); }, { signal: lifetime.signal });
+    for (const event of ['blur','resize']) window.addEventListener(event, stop, { signal: lifetime.signal });
+    this.signal.addEventListener('abort', stop, { once: true, signal: lifetime.signal });
+  }
+
+  get visuals() { return this.project.visuals; }
+  applyVisuals(next: SceneVisuals, sky = this.atmosphere) {
+    if (!this.canManageFiles || this.logic.engine) return;
+    if (JSON.stringify(this.visuals) === JSON.stringify(next) && JSON.stringify(this.atmosphere) === JSON.stringify(sky)) return;
+    this.pushUndoState();
+    this.project.visuals = structuredClone(next);
+    Object.assign(this.atmosphere, sky);
+    this.updateAtmosphere();
+    this.refreshUi();
+  }
+
+  lightPosition(id: string, offset: THREE.Vector3Tuple) {
+    const draft = this.handles.preview ?? this.cloneDraft;
+    const clone = draft?.id === id ? draft : this.assembly.livePose(id);
+    if (!clone) return;
+    return linkedPosition(clone, offset, this.assembly.selection.ids.has(id) ? this.selectionPreview : undefined);
   }
 
   get editableSky(): AtmosphereSettings {
@@ -245,7 +354,7 @@ export class DreamsEditorController {
   }
 
   updateAtmosphere(): void {
-    this.splats.applyAtmosphere(this.logic.engine?.sky ?? this.editableSky);
+    this.splats.applyAtmosphere(this.logic.engine?.sky ?? this.skyPreview ?? this.editableSky);
   }
 
   resetCameraView(): void {
@@ -350,7 +459,8 @@ export class DreamsEditorController {
     const { ids } = selection;
     if (!ids.size || this.editingLocked || this.logic.testing || this.brush.assembly.subTool !== 'select' ||
         (selection.multiple && ids.size === 1)) return;
-    const attached = this.logic.graph.gadgets.filter(g => 'cloneId' in g && ids.has(g.cloneId));
+    const attached = this.logic.graph.gadgets.filter(g => 'cloneId' in g && ids.has(g.cloneId) ||
+      g.kind === 'light' && g.link && ids.has(g.link.cloneId));
     if ((attached.length || ids.size > 1) && !await this.confirmRemoval?.('object', attached.length, ids.size)) return;
     if (this.signal.aborted || this.editingLocked || this.assembly.selection !== selection) return;
     this.pushUndoState();
@@ -361,15 +471,13 @@ export class DreamsEditorController {
   }
 
   /** Keep live slider previews out of the file, undo stack and play session. */
-  previewSelectedClone(patch?: Partial<PlacedCloneInstance>): void {
-    const clone = this.assembly.getSelectedClone();
+  previewSelectedClone(patch?: Partial<PlacedCloneInstance>, clone = this.assembly.getSelectedClone()): void {
     this.cloneDraft = patch && clone && !this.editingLocked ? { ...clone, ...patch } : undefined;
     this.scheduleStrokePreview();
   }
 
-  updateSelectedCloneProps(patch: Partial<PlacedCloneInstance>): void {
+  updateSelectedCloneProps(patch: Partial<PlacedCloneInstance>, sel = this.assembly.getSelectedClone()): void {
     if (this.cloneDraft) this.previewSelectedClone();
-    const sel = this.assembly.getSelectedClone();
     if (!sel || this.editingLocked) return;
     if (Object.keys(patch).every(key => sel[key as keyof PlacedCloneInstance] === patch[key as keyof PlacedCloneInstance])) return;
     this.pushUndoState();
@@ -426,6 +534,10 @@ export class DreamsEditorController {
     if (this.navigation.active || this.strokes.active || this.drawing || this.objects.draft || this.objects.selection || this.objects.busy) return;
     if (this.puppet.isPossessed) this.togglePlayPossess(false);
     this.setInterfaceHidden(false);
+    this.cancelPick?.();
+    this.bounce.invalidate();
+    this.image.reset();
+    this.showMask = this.showDirections = this.showEdges = false;
     this.project.load(preset);
     this.logic.load(preset.logic);
     this.project.markSaved(this.logic);
@@ -502,17 +614,44 @@ export class DreamsEditorController {
     );
   }
 
-  captureThumbnail(): Promise<Blob> {
+  subjectAt(ray: THREE.Ray, uv: THREE.Vector2) {
+    const helpers = [this.viewport.overlays.root, this.logic.root];
+    const studio = this.splats.finishLighting.uStudioLighting.value;
+    try {
+      this.splats.setStudioLighting(false);
+      this.image.render(this.renderer, this.scene, this.camera, this.splats, helpers,
+        { contact: { strength: .001, radius: .1 } });
+      const depth = this.image.depthAt(this.renderer, this.camera, this.splats, uv);
+      const cosine = ray.direction.dot(this.camera.getWorldDirection(new THREE.Vector3()));
+      if (depth && cosine > 0) return { depth, point: ray.at(depth / cosine, new THREE.Vector3()) };
+    } finally {
+      this.splats.setStudioLighting(!!studio);
+    }
+    return undefined;
+  }
+
+  captureThumbnail(view: GalleryView | undefined = this.viewport.opening, sky = this.atmosphere, visuals = this.visuals): Promise<Blob> {
+    const before = this.viewport.currentView();
+    const limit = this.controls.maxDistance;
     const highlighted = (this.assembly.selection.ids.size || this.assembly.groups.scope) && !this.logic.engine;
+    const strength = this.splats.finishLighting.uBounceForce.value;
     if (highlighted) this.syncAllStaticSplats(false);
     // A thumbnail records the project's lighting, without the studio guide.
     if (this.guides.studioLighting) this.splats.setStudioLighting(false);
     try {
+      if (view) this.viewport.recall(view, false);
+      this.splats.applyAtmosphere(sky);
       this.splats.update(this.camera, this.effectClock);
       this.splats.updateLights(this.renderer, this.assembly, this.logic, false, true);
       this.viewport.updateResolution(this.splats.sceneCount, this.splats.coverage);
-      return this.viewport.captureThumbnail(this.logic.root);
+      return this.viewport.captureThumbnail(this.logic.root, () => this.renderFrame(visuals));
     } finally {
+      if (view) {
+        this.viewport.recall(before, false);
+        this.controls.maxDistance = limit;
+      }
+      this.updateAtmosphere();
+      this.splats.finishLighting.uBounceForce.value = strength;
       // The viewport copies the frame synchronously before WebP encoding.
       if (this.guides.studioLighting) this.splats.setStudioLighting(true);
       if (highlighted) this.scheduleStrokePreview();
@@ -554,6 +693,11 @@ export class DreamsEditorController {
   scheduleStrokePreview(): void { this.strokePending = true; }
 
   syncAllStaticSplats(highlight = true): void {
+    if (highlight && (this.bounceRevision !== this.sceneRevision || this.strokePending || this.sdf.pending)) {
+      this.bounce.invalidate();
+      this.bounceRevision = this.sceneRevision;
+    }
+    this.surfacePreview?.invalidate();
     this.strokePending = false;
     const selecting = highlight && this.brush.mode === 'assembly' && !this.logic.engine && !this.navigation.active;
     const group = selecting && !!this.assembly.groups.scope;
@@ -628,16 +772,71 @@ export class DreamsEditorController {
     padCamera.update(dt, pads, this.controls, flight);
   }
 
+  private donors = () => {
+    const {data,count} = this.splats.captureScene((buf,start,end) =>
+      this.assembly.writeCloneSplatsToBuffer(buf,start,end,null,false,false));
+    const dynamic = new Set<string>();
+    for (const g of this.logic.graph.gadgets) if (g.kind === 'mover' || g.kind === 'keyframe') dynamic.add(g.cloneId);
+    const {sculpt,paint}=this.splats.getCounts();
+    data.fill(0,sculpt*SPLAT_STRIDE,(sculpt+paint)*SPLAT_STRIDE);
+    let cursor=sculpt+paint;
+    for (const clone of this.assembly.getClones()) {
+      const length=this.assembly.splatCost(clone.blueprintId,clone.decorated);
+      if (dynamic.has(clone.id) || clone.castShadow === false || clone.blueprintId.startsWith('scan-')) {
+        data.fill(0,cursor*SPLAT_STRIDE,Math.min(cursor+length,count)*SPLAT_STRIDE);
+      }
+      cursor+=length;
+    }
+    return data;
+  };
+
+  private renderFrame(capture?: SceneVisuals) {
+    const options = capture ?? this.visualPreview ?? this.visuals;
+    if (capture) {
+      if (!this.bounce.forThumbnail(options.bounce)) this.hint('Aperçu réduit · Rebond indisponible pour cette vue');
+    } else {
+      this.bounce.update(options.bounce, !!(this.drawing || this.sdf.pending || this.objects.draft ||
+        this.pendingPlacement || this.selectionPreview || this.cloneDraft || this.handles.preview),
+        this.donors, this.compareBounce);
+    }
+    if (!capture && this.bounceStatus !== this.bounce.status) {
+      this.bounceStatus = this.bounce.status;
+      this.onImageStatus?.(this.imageStatus);
+      if (this.bounceStatus) this.hint(this.bounceStatus);
+    }
+    const indirect = this.splats.finishLighting.uBounceOnly;
+    const only = !capture && this.diagnostic==='bounce' && !this.guides.studioLighting;
+    indirect.value = only;
+    this.image.render(this.renderer, this.scene, this.camera, this.splats, [this.viewport.overlays.root, this.logic.root],
+      only ? {} : options,
+      only || this.puppet.isPossessed ? undefined : this.viewport.focus, capture ? undefined : this.diagnostic);
+    indirect.value = false;
+    if (!capture && this.imageWarning !== this.image.warning) {
+      this.imageWarning = this.image.warning;
+      this.onImageStatus?.(this.imageStatus);
+      if (this.imageWarning) this.onMessage?.(this.imageWarning, 4500);
+    }
+  }
+
   private animate = (time: number): void => {
+    if (this.contextLost) return;
     this.timer.update(time);
     const dt = this.timer.getDelta();
-    if (this.puppet.isPossessed ? !this.puppet.paused : !this.guides.pauseEffects) this.effectClock += dt;
+    if (this.puppet.isPossessed ? !this.puppet.paused : !this.freezePreview && !this.guides.pauseEffects &&
+      !(this.drawing && this.brush.mode === 'coat' && this.brush.zone.active)) this.effectClock += dt;
     if (this.brush.mixerSpin && !this.puppet.isPossessed) {
       this.strokes.mixer.advance(dt);
       this.onMixerTickCallback?.(this.mixerAngle);
     }
 
     const { cursor, overlays } = this.viewport;
+    cursor.effectClock = this.effectClock;
+    const zone = this.brush.mode === 'coat' && this.brush.zone.active && cursor.inside && overlays.root.visible;
+    this.zoneLabel.hidden = !zone;
+    if (zone) {
+      const text = (cursor.zoneHit?.label ?? '') + ' · ' + Math.round(this.brush.radius * (.5 + .5 * this.viewport.pressure) * 100) + ' cm';
+      if (this.zoneLabel.textContent !== text) this.zoneLabel.textContent = text;
+    }
     if (this.brush.mode === 'sculpt') this.onSculptPressure?.(this.brush.sculptPressure * this.viewport.pressure);
     overlays.sculpt.sync(this.sdf.getPrimitives(), this.projections.previewFrom);
     if (this.strokePending) this.syncAllStaticSplats();
@@ -651,7 +850,9 @@ export class DreamsEditorController {
     this.splats.updateLights(this.renderer, this.assembly, this.objects.draft ? undefined : this.logic,
       this.sdf.pending || (this.drawing && this.brush.mode !== 'logic'));
     this.viewport.updateResolution(this.splats.sceneCount, this.splats.coverage);
-    this.renderer.render(this.scene, this.camera);
+    if (this.showMask || this.showEdges || this.showDirections) this.surfacePreview ??= new SurfacePreview();
+    this.surfacePreview?.update(this,this.project);
+    this.renderFrame();
     this.afterRender?.();
     this.viewport.syncGridPoint(this.strokes.snappedPivot);
     this.handles.sync();

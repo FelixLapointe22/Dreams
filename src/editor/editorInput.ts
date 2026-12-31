@@ -4,6 +4,7 @@ import { editorShortcut } from './editorShortcuts.ts';
 import { MIN_PEN_PRESSURE, motionSamples, pressureAt, pressureCurve } from './tools/inputSamples.ts';
 import { TouchSequence } from './tools/touchSequence.ts';
 import { effectiveRadius, sculptRadius } from './tools/brushGeometry.ts';
+import { zoneValues } from './tools/zone.ts';
 import type { StrokeTool } from './tools/strokeTool.ts';
 import type { TransformKind } from './tools/cloneTransform.ts';
 import type { EditorViewport } from './viewport/editorViewport.ts';
@@ -46,7 +47,8 @@ export function bindEditorInput(
   let buffered: PointerEvent[] = [];
   const startSize = new Vector2();
   const detailing = () => brush.mode === 'sculpt' && brush.detailLevel !== undefined;
-  const continuous = () => brush.mode === 'paint' || detailing() || (brush.mode === 'sculpt' && brush.application === 'smear');
+  const zone = () => brush.mode === 'coat' && brush.zone.active;
+  const continuous = () => zone() || brush.mode === 'paint' || detailing() || (brush.mode === 'sculpt' && brush.application === 'smear');
   const mouseStroke = () => active?.type === 'mouse' && !active.play && strokes.active &&
     (continuous() || strokes.movingClones);
   const placementTool = () => brush.mode === 'sculpt' && !detailing() && brush.application === 'stamp'
@@ -96,9 +98,15 @@ export function bindEditorInput(
       strokes.resume(cursor, pressure(event));
       viewport.syncPreview();
       preview();
-    } else if (brush.mode === 'coat' && !Object.values(brush.coatChannels).some(Boolean)) {
+    } else if (zone() && !Object.keys(zoneValues(brush, [0,0,0])).length) {
+      editor.hint('Choisissez une propriété à modifier');
+    } else if (zone() && cursor.zoneHit?.blocked) {
+      editor.hint(cursor.zoneHit.label);
+    } else if (zone() && cursor.zoneHit?.paint !== undefined && brush.zone.mask !== 'all') {
+      editor.hint('Choisissez Partout pour retoucher un trait peint.');
+    } else if (!zone() && brush.mode === 'coat' && !Object.values(brush.coatChannels).some(Boolean)) {
       editor.onMessage?.('Choisissez au moins une propriété.');
-    } else if (brush.mode === 'coat' && cursor.onClone && !brush.coatChannels.applyTint) {
+    } else if (!zone() && brush.mode === 'coat' && cursor.onClone && !brush.coatChannels.applyTint) {
       editor.hint('Seule la teinte peut être appliquée à un objet.');
     } else if (brush.mode === 'paint' && guides.surfaceSnap && !cursor.onSurface) {
       editor.hint('Aucune surface ici. Choisissez Air pour peindre dans le vide.');
@@ -138,7 +146,7 @@ export function bindEditorInput(
     const count = Math.min(fine ? 512 : 64, Math.ceil(distance / step));
     // A ray can jump from a silhouette to a distant floor in one pixel.
     // Do not weave a straight strip of matter across that depth change.
-    const previous = (path || brush.mode === 'paint' && guides.surfaceSnap) && cursor.position.clone();
+    const previous = (path || zone() || brush.mode === 'paint' && guides.surfaceSnap) && cursor.position.clone();
     const maxSpan = Math.max(2 * radius, 6 * distance / count * radius / pixels);
     for (let i = 1; i <= count; i++) {
       const t = i / count;
@@ -208,7 +216,7 @@ export function bindEditorInput(
       aim(event, true);
       if (brush.mode === 'logic') logic.pointerMove(cursor.raycaster.ray, cursor.position);
       else if (strokes.placement?.kind === 'imprint') strokes.aimImprint(cursor, pressure(event));
-      else if (brush.mode === 'coat' && cursor.onClone && !brush.coatChannels.applyTint) return;
+      else if (!zone() && brush.mode === 'coat' && cursor.onClone && !brush.coatChannels.applyTint) return;
       else if (strokes.move(cursor, pressure(event))) preview();
     }
     last.set(event.clientX, event.clientY);
@@ -280,6 +288,8 @@ export function bindEditorInput(
         (cursor.onSurface || (brush.mode === 'paint' ? !guides.surfaceSnap : brush.op === 'add'))) {
       if (strokes.move(cursor, viewport.pressure, true)) preview();
     }
+    if (zone() && strokes.active && !strokes.changed && !brush.zone.comb && !cursor.zoneHit?.blocked)
+      editor.hint('Zone trop fine ici · Essayez Détail → Affiner');
     const detail = strokes.detailStroke;
     strokes.finish();
     if (brush.mode === 'assembly') editor.scheduleStrokePreview();

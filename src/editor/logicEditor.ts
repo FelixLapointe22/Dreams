@@ -5,6 +5,7 @@ import {
   MAX_LIGHTS, canConnect, createGadget, type LightGadget, type LightKind, type GadgetKind, type Keyframe, type LogicGadget,
   type LogicGraph, type Point3, type Pose,
 } from '../logic/logicTypes';
+import { linkHere } from './lightLink';
 import { WorldMarkers } from '../logic/worldMarkers';
 import type { WireRenderer } from '../logic/wireRenderer';
 import { ROTATION_FIELDS, SCALE_AXES, type AtmosphereSettings, type PlacedCloneInstance } from '../types';
@@ -115,6 +116,9 @@ export class LogicEditor {
     if (this.testing) this.stop();
   }
 
+  lightPosition = (g: LightGadget): Point3 =>
+    g.link ? this.editor.lightPosition(g.link.cloneId, g.link.offset) ?? g.position : g.position;
+
   private rebuildView(): void {
     this.lightPreview = undefined;
     this.lights = this.graph.gadgets.filter(g => g.kind === 'light');
@@ -199,6 +203,7 @@ export class LogicEditor {
     if (count && !await this.editor.confirmRemoval?.('gadget', count)) return;
     if (this.editor.signal.aborted || this.selected !== gadget) return;
     this.edit(() => {
+      for (const volume of this.editor.visuals.fog ?? []) if (volume.source === id) delete volume.source;
       this.graph.gadgets = this.graph.gadgets.filter(g => g.id !== id);
       this.graph.wires = this.graph.wires.filter(w => w.from !== id && w.to !== id);
       this.wiring = this.placing = this.selectedId = null;
@@ -207,6 +212,10 @@ export class LogicEditor {
 
   detachClones(ids: ReadonlySet<string>): void {
     for (const g of this.graph.gadgets) {
+      if (g.kind === 'light' && g.link && ids.has(g.link.cloneId)) {
+        g.position = this.lightPosition(g);
+        delete g.link;
+      }
       if ((g.kind === 'mover' || g.kind === 'keyframe') && ids.has(g.cloneId)) {
         g.cloneId = '';
         if (g.kind === 'keyframe') g.pose = {};
@@ -305,11 +314,12 @@ export class LogicEditor {
       if (!target) return;
     }
 
-    const point = new THREE.Vector3(...target.position);
+    const point = new THREE.Vector3(...('kind' in target && target.kind === 'light' ? this.lightPosition(target) : target.position));
     const normal = vertical ? this.editor.camera.getWorldDirection(new THREE.Vector3()) : new THREE.Vector3(0, 1, 0);
     const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, point);
+    const original = point.toArray();
     const hit = ray.intersectPlane(plane, new THREE.Vector3());
-    if (hit) this.drag = { target, plane, offset: point.sub(hit), moved: false, original: [...target.position] };
+    if (hit) this.drag = { target, plane, offset: point.sub(hit), moved: false, original };
   }
 
   pointerMove(ray: THREE.Ray, cursor?: THREE.Vector3): void {
@@ -319,10 +329,14 @@ export class LogicEditor {
     const pos = ray.intersectPlane(drag.plane, new THREE.Vector3());
     if (!pos) return;
     pos.add(drag.offset);
-    if (!drag.moved && pos.distanceTo(new THREE.Vector3(...drag.target.position)) < 0.01) return;
+    if (!drag.moved && pos.distanceTo(new THREE.Vector3(...drag.original)) < 0.01) return;
     if (!drag.moved && !this.recording) this.editor.pushUndoState();
     drag.moved = true;
     drag.target.position = pos.toArray();
+    if ('kind' in drag.target && drag.target.kind === 'light' && drag.target.link) {
+      const clone = this.editor.assembly.livePose(drag.target.link.cloneId);
+      if (clone) drag.target.link = linkHere(clone, drag.target.position);
+    }
     if (this.recording) this.previewRecording();
   }
 
@@ -475,8 +489,11 @@ export class LogicEditor {
     const show = brush.mode === 'logic' && !this.editor.interfaceHidden && !puppet.isPossessed && !this.recording;
     this.markers.root.visible = !splats.isolated;
     if (this.markers.root.visible) this.markers.update(time, this.engine);
+    const active = show && this.selected;
+    const pivot = active && active.kind === 'light' && active.link ?
+      this.editor.lightPosition(active.link.cloneId,[0,0,0]) : undefined;
     this.wires?.update(camera, renderer.domElement.clientHeight, time, this.engine, show,
-      this.selectedId, this.wiring, this.probe ?? cursor, this.testing && (pointerInside || !!this.probe));
+      this.selectedId, this.wiring, this.probe ?? cursor, this.testing && (pointerInside || !!this.probe), this.lightPosition,pivot);
     if (engine) this.audio.follow(camera);
   }
 }

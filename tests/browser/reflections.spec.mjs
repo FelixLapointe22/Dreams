@@ -91,6 +91,22 @@ test('Réflexions affects only the checked copy and follows undo, redo and JSON 
   expect((await exportProject(page)).clones).toEqual(tiles);
 });
 
+test('reflections stay on their own tile with contacts, grading and bloom', async ({ page }) => {
+  const visuals = {
+    contact: { strength: .35, radius: .25 },
+    grade: { exposure: .1, contrast: 1, temperature: 0, saturation: 1, highlights: .1 },
+    bloom: { threshold: 1.1, intensity: .2, extent: .02 },
+  };
+  await openFixture(page, { ...scene, version: 5, requiredCapabilities: ['image'], visuals,
+    clones: [{ ...tiles[0], reflections: true }, tiles[1]], objects: [tile], spawnPoint: [0, 0, 9] });
+  const [left, right] = await reflectedRed(page);
+  expect(left).toBeGreaterThan(right + 20);
+  expect(await page.locator('#viewport-container canvas').evaluate(canvas => canvas.getContext('webgl2').getError())).toBe(0);
+  const saved = await exportProject(page);
+  expect(saved.clones.filter(c => c.reflections).map(c => c.id)).toEqual(['left']);
+  expect(saved.visuals).toMatchObject(visuals);
+});
+
 test('intensity previews on one linked copy, commits one edit and survives reload', async ({ page }) => {
   const clones = tiles.map(c => ({ ...c, reflections: true }));
   await openFixture(page, { ...scene, clones, objects: [tile], spawnPoint: [0, 0, 9] });

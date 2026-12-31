@@ -69,6 +69,8 @@ Après installation des dépendances et des navigateurs de test, lancer depuis l
 npm run check
 npm run test:browser
 npm run test:tablet
+npm run test:quality
+PLAYWRIGHT_CHANNEL=chrome npm run test:quality
 npm run test:visibility
 PLAYWRIGHT_CHANNEL=chrome npm run test:visibility
 ```

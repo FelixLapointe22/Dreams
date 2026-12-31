@@ -39,6 +39,26 @@ export class SdfSurface {
     return new SdfSurface(this.compiled.slice());
   }
 
+  readonly distanceAt = (x: number, y: number, z: number) => this.evaluateDistance(x, y, z);
+
+  hasUniqueAnchor(id: string) {
+    let found = false;
+    for (const p of this.compiled) {
+      if (p.anchor !== id) continue;
+      if (found) return false;
+      found = true;
+    }
+    return found;
+  }
+
+  anchorAt(point: THREE.Vector3): string | undefined {
+    let id: string | undefined;
+    evaluateField(this.compiled, point.x, point.y, point.z, undefined, {
+      replace: p => { id = p.anchor; }, blend: (p, w) => { if (p.isSub ? w > .45 : w <= .5) id = p.anchor; },
+    });
+    return id;
+  }
+
   public evaluateDistance(wx: number, wy: number, wz: number): number {
     return evaluateField(this.compiled, wx, wy, wz);
   }

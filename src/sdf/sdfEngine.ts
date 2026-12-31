@@ -1,7 +1,9 @@
 import type * as THREE from 'three';
-import type { CoatChannels, DetailStroke, SculptPrimitive, SplatBufferChunk, SplatEffectId } from '../types.ts';
+import type { CoatChannels, DetailStroke, SculptPrimitive, SplatEffectId } from '../types.ts';
+import type { EdgeSettings, SurfaceEdits, SurfaceStroke } from '../quality.ts';
+import { TILE_SIZE, type Projection } from './brickSampler.ts';
 import { SurfaceBrick } from './surfaceBrick.ts';
-import { projectBricks, type BrickPatch } from './projection.ts';
+import { edgeDetector, projectBricks, type BrickPatch } from './projection.ts';
 import type { ProjectionQueue } from './projectionQueue.ts';
 import { compilePrimitive, evaluateField, primitiveDistance } from './field.ts';
 import { SdfSurface } from './surface.ts';
@@ -10,7 +12,7 @@ export type { SdfSampleResult } from './field.ts';
 export type { RaycastHit } from './surface.ts';
 
 type CoatTarget = Required<Pick<SculptPrimitive,
-  'color' | 'roughness' | 'waxMetal' | 'glow' | 'profile' | 'looseness' | 'ruffle'>>;
+  'color' | 'roughness' | 'waxMetal' | 'glow' | 'profile' | 'looseness' | 'ruffle'>> & Pick<SculptPrimitive, 'recipe'>;
 
 // World-space sampling interval at 1×, shared by initial and rebuilt surfaces.
 const DEFAULT_STEP = 1 / 20;
@@ -32,6 +34,151 @@ export class SdfEngine extends SdfSurface {
   private primitives: SculptPrimitive[] = [];
   private density: readonly DetailStroke[] = [];
   get detailStrokes(): readonly DetailStroke[] { return this.density; }
+
+  private marks: readonly SurfaceStroke[] = [];
+  private index = new Map<string, SurfaceStroke[]>();
+  private edgeSettings?: EdgeSettings;
+  private distance = (x: number, y: number, z: number) => this.evaluateDistance(x, y, z);
+  get surfaceStrokes() { return this.marks; }
+  get edges() { return this.edgeSettings; }
+  get surfaceEdits(): SurfaceEdits {
+    return { ...(this.marks.length ? { surfaceStrokes: this.marks } : {}),
+      ...(this.edges ? { edges: this.edges } : {}) };
+  }
+
+  estimateEdges(settings: EdgeSettings) {
+    const detect=edgeDetector(this.compiled,this.baseStep,settings);
+    let population=0, base=0, estimate=0, cursor=0;
+    for (const brick of this.bricks.values()) population+=brick.count;
+    const stride=Math.max(1,Math.ceil(population/Math.max(64,2000/Math.max(1,this.primitives.length/10))));
+    for (const brick of this.bricks.values()) {
+      for (;cursor<brick.count;cursor+=stride) {
+        const zone=brick.zones?.[cursor];
+        base++;
+        // Retain the original lattice, replacing only automatic supplements.
+        if (zone === 1) continue;
+        estimate += zone !== 2 && settings.strength && detect(brick.samples,cursor*9) ? 5 : 1;
+      }
+      cursor-=brick.count;
+    }
+    return Math.round(population*estimate/Math.max(1,base));
+  }
+
+  /** Keep displaying the old surface while the candidate is projected and
+   * packed. A cancelled or failed candidate must never displace a tile. */
+  async prepareEdges(edges?: EdgeSettings, signal?: AbortSignal) {
+    if (this.pending || signal?.aborted) return;
+    const { primitives, density, baseStep, queue, edgeSettings, marks } = this;
+    const stale = () => signal?.aborted || this.primitives !== primitives || this.density !== density ||
+      this.baseStep !== baseStep || this.edgeSettings !== edgeSettings || this.marks !== marks;
+    let patch: BrickPatch | undefined;
+    if (queue?.available && primitives.length) {
+      const cancel = () => queue.reset();
+      signal?.addEventListener('abort', cancel, { once: true });
+      try {
+        queue.append(primitives, 0, baseStep, result => { patch = result; }, true, density, false, edges);
+        await queue.whenReady();
+      } finally {
+        signal?.removeEventListener('abort', cancel);
+      }
+    } else {
+      patch = projectBricks(this.compiled, baseStep, 0, [], 0, 1, density, undefined, edges);
+    }
+    if (!patch || stale()) return;
+    const bricks = new Map<string, SurfaceBrick>();
+    let nextYield = performance.now() + 16;
+    for (const [key, projection] of patch) {
+      if (!projection) continue;
+      bricks.set(key, this.makeBrick(key, projection));
+      if (signal && performance.now() > nextYield) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        if (stale()) return;
+        nextYield = performance.now() + 16;
+      }
+    }
+    return () => {
+      if (stale()) return;
+      this.bricks = bricks;
+      this.changedMaterials.clear();
+      this.previous = undefined;
+      this.edgeSettings = edges;
+    };
+  }
+
+  private makeBrick(key: string, projection: Projection) {
+    return new SurfaceBrick(projection, this.compiled, this.index.get(key), this.distance);
+  }
+
+  private bins(stroke: SurfaceStroke, start = 0) {
+    const bins = new Map<string,SurfaceStroke>();
+    for (let n=start; n<stroke.samples.length; n++) {
+      const sample=stroke.samples[n];
+      const [x,y,z] = sample.position, r = sample.radius + 5 * this.baseStep;
+      for (let i = Math.floor((x-r)/TILE_SIZE); i <= Math.floor((x+r)/TILE_SIZE); i++)
+        for (let j = Math.floor((y-r)/TILE_SIZE); j <= Math.floor((y+r)/TILE_SIZE); j++)
+          for (let k = Math.floor((z-r)/TILE_SIZE); k <= Math.floor((z+r)/TILE_SIZE); k++) {
+            const key = i + ',' + j + ',' + k;
+            let bin = bins.get(key);
+            if (!bin) bins.set(key, bin = { ...stroke, samples: [] });
+            bin.samples.push(sample);
+          }
+    }
+    return bins;
+  }
+
+  private reindex() {
+    this.index = new Map();
+    for (const stroke of this.marks) for (const [key,bin] of this.bins(stroke)) {
+      const tile=this.index.get(key);
+      if (tile) tile.push(bin);
+      else this.index.set(key,[bin]);
+    }
+  }
+
+  /** Extend a live gesture only in the bins crossed by new footprints. A no-op
+   * must not reserve an invisible layer that could appear after refinement. */
+  setSurfaceStrokes(strokes: readonly SurfaceStroke[], restoring = false): boolean {
+    if (strokes === this.marks) return false;
+    const previous=this.index, before=this.marks, head=strokes.at(-1), old=before.at(-1);
+    const continuing = head && old && head.id===old.id && head.values===old.values &&
+      head.samples.length>=old.samples.length && head.samples[old.samples.length-1]===old.samples.at(-1);
+    const append = head && !restoring && strokes.length === before.length+(continuing?0:1) &&
+      strokes.every((s,i)=>s===head || s===before[i]);
+    const touched = new Set<string>();
+    this.marks=strokes;
+    if (append) {
+      this.index=new Map(previous);
+      for(const [key,bin] of this.bins(head,continuing ? old!.samples.length : 0)) {
+        const tile=previous.get(key)?.slice() ?? [];
+        if (continuing && tile.at(-1)?.id===head.id) {
+          bin.samples=tile.pop()!.samples.concat(bin.samples);
+        }
+        tile.push(bin);
+        this.index.set(key,tile);
+        touched.add(key);
+      }
+    } else {
+      this.reindex();
+      for(const key of previous.keys()) touched.add(key);
+      for(const key of this.index.keys()) touched.add(key);
+    }
+    let changed = false;
+    for (const key of touched) {
+      const brick = this.bricks.get(key);
+      if (!brick) continue;
+      const old = previous.get(key), next = this.index.get(key);
+      if (old && next && old.length === next.length && old.every((s, i) => s.samples.length === next[i].samples.length &&
+        s.values === next[i].values && s.samples.every((sample, j) => sample === next[i].samples[j]))) continue;
+      const data = changed || restoring ? undefined : brick.data.slice();
+      brick.shade(this.compiled, next, this.distance);
+      if (!data || !data.every((v, i) => v === brick.data[i])) changed = true;
+    }
+    if (!changed && !restoring && strokes.length >= before.length) {
+      this.marks = before;
+      this.index = previous;
+    }
+    return changed;
+  }
 
   private bricks = new Map<string, SurfaceBrick>();
   private previous?: { step: number; density: readonly DetailStroke[]; primitives: SculptPrimitive[]; bricks: Map<string, SurfaceBrick> };
@@ -65,6 +212,7 @@ export class SdfEngine extends SdfSurface {
     if (Math.abs(nextStep - this.baseStep) < 1e-4) return false;
     this.previous = undefined;
     this.baseStep = nextStep;
+    this.reindex();
     // Keep displaying the current surface until its new resolution is ready.
     this.rebuildAllBricks();
     return true;
@@ -81,20 +229,20 @@ export class SdfEngine extends SdfSurface {
     let picked: (typeof this.compiled)[number] | undefined;
     const distance = evaluateField(this.compiled, x, y, z, undefined, {
       replace: p => { picked = p; },
-      blend: (p, weight) => { if (weight >= .5) picked = p; },
+      blend: (p, weight) => { if (p.isSub ? weight > .45 : weight <= .5) picked = p; },
     });
     if (picked && Math.abs(distance) <= tolerance) return this.primitives[this.compiled.indexOf(picked)];
     return;
   }
 
-  public getBrickChunks(): IterableIterator<SplatBufferChunk> {
+  public getBrickChunks(): IterableIterator<SurfaceBrick> {
     // A single displayed frame may contain several pointer events, mirrored
     // dabs and radial copies. Shade their union only once when packing it.
     if (this.changedMaterials.size) {
-      for (const brick of this.bricks.values()) {
+      for (const [key, brick] of this.bricks) {
         for (const index of brick.sources) {
           if (!this.changedMaterials.has(index)) continue;
-          brick.shade(this.compiled);
+          brick.shade(this.compiled, this.index.get(key), this.distance);
           break;
         }
       }
@@ -107,8 +255,16 @@ export class SdfEngine extends SdfSurface {
     return this.bricks.size;
   }
 
-  public setPrimitives(next: SculptPrimitive[], detail?: number, density: readonly DetailStroke[] = []): void {
-    const sameDensity = this.density === density || (!this.density.length && !density.length);
+  public setPrimitives(next: SculptPrimitive[], detail?: number, density: readonly DetailStroke[] = [],
+    edits: SurfaceEdits = {}): void {
+    const edgesChanged = this.edgeSettings !== edits.edges;
+    if (edgesChanged) this.previous = undefined;
+    this.edgeSettings = edits.edges;
+    const marks = edits.surfaceStrokes ?? [];
+    if (this.marks !== marks && (this.marks.length || marks.length)) {
+      this.setSurfaceStrokes(marks,true);
+    }
+    const sameDensity = !edgesChanged && (this.density === density || (!this.density.length && !density.length));
     const step = detail === undefined ? this.baseStep : sampleStep(detail);
     if (sameDensity && step === this.baseStep && next.length === this.primitives.length &&
         next.every((p, i) => p === this.primitives[i])) return;
@@ -128,6 +284,9 @@ export class SdfEngine extends SdfSurface {
       const cached = this.previous;
       this.rememberSurface();
       this.baseStep = step;
+      if (edgesChanged) this.previous = undefined;
+      this.distance = (x, y, z) => this.evaluateDistance(x, y, z);
+      this.reindex();
       this.density = density;
       this.primitives = next.map((p) => structuredClone(p));
       this.compiled = this.primitives.map(compilePrimitive);
@@ -137,7 +296,7 @@ export class SdfEngine extends SdfSurface {
         this.queue?.reset();
         this.bricks = cached.bricks;
         if (this.previous === cached) this.previous = undefined;
-        for (const brick of this.bricks.values()) brick.shade(this.compiled);
+        for (const [key, brick] of this.bricks) brick.shade(this.compiled, this.index.get(key), this.distance);
       } else {
         this.bricks.clear();
         this.rebuildAllBricks();
@@ -153,6 +312,7 @@ export class SdfEngine extends SdfSurface {
       this.primitives.push(copy);
       this.compiled.push(compilePrimitive(copy));
     }
+    this.distance = (x, y, z) => this.evaluateDistance(x, y, z);
     this.project(from);
   }
 
@@ -166,6 +326,7 @@ export class SdfEngine extends SdfSurface {
       this.primitives[from + i] = structuredClone(p);
       this.compiled[from + i] = compilePrimitive(p);
     }
+    this.distance = (x,y,z) => this.evaluateDistance(x,y,z);
     this.project(from, false, replaced);
   }
 
@@ -220,6 +381,8 @@ export class SdfEngine extends SdfSurface {
       }
       if (channels.applyStyle) {
         prim.profile = target.profile;
+        if (target.recipe) prim.recipe = target.recipe;
+        else delete prim.recipe;
         prim.looseness = prim.looseness * (1 - falloff) + target.looseness * falloff;
         prim.ruffle = prim.ruffle * (1 - falloff) + target.ruffle * falloff;
       }
@@ -253,10 +416,10 @@ export class SdfEngine extends SdfSurface {
     const density = [...previous, stroke];
     let patch: BrickPatch | undefined;
     if (this.queue?.available) {
-      this.queue.append(primitives, primitives.length, step, result => { patch = result; }, true, density, true);
+      this.queue.append(primitives, primitives.length, step, result => { patch = result; }, true, density, true, this.edgeSettings);
       await this.queue.whenReady();
     } else {
-      patch = projectBricks(this.compiled, step, this.compiled.length, [], 0, 1, density, stroke);
+      patch = projectBricks(this.compiled, step, this.compiled.length, [], 0, 1, density, stroke, this.edgeSettings);
     }
     if (!patch || this.density !== previous || this.primitives !== primitives || this.baseStep !== step) return;
     const changes = new Map<string, SurfaceBrick | null>();
@@ -264,7 +427,7 @@ export class SdfEngine extends SdfSurface {
     for (const [key, projection] of patch) {
       const before = this.bricks.get(key);
       if (!projection && !before) continue;
-      const after = projection && new SurfaceBrick(projection, this.compiled);
+      const after = projection && this.makeBrick(key, projection);
       if (before && after && before.count === after.count &&
           before.data.every((value, i) => value === after.data[i])) continue;
       changes.set(key, after);
@@ -288,9 +451,9 @@ export class SdfEngine extends SdfSurface {
 
   private project(from: number, rebuild = false, replaced?: typeof this.compiled): void {
     if (this.queue?.available && this.primitives.length) {
-      this.queue.append(this.primitives, from, this.baseStep, this.commit, rebuild, this.density);
+      this.queue.append(this.primitives, from, this.baseStep, this.commit, rebuild, this.density, false, this.edgeSettings);
     } else {
-      this.commit(projectBricks(this.compiled, this.baseStep, from, replaced, 0, 1, this.density), rebuild);
+      this.commit(projectBricks(this.compiled, this.baseStep, from, replaced, 0, 1, this.density, undefined, this.edgeSettings), rebuild);
     }
   }
 
@@ -300,7 +463,7 @@ export class SdfEngine extends SdfSurface {
       this.changedMaterials.clear();
     }
     for (const [key, projection] of patch) {
-      if (projection) this.bricks.set(key, new SurfaceBrick(projection, this.compiled));
+      if (projection) this.bricks.set(key, this.makeBrick(key, projection));
       else this.bricks.delete(key);
     }
   };
