@@ -20,6 +20,18 @@ Choisissez l’un des six modes dans la barre du bas. La palette à gauche donne
 - La flèche au pied de la palette la replie. Retrouvez **Recentrer la vue** dans **Réglages rapides** et **Côté de la palette** dans **Tous les réglages**.
 - Le **dossier** ouvre la Galerie. Touchez le **nom du projet** pour accéder aussi à l’enregistrement, à l’import, à l’export et à la liste des scènes de départ. Les flèches à sa droite annulent et rétablissent les changements.
 
+## La forêt des veilleuses
+
+Dans **Galerie → Démos**, ouvrez **La forêt des veilleuses** puis touchez **Jouer**. Les trois grands champignons éclairent le chemin à mesure que vous avancez. Marchez jusqu’au disque aux quatre croissants et regardez la brume se lever sur l’étang. Le trajet et ses deux détours se font sans sauter.
+
+[![Le sentier entre les trois veilleuses, tel qu’il apparaît dans le studio](./src/assets/gallery/foret-des-veilleuses.webp)](./docs/foret-des-veilleuses/README.md)
+
+Pour réveiller la **Fileuse de lune**, cherchez trois orbes dans l’ordre de votre choix. Il y en a un sur le sentier, un dans la souche à droite et un sur la rive entre les deux ponts à gauche. Les perles de l’arche prennent leur couleur. Avec les trois orbes, revenez sur le disque et attendez un instant devant le grand lotus.
+
+Dans **Tous les réglages → Caméra et gestes → Plans**, douze vues permettent de passer de la vallée entière aux écailles des ailes. Pour reprendre l’éclairage dans un autre projet, choisissez **Ciel et lumière → Ambiances → Nuit des veilleuses**. Le vent est facultatif. Vos lampes, brumes locales, caméras et circuits restent en place.
+
+[Parcours illustré, secrets et exercice de remix](./docs/foret-des-veilleuses/README.md) · [Construction de la scène](./src/catalog/scenes/forest.ts)
+
 ## La pyramide du Soleil
 
 Dans la **Galerie**, ouvrez **La pyramide du Soleil**. Touchez **Jouer** ou appuyez sur **Tab**. Le pantin regarde vers l’entrée. Vous pouvez traverser l’allée, contourner la pyramide par les dunes ou explorer l’oasis et les ruines. À l’intérieur, quatre braseros éclairent la galerie et la salle du pharaon. La porte se lève à votre approche et reste ouverte jusqu’à la fin de la partie.
@@ -56,7 +68,7 @@ Chaque brasero réunit sa coupe et sa flamme animée. Si vous le déplacez, dép
 
 La Galerie s’ouvre au lancement de l’app et du studio web. En édition, touchez le nom du projet en haut à gauche, puis **Ouvrir la galerie**. Ce menu permet aussi de créer un projet, d’enregistrer, de créer un remix, d’importer ou d’exporter. Au clavier, utilisez **Ctrl + O** ou **⌘ + O**.
 
-- **Mes créations** montre les projets locaux du plus récent au plus ancien. Touchez **Plus récentes** pour trier par nom. La recherche porte sur les noms et les auteurs, même sans accents. La démo reste accessible sur la même page.
+- **Mes créations** montre les projets locaux du plus récent au plus ancien. Touchez **Plus récentes** pour trier par nom. La recherche porte sur les noms et les auteurs, même sans accents. Les deux démos restent accessibles sur la même page.
 - Touchez une vignette pour ouvrir le projet. La flèche de retour et la carte **Ouvert** reprennent la session courante avec son historique. Le menu **…** donne accès à la copie enregistrée, à son export JSON et à la suppression avec confirmation.
 - **Enregistrer** (**Ctrl + S** ou **⌘ + S**) ouvre le volet de sauvegarde. Nommez la scène et choisissez **Enregistrer**. La vignette et le cadrage actuel accompagnent la sauvegarde locale. **Recentrer la vue** rétablit la caméra par défaut. **Créer un remix** conserve l’original et donne un nouvel identifiant à la copie.
 - Un point près du nom signale une modification en attente. **Enregistrer** écrit dans la galerie locale de l’app ou du navigateur. L’enregistrement reste manuel. Après un échec, conservez l’onglet et exportez le projet.
@@ -185,7 +197,7 @@ Les projets enregistrés conservent leur multiplicateur. La grille plus fine peu
 
 **Tous les réglages → Points** indique le nombre de points de sculpture, de peinture et d’objets, la cadence et le temps de tri. **Afficher dans la scène** garde le compteur visible en jeu. L’indicateur affiche **Scène dense** à partir de 800 000 points, puis **Au-delà de 1 M** si vous dépassez le million. Ces avertissements laissent continuer la création et l’ouverture des projets existants. La mémoire disponible et les dimensions de texture du GPU restent des contraintes physiques. Les points du personnage et les repères d’édition sont exclus du compteur.
 
-**La pyramide du Soleil** compte environ 665 000 points, dont 2 048 pour le sol. Les objets répétés partagent leurs modèles, mais chaque exemplaire visible ajoute des points à dessiner.
+**La forêt des veilleuses** compte 569 121 points avec ses deux détours. **La pyramide du Soleil** compte environ 665 000 points, dont 2 048 pour le sol. Les objets répétés partagent leurs modèles, mais chaque exemplaire visible ajoute des points à dessiner.
 
 Le **Disque de sol** de l’atelier vide utilise 2 048 points, même si vous l’agrandissez. Il se déplace, se colore et se retire comme un objet. Pour en poser un autre, ouvrez **Objets → Ajouter**. Les projets déjà enregistrés gardent leur sol d’origine.
 
@@ -245,7 +257,9 @@ npm run test:browser
 
 Si Chrome est déjà installé, `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` permet de l’utiliser sous macOS ou Linux. Le serveur de test utilise le port 4174 et laisse le serveur de développement disponible.
 
-Les adresses `/?scene=pyramide-du-soleil` et `/?scene=scene-vierge` ouvrent la démo et l’atelier vide. Une adresse sans identifiant ou avec un identifiant inconnu ouvre la Galerie. Après avoir modifié la pyramide, `npm run gallery:previews` régénère sa vignette avec le moteur 3D du studio. Pour utiliser Chrome installé sur le Mac, lancez `PLAYWRIGHT_CHANNEL=chrome npm run gallery:previews`.
+Utilisez `/?scene=foret-des-veilleuses`, `/?scene=pyramide-du-soleil` ou `/?scene=scene-vierge` pour ouvrir un projet directement. Une adresse sans identifiant ou avec un identifiant inconnu ouvre la Galerie.
+
+Après avoir modifié une démo, `npm run gallery:previews -- foret-des-veilleuses` régénère sa vignette avec le moteur 3D du studio. Pour exporter un projet éditable, lancez `npm run scenes:ipad -- ./mes-scenes foret-des-veilleuses` vers un dossier sans fichier de même nom. Sans identifiant, ces commandes traitent les deux démos. Pour les vignettes avec Chrome installé sur le Mac, préfixez la commande par `PLAYWRIGHT_CHANNEL=chrome`.
 
 Pour l’app iPad, `npm run build:ipad` prépare les ressources locales de `ios/SplatShaper.xcodeproj`. La commande `npm run package:ipad` génère aussi un projet Xcode autonome dans `ios/build/`. Consultez le [guide d’installation](./docs/installation-ipad.md).
 
@@ -253,7 +267,9 @@ Pour le parcours tablette, installez WebKit avec `npx playwright install webkit`
 
 Pour vérifier le coût des animations à un million de points, lancez `IPAD_MOTION=1 PLAYWRIGHT_CHANNEL=chrome npm run test:performance -- --project=2x --grep @motion`. Deux scènes réservées aux tests sollicitent les quatre formats d’import et les copies liées en mouvement. Le contrôle suit le nombre de points, les changements de pose et les transferts de texture. Les [mesures iPad](./docs/validation-ipad.md) restent distinctes des chiffres d’un navigateur sur Mac.
 
-Pour détecter un point retiré à tort, lancez `npm run test:visibility` avec WebKit ou `PLAYWRIGHT_CHANNEL=chrome npm run test:visibility` avec Chrome. Le test compare les pixels avec et sans filtrage sur 36 vues de chacune des trois scènes de test, dont la pyramide. Il vérifie aussi la stabilité du décor à caméra fixe pendant 48 images avec des pièces en mouvement.
+Pour tester la forêt en jeu, lancez `npm run test:forest` avec WebKit, puis `PLAYWRIGHT_CHANNEL=chrome npm run test:forest` pour comparer avec Chrome. La commande mesure trois passages sous le premier chapeau, sur la rive et devant le lotus. Elle contrôle ensuite 416 angles de caméra. Les [mesures sur iPad](docs/validation-ipad.md#foret-014) sont séparées des résultats sur Mac.
+
+Pour détecter un point retiré à tort, lancez `npm run test:visibility` avec WebKit ou `PLAYWRIGHT_CHANNEL=chrome npm run test:visibility` avec Chrome. Le test compare les pixels avec et sans filtrage sur 36 vues de chacune des quatre scènes de test. Pour la forêt, il contrôle aussi l’ordre des touches conservées et demande au GPU si une seule des touches écartées aurait produit un fragment visible. Cette vérification distingue un point manquant d’un léger écart d’arrondi dans la superposition des couleurs. Il vérifie aussi la stabilité du décor à caméra fixe pendant 48 images avec des pièces en mouvement.
 
 Pour mesurer la fluidité sur une machine avec accélération graphique, lancez séparément `PLAYWRIGHT_CHANNEL=chrome npm run test:performance`. Le test utilise une fenêtre de 1 440 × 900 en densités 1× et 2×. Il mesure le premier coup de pinceau après ouverture, les ajouts à 495 000 splats et les gestes à 500 000 splats, dont le déplacement libre et aimanté de toute la sélection. Les résultats dépendent du GPU, du navigateur et des autres applications en cours.
 

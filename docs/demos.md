@@ -20,9 +20,11 @@ Les **vues générales** donnent le relief et la disposition des lieux. Les **ca
 
 Les illustrations réalisées avec ImageGen développent la [planche d’ambiance initiale](demos.png). Les cartes et les profils sont des dessins vectoriels cotés en mètres. Utiliser leurs mesures pour le montage, en particulier si un passage est masqué sur l’illustration. Les cinq liens vidéo horodatés dans les dossiers renvoient aux créations originales dans *Dreams*.
 
-## Choisir la première démo
+## État des quatre démos
 
-Les durées supposent qu’on prend le temps de regarder autour de soi. Les budgets de points incluent les détours. Les quatre démos restent à construire et à tester sur iPad.
+Les durées supposent qu’on prend le temps de regarder autour de soi. Les budgets de points incluent les détours. **La forêt des veilleuses est jouable** depuis la Galerie et le lien `/?scene=foret-des-veilleuses`. Elle contient 569 121 points. [Voir les captures du moteur et le guide de jeu](foret-des-veilleuses/README.md#promenade). Les trois autres dossiers restent des plans de réalisation.
+
+[![Le vrai sentier dans le moteur de SplatShaper](../src/assets/gallery/foret-des-veilleuses.webp)](foret-des-veilleuses/README.md)
 
 | Plan détaillé | Trajet direct | Avec les détours | Cible de points | Premier geste dans l’éditeur |
 | --- | --- | --- | --- | --- |
@@ -31,7 +33,7 @@ Les durées supposent qu’on prend le temps de regarder autour de soi. Les budg
 | [Framboise](sommet-framboise/README.md) | 30 à 60 s | 1 à 2 min | 590 000 | Comparer le métal et l’argile sur la cuillère. |
 | [Hublot](grand-hublot/README.md) | 20 à 40 s | 1 à 2 min | 710 000 | Déplacer la zone de la console et revoir les deux accès latéraux. |
 
-**Ordre proposé.** Commencer par la forêt pour valider les lampes et les copies liées. Stabiliser ensuite les plateformes du moulin avant de reprendre le déplacement vertical pour la cuillère. Garder le hublot pour la fin, car le cadrage dépend de la trajectoire de la baleine et de l’ouverture du volet.
+**Suite proposée.** La forêt illustre les lampes et les copies liées. Stabiliser les plateformes du moulin avant de reprendre le déplacement vertical pour la cuillère. Garder le hublot pour la fin, car le cadrage dépend de la trajectoire de la baleine et de l’ouverture du volet.
 
 ## Conventions de construction
 
@@ -46,22 +48,22 @@ Les durées supposent qu’on prend le temps de regarder autour de soi. Les budg
 
 Ces essais isolés utilisent les valeurs des dossiers et le moteur logique du dépôt à 60 Hz. Les longueurs de chemin et les projections sont des contrôles géométriques.
 
-| Scène | Essai effectué | À vérifier dans la scène complète |
+| Scène | Essai effectué | À vérifier ensuite |
 | --- | --- | --- |
-| Forêt | B et C se chevauchent au virage. La souche s’éclaire sur la branche est et C répond au retour. À l’arrêt, les carillons restent silencieux. La brume retrouve sa valeur de départ. | Contraste en pleine nuit, dégagement de caméra dans la souche et traversée des deux ponts. |
+| Forêt | B et C se chevauchent au virage. La souche s’éclaire sur la branche est et C répond au retour. À l’arrêt, les carillons restent silencieux. La brume retrouve sa valeur de départ. | Les [essais de la scène complète](foret-des-veilleuses/README.md#validation) couvrent le pantin, les ponts, les six ordres de collecte et le remix. Refaire le parcours à la main au Pencil. |
 | Moulin | B et C atteignent leurs deux extrémités. Le rotor parcourt quatre quarts de tour en 10 s. Le bac reste au nord avant le contact, arrive au sud à 10 s et revient à 20 s. | Transport avec le gréement, embarquement en mouvement, continuité visuelle des ailes. |
 | Gâteau | Les six ordres de ramassage allument la flamme et sa lampe après la troisième prise. La menthe suit la cuillère. La pente maximale entre les centres de la rampe est de 19,36 %. | Retour sur le vrai tissu sculpté, hauteur des replis et accès au bol en mouvement. |
 | Hublot | Aucun contact sur les axes des deux galeries. Après un bref contact devant le levier, la cloche s’abaisse et le volet s’ouvre en 1,6 s. La baleine passe au centre à 6 s et s’arrête à 12 s. | Vue depuis les côtés, occultation par les lisses, lumière entre les salles et profondeur du canyon. |
 
 Le [contrôleur du pantin](../src/editor/puppetController.ts) a franchi **seize sauts individuels** sans course sur des blocs simplifiés. Dix essais concernent les plateformes et les corniches, quatre mènent des sucres à la soucoupe et deux couvrent les quais du bac. Les supports mobiles étaient figés à quai ou à leurs hauteurs extrêmes. Les essais de logique et de saut ne valident pas encore un parcours complet en mouvement.
 
-## Intégration prévue dans l’app
+## Intégration dans l’app
 
-1. Créer un [ScenePreset](../src/types.ts) par scène dans `src/catalog/scenes/`. Reprendre la structure de [la pyramide](../src/catalog/scenes/pyramid.ts) et séparer les modèles, les placements et le graphe. Donner aux pièces des noms français visibles dans **Objets → Plusieurs → Liste** et des identifiants stables. Conserver `sculptureDetail: 1` pour la scène. Ajuster la densité des modèles individuellement.
+1. Créer un [ScenePreset](../src/types.ts) par scène dans `src/catalog/scenes/`. Reprendre la structure de [la forêt](../src/catalog/scenes/forest.ts) et de [la pyramide](../src/catalog/scenes/pyramid.ts) et séparer les modèles, les placements et le graphe. Donner aux pièces des noms français visibles dans **Objets → Plusieurs → Liste** et des identifiants stables. Conserver `sculptureDetail: 1` pour la scène. Ajuster la densité des modèles individuellement.
 2. Déclarer le projet dans [SCENE_PRESETS](../src/editor/presets.ts), avant l’atelier vide. Garder la pyramide en tête et l’atelier en dernier. La [galerie](../src/ui/gallery.ts) et le sélecteur lisent cette liste. Le chemin `/?scene=<identifiant>` deviendra alors disponible.
-3. Lancer `npm run gallery:previews` pour produire les WebP de **640 × 400** depuis le [rendu de l’app](../scripts/render-gallery.mjs). Vérifier le cadrage au repos et contrôler les autres vignettes régénérées. Le script charge les scènes en édition, sans dérouler la logique. Les plans indiquent comment traiter les révélations qui ne se voient qu’en jeu.
-4. Adapter les deux tests qui supposent une seule démo. Dans [pyramid.test.mjs](../tests/pyramid.test.mjs), conserver les assertions sur les groupes de la pyramide et tester séparément la liste des projets. Dans [gallery.spec.mjs](../tests/browser/gallery.spec.mjs), vérifier le nombre de couvertures distinctes selon les scènes livrées, puis un seul résultat pour la recherche « PYRAMIDE soleil ». Après les quatre ajouts, on attend cinq démos et un atelier vide.
-5. Vérifier les ressources dans la [construction iPad](../scripts/build-ipad.mjs). Étendre le contrôle des WebP à chaque identifiant livré. Le [script de préparation des JSON](../scripts/prepare-ipad.mjs) cible aujourd’hui la pyramide. L’étendre si l’on souhaite aussi distribuer ces scènes sous forme de fichiers indépendants.
+3. Lancer `npm run gallery:previews -- foret-des-veilleuses` en remplaçant l’identifiant pour produire une couverture WebP de **640 × 400** depuis le [rendu de l’app](../scripts/render-gallery.mjs). Le script attend l’éclairage indirect et charge les scènes en édition. Omettre l’identifiant pour régénérer toutes les couvertures.
+4. Vérifier la [liste des scènes](../tests/io.test.mjs), la [recherche de la Galerie](../tests/browser/gallery.spec.mjs) et le [parcours de la forêt](../tests/browser/forest.spec.mjs). La Galerie propose deux démos distinctes et un atelier vide. Conserver les tests de groupe propres à chaque démo.
+5. La [construction iPad](../scripts/build-ipad.mjs) vérifie une couverture par démo. Le [script de préparation des JSON](../scripts/prepare-ipad.mjs) accepte un dossier de sortie et un identifiant facultatif. Utiliser `npm run scenes:ipad -- ./mes-scenes foret-des-veilleuses` pour obtenir la forêt seule.
 
 ## Vérifications communes avant publication
 
@@ -70,8 +72,8 @@ Le [contrôleur du pantin](../src/editor/puppetController.ts) a franchi **seize 
 | Ouvrir depuis la galerie, la recherche sans accents et le lien direct | Même scène et cadrage d’origine, sans écran de chargement bloqué. Les autres projets restent accessibles. |
 | Attendre dix secondes sans toucher aux commandes puis tourner la caméra | Pantin stable sur un support fixe. La caméra reste hors des murs et le prochain objectif est identifiable. |
 | Passer de Jouer à Éditer puis rejouer | Les positions, couleurs, signaux, orbes et relais reprennent leur valeur initiale. Un simple retour au relais pendant la partie conserve la progression. |
-| Créer un remix, faire le geste proposé, annuler et rétablir, exporter puis importer le JSON v4 | Modèles liés, groupes, cibles, poses et fils sont conservés. L’original s’ouvre intact. |
+| Créer un remix, faire le geste proposé, annuler et rétablir, exporter puis importer le JSON du projet (v5 pour la forêt) | Modèles liés, groupes, cibles, poses et fils sont conservés. L’original s’ouvre intact. |
 | Tester sur iPad en paysage, sans Pencil puis avec Pencil, hors ligne et son coupé | Le trajet est compréhensible visuellement. Les commandes tactiles restent accessibles. La scène s’ouvre sans téléchargement. |
 | Relever trois fois le passage le plus chargé | Consigner modèle d’iPad, version, nombre de points, cadence et temps de tri. Viser 30 images/s en jeu sur l’iPad de référence et relever les baisses persistantes. |
 
-Pour la future implémentation, lancer `npm run check`, puis `npm run test:browser -- tests/browser/gallery.spec.mjs`, les tests de parcours propres à chaque démo et la [recette sur tablette](validation-ipad.md). Les illustrations de ce dossier restent dans la documentation.
+Lancer `npm run check`, puis `npm run test:browser -- gallery.spec.mjs forest.spec.mjs`, les tests de parcours propres à chaque démo et la [recette sur tablette](validation-ipad.md). Les illustrations de ce dossier restent dans la documentation.

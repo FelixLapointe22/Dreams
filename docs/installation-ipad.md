@@ -1,12 +1,14 @@
 # Installer SplatShaper sur son iPad
 
-**Version d’essai 0.1.13 · iPadOS 17 ou plus récent · Mac avec Xcode · câble de données**
+**Version d’essai 0.1.14 · iPadOS 17 ou plus récent · Mac avec Xcode · câble de données**
 
-L’app embarque le studio 3D dans une vue WebKit et utilise les sélecteurs de documents d’iPadOS. L’éditeur, les six modes, la pyramide et le jeu fonctionnent sans serveur. La première signature dans Xcode nécessite une connexion à Apple.
+L’app embarque le studio 3D dans une vue WebKit et utilise les sélecteurs de documents d’iPadOS. L’éditeur, les six modes, la forêt, la pyramide et le jeu fonctionnent sans serveur. La première signature dans Xcode nécessite une connexion à Apple.
 
 ## Essai rapide sur l’iPad
 
-Dans la Galerie, ouvrez **La pyramide du Soleil**. Touchez **Jouer** pour explorer le désert. La porte intérieure s’ouvre à votre approche. Vous pouvez ressortir à tout moment. **Éditer** rétablit la lumière du jour et la position initiale de la porte.
+Dans la Galerie, ouvrez **[La forêt des veilleuses](foret-des-veilleuses/README.md)** et touchez **Jouer**. Suivez les chapeaux lumineux jusqu’à l’étang. Essayez le détour par les petites pousses roses puis le retour sur les deux troncs. Le compteur passe à trois quand vous avez aussi trouvé l’orbe du chemin. Revenez sur le disque aux croissants pour voir la Fileuse s’envoler.
+
+Pour essayer l’autre démo, ouvrez **La pyramide du Soleil**. Touchez **Jouer** pour explorer le désert. La porte intérieure s’ouvre à votre approche. Vous pouvez ressortir à tout moment. **Éditer** rétablit la lumière du jour et la position initiale de la porte.
 
 Dans **Objets → Plusieurs → Liste**, le chevron d’un groupe montre ses sous-groupes. Touchez l’œil pour isoler le contenu, puis fermez la liste et touchez **Cadrer** pour l’examiner.
 
@@ -18,7 +20,7 @@ Avec **Nouveau projet**, le sol est un disque gris pâle de 32 m de diamètre. T
 
 ## Première installation
 
-1. Sur le Mac, décompressez **SplatShaper-iPad-0.1.13.zip** et ouvrez **SplatShaper.xcodeproj**. Gardez le dossier **SplatShaper** à côté du projet. L’archive contient déjà l’éditeur compilé. Si vous partez d’une copie Git, [préparez d’abord les ressources](#reconstruire-depuis-git).
+1. Sur le Mac, décompressez **SplatShaper-iPad-0.1.14.zip** et ouvrez **SplatShaper.xcodeproj**. Gardez le dossier **SplatShaper** à côté du projet. L’archive contient déjà l’éditeur compilé. Si vous partez d’une copie Git, [préparez d’abord les ressources](#reconstruire-depuis-git).
 2. Dans **Xcode → Settings → Apple Accounts**, ajoutez votre compte Apple s’il manque. Un compte personnel suffit pour tester sur votre appareil.
 3. Branchez l’iPad déverrouillé au Mac. Acceptez le jumelage et confirmez **Faire confiance** sur l’iPad. Dans la barre d’outils de Xcode, choisissez le schéma **SplatShaper** et le nom de votre iPad comme destination. Si l’appareil est absent, ouvrez **Manage Devices** pour vérifier le jumelage.
 4. Dans la barre latérale, cliquez sur le projet bleu **SplatShaper**. Sous **TARGETS**, sélectionnez **SplatShaper → Signing & Capabilities**. Laissez **Automatically manage signing** coché. Dans **Team**, choisissez votre équipe ou **votre nom (Personal Team)**. Si Xcode propose **Register**, acceptez pour cet iPad. [Guide de signature et d’exécution d’Apple](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).
