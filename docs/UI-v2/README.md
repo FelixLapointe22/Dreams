@@ -53,6 +53,7 @@ Ce scénario donne trois priorités à la refonte.
 | La distinction entre rayon et pression | [08 · Story des curseurs verticaux](08-curseurs-verticaux.md) | Travail à réaliser, références Figma au repos et au toucher, critères d’acceptation |
 | La sélection dans la scène et dans la liste | [09 · Story du mode Objets](09-objets-arborescence.md) | Sélection directe, arborescence à la demande, groupes, déplacement et recette sur le sarcophage |
 | La barre supérieure de l’atelier | [10 · Story de la barre supérieure](10-barre-superieure.md) | Menu des fichiers, historique, gestes au doigt, réglages rapides et accès au jeu |
+| Observer la scène sans les outils | [11 · Masquer et réafficher l’interface](11-masquer-interface.md) | Réglages rapides, navigation dans la scène, languette de retour en haut à droite et raccourci H |
 
 La [planche commentée](reperes.html) conserve la vue d’origine avec ses six repères A à F et les cotes de référence. Le lien **Essayer les six modes** ouvre l’atelier interactif.
 

@@ -68,6 +68,8 @@ Le bouton rond à deux curseurs ouvre un panneau intitulé **Réglages rapides**
 | 3 | **Point de départ** · **P** | Afficher le personnage à sa position initiale. Conserver les modes **Surface**, **Libre**, **Vue** et les coordonnées X, Y, Z. **Valider** enregistre une position modifiée en une opération. **Annuler**, **P** ou **Échap** abandonnent l’aperçu. |
 | 4 | **Tous les réglages** | Remplacer le panneau par la fiche complète. Conserver notamment les réglages de l’outil, du profil, du Pencil, de la caméra, des guides, de la lumière et des performances. |
 
+La [story 11](11-masquer-interface.md) ajoute **Masquer l’interface** entre **Recentrer la vue** et **Vol libre**. Sa maquette donne l’ordre des cinq commandes après cette évolution.
+
 **Jouer** reste une action indépendante, sans chevron. Un toucher lance la partie. Les commandes d’édition disparaissent et **Éditer** prend la place de **Jouer**. Au retour, restituer l’outil, le rôle du doigt et la vue d’édition, menus fermés.
 
 ## Fermeture, interruptions et cas particuliers
