@@ -4,7 +4,7 @@ export const SCAN_SVG = '<svg viewBox="0 0 20 20" fill="#7bcebe"><circle cx="6" 
 export const MOVEMENTS = ['stop', 'air', 'texture', 'moteur', 'goutte', 'zone'] as const;
 export const GADGETS = {
   trigger: 'zone', timer: 'horloge', mover: 'moteur', keyframe: 'pose',
-  checkpoint: 'relais', prize: 'orbe', sound: 'son',
+  checkpoint: 'relais', prize: 'orbe', sound: 'son', light: 'lampe',
 } as const;
 
 export function icon(name: string): string {

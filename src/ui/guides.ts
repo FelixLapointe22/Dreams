@@ -1,5 +1,6 @@
 import type { DreamsEditorController } from '../editor/editorController';
 import { SETTINGS_KEY, type WorkspaceProfile } from '../editor/interactionSettings';
+import { iPadApp } from './platform';
 import { gridLabel } from '../editor/tools/placementGrid';
 import { GRID_STEPS, type SkyThemeId } from '../types';
 import { bindSlider, buttons, byId, degrees, describe, percent, pressed, symbol } from './controls';
@@ -10,6 +11,7 @@ const guideButtons = [
 const skySliders = [
   ['sun-azimuth', 'sunAzimuth', degrees],
   ['sun-elevation', 'sunElevation', degrees],
+  ['ambient', 'ambient', percent],
   ['sun-intensity', 'sunIntensity', percent],
   ['fog-density', 'fogDensity', percent],
   ['wind-strength', 'windStrength', percent],
@@ -19,8 +21,18 @@ function bindCamera(editor: DreamsEditorController): () => void {
   const { interaction, controls } = editor;
   // Some WebKit hosts expose a coarse pointer while reporting zero touch
   // points. Offer the switch without inferring a profile from the viewport.
-  interaction.hasTouch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
-  try { interaction.restore(localStorage.getItem(SETTINGS_KEY)); } catch { /* private browsing */ }
+  interaction.hasTouch = iPadApp || navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
+  if (iPadApp) interaction.chooseProfile('tablet');
+  try {
+    const saved = localStorage.getItem(SETTINGS_KEY);
+    interaction.restore(saved);
+    if (iPadApp && !saved) {
+      byId('files-dialog').addEventListener('close', () => {
+        editor.onMessage?.('Le Pencil dessine. Pour dessiner au doigt, touchez « Créer » en haut.', 5500);
+      }, { once: true, signal: editor.signal });
+      localStorage.setItem(SETTINGS_KEY, interaction.preferences());
+    }
+  } catch { /* Session-only settings. */ }
   let previous = interaction.preferences();
   function remember(): void {
     const next = interaction.preferences();
@@ -118,8 +130,9 @@ function bindCamera(editor: DreamsEditorController): () => void {
       ? 'Le Pencil crée. Choisissez Vue pour naviguer au doigt ou Créer pour dessiner sans stylet.'
       : 'Souris, clavier et stylet. Les gestes tactiles restent disponibles.';
     byId('pen-sensitivity').hidden = constantRadius;
-    byId('pen-tip').textContent = constantRadius ? 'Le rayon reste celui de la palette, même avec un Pencil sans pression.' :
-      'Un appui léger élargit davantage le trait quand la sensibilité augmente.';
+    byId('pen-tip').textContent = constantRadius
+      ? 'Le Pencil conserve la pression de la palette dans Modeler et le rayon choisi dans les autres modes.'
+      : 'Dans Modeler, l’appui règle le relief sur la surface et la taille dans le vide. Une sensibilité élevée demande moins de force.';
     sensitivity();
     for (const [id, key] of options) byId(id, 'input').checked = interaction[key];
     remember();
@@ -224,8 +237,16 @@ export function bindGuides(editor: DreamsEditorController): () => void {
       editor.refreshUi();
     };
   }
+  const sunShadows = byId('sun-shadows', 'button');
+  sunShadows.onclick = () => {
+    if (editor.logic.testing) return;
+    if (!editor.logic.recording) editor.pushUndoState();
+    editor.editableSky.sunShadows = !editor.editableSky.sunShadows;
+    editor.updateAtmosphere();
+    editor.refreshUi();
+  };
   const sliders = skySliders.map(([name, key, format]) => bindSlider(
-    name, () => editor.editableSky[key], value => {
+    name, () => editor.editableSky[key] ?? 1, value => {
       if (editor.logic.testing) return;
       if (editor.editableSky[key] !== value && !editor.logic.recording) editor.pushUndoState();
       editor.editableSky[key] = value;
@@ -254,6 +275,8 @@ export function bindGuides(editor: DreamsEditorController): () => void {
       pressed(button, button.dataset.theme === editor.editableSky.theme);
       button.disabled = editor.logic.testing;
     }
+    pressed(sunShadows, !!editor.editableSky.sunShadows);
+    sunShadows.disabled = editor.logic.testing;
     for (const [name] of skySliders) byId('slider-' + name, 'input').disabled = editor.logic.testing;
     for (const draw of sliders) draw();
   };

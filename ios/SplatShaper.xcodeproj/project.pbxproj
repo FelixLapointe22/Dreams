@@ -1,0 +1,261 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		512000000000000000000001 /* SplatShaperApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 511000000000000000000001 /* SplatShaperApp.swift */; };
+		512000000000000000000002 /* StudioViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 511000000000000000000002 /* StudioViewController.swift */; };
+		512000000000000000000003 /* StudioResources.swift in Sources */ = {isa = PBXBuildFile; fileRef = 511000000000000000000003 /* StudioResources.swift */; };
+		512000000000000000000004 /* StudioExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 511000000000000000000004 /* StudioExport.swift */; };
+		512000000000000000000005 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 511000000000000000000005 /* Assets.xcassets */; };
+		512000000000000000000006 /* StudioWeb in Resources */ = {isa = PBXBuildFile; fileRef = 511000000000000000000006 /* StudioWeb */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		511000000000000000000001 /* SplatShaperApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplatShaperApp.swift; sourceTree = "<group>"; };
+		511000000000000000000002 /* StudioViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioViewController.swift; sourceTree = "<group>"; };
+		511000000000000000000003 /* StudioResources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioResources.swift; sourceTree = "<group>"; };
+		511000000000000000000004 /* StudioExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudioExport.swift; sourceTree = "<group>"; };
+		511000000000000000000005 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		511000000000000000000006 /* StudioWeb */ = {isa = PBXFileReference; lastKnownFileType = folder; path = StudioWeb; sourceTree = "<group>"; };
+		511000000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		513000000000000000000006 /* SplatShaper.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SplatShaper.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		511000000000000000000008 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		51300000000000000000000B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		513000000000000000000003 = {
+			isa = PBXGroup;
+			children = (
+				513000000000000000000004 /* SplatShaper */,
+				511000000000000000000008 /* Signing.xcconfig */,
+				513000000000000000000005 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		513000000000000000000004 /* SplatShaper */ = {
+			isa = PBXGroup;
+			children = (
+				511000000000000000000001 /* SplatShaperApp.swift */,
+				511000000000000000000002 /* StudioViewController.swift */,
+				511000000000000000000003 /* StudioResources.swift */,
+				511000000000000000000004 /* StudioExport.swift */,
+				511000000000000000000005 /* Assets.xcassets */,
+				511000000000000000000006 /* StudioWeb */,
+				511000000000000000000007 /* Info.plist */,
+			);
+			path = SplatShaper;
+			sourceTree = "<group>";
+		};
+		513000000000000000000005 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				513000000000000000000006 /* SplatShaper.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		513000000000000000000002 /* SplatShaper */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 513000000000000000000008 /* Build configuration list for PBXNativeTarget "SplatShaper" */;
+			buildPhases = (
+				513000000000000000000009 /* Sources */,
+				51300000000000000000000B /* Frameworks */,
+				51300000000000000000000A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SplatShaper;
+			productName = SplatShaper;
+			productReference = 513000000000000000000006 /* SplatShaper.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		513000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				TargetAttributes = {
+					513000000000000000000002 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 513000000000000000000007 /* Build configuration list for PBXProject "SplatShaper" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = fr;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				fr,
+				Base,
+			);
+			mainGroup = 513000000000000000000003;
+			productRefGroup = 513000000000000000000005 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				513000000000000000000002 /* SplatShaper */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		51300000000000000000000A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				512000000000000000000005 /* Assets.xcassets in Resources */,
+				512000000000000000000006 /* StudioWeb in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		513000000000000000000009 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				512000000000000000000001 /* SplatShaperApp.swift in Sources */,
+				512000000000000000000002 /* StudioViewController.swift in Sources */,
+				512000000000000000000003 /* StudioResources.swift in Sources */,
+				512000000000000000000004 /* StudioExport.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		514000000000000000000000 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		514000000000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		514000000000000000000002 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 511000000000000000000008 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 12;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SplatShaper/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.10;
+				PRODUCT_BUNDLE_IDENTIFIER = ca.felixlapointe.splatshaper;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Debug;
+		};
+		514000000000000000000003 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 511000000000000000000008 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 12;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SplatShaper/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1.10;
+				PRODUCT_BUNDLE_IDENTIFIER = ca.felixlapointe.splatshaper;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 2;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		513000000000000000000007 /* Build configuration list for PBXProject "SplatShaper" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				514000000000000000000000 /* Debug */,
+				514000000000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		513000000000000000000008 /* Build configuration list for PBXNativeTarget "SplatShaper" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				514000000000000000000002 /* Debug */,
+				514000000000000000000003 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 513000000000000000000001 /* Project object */;
+}

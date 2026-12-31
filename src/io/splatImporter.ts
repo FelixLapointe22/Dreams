@@ -1,8 +1,7 @@
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import { Field, scanData } from '../splats/layout.ts';
 import { SPLAT_STRIDE, type Point3 } from '../types.ts';
-import type { SplatFormat } from './splatExporter.ts';
-import { readSplatColumns } from './splatReader.ts';
+import { readSplatColumns, type ScanFormat } from './splatReader.ts';
 import { buildScanAsset, type ScanAsset } from './scanCollision.ts';
 import { sampleMesh } from './meshSampler.ts';
 import { jitter, shapePointCloud } from './scanSurface.ts';
@@ -19,7 +18,7 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 /** Sample real faces when available. For point files, decode only selected records. */
 export function importSplats(
-  buffer: ArrayBuffer, format: SplatFormat, name: string, options: ScanOptions
+  buffer: ArrayBuffer, format: ScanFormat, name: string, options: ScanOptions
 ): ImportedScan {
   const records = readSplatColumns(buffer, format);
   const { count } = scanResolution(records.count, !!records.faceCount, options);

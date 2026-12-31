@@ -10,7 +10,7 @@ La première utilisation peut afficher « Touchez à nouveau Modeler pour ses r�
 
 | Mode | À portée du pouce | Dans la fiche | Geste principal |
 | --- | --- | --- | --- |
-| Modeler | Forme, Ajouter, Creuser, taille, couleur | En continu / Tampon, fusion, précision, matière, texture | Construire ou retirer du volume |
+| Modeler | Forme, Ajouter, Creuser, Détail, taille, pression, couleur | En continu / Tampon, fusion, précision, matière, texture | Construire ou retirer du volume |
 | Peindre | Texture, surface ou air, taille, couleur | Étirement, opacité, matière, mélangeur | Tirer un ruban sur le décor ou dans l’espace |
 | Teinter | Canaux, taille, couleur si active | Teinte, matière, texture | Modifier uniquement les propriétés cochées |
 | Animer | Mouvement, pause, taille | Intensité, cycle des couleurs | Donner un mouvement à la matière |
@@ -27,6 +27,8 @@ Les paramètres partagés gardent leur valeur entre modes. Reprendre notamment l
 - **Ajouter / Creuser** sont exclusifs. Toucher l’opération déjà sélectionnée la conserve. Au changement, afficher brièvement son nom et actualiser l’empreinte. Une soustraction dans le vide ne consomme aucune annulation.
 - **En continu** suit la surface du début du trait pour éviter de grimper sur le matériau que l’on vient de déposer. Un contact immobile produit une seule touche. Un trait résultant d’un miroir ou d’une rosace reste une opération.
 - **Tampon** produit une seule empreinte par validation, éventuellement répétée par symétrie. Le [placement au doigt](02-gestes.md) reste ajustable après le lever. La forme peut être reposée plusieurs fois sans rouvrir la fiche.
+- **Pression** règle le relief maximal au contact d’une surface. Le Pencil fait varier la profondeur sans changer la largeur. Dans l’air, la pression fait varier toutes les dimensions de la forme.
+- **Détail** remplace les opérations de sculpture par **Affiner**, **Alléger** et **Réinit.** La taille du pinceau délimite la zone de densité. Chaque geste se défait en une fois et conserve les volumes d’origine.
 - **Fusion** ajuste le raccord pour les prochaines touches. **Précision de la scène** lance un recalcul global. Séparer ce dernier réglage dans une section explicitement nommée, indiquer le coût possible et ne recalculer qu’à la validation.
 
 **Exemple de prise en main.** Choisir Cube, activer Tampon et poser une base. Revenir à Sphère, sélectionner Creuser, puis viser le haut. Annuler une fois doit restituer le cube plein sans retirer la base.
@@ -82,7 +84,7 @@ Le **cycle des couleurs** est indépendant du mouvement. Une ligne de synthèse 
 
 **Mélangeur** affiche le nombre de gouttes et les commandes Ajouter, Mélanger / Arrêter et Réinitialiser. Ajouter lance le mélange. À sept gouttes, indiquer avant l’ajout que la plus ancienne sera remplacée. Réinitialiser revient au pigment courant seul et arrête la rotation. **Variation** conserve sa valeur séparément.
 
-**Matière** offre Cire — Argile — Métal sur un axe avec repère central, Rugosité et Lueur. **Texture** montre les cinq profils avec un vrai échantillon visuel sur fond neutre. Les noms Velours, Gouache, Brins, Mosaïque et Nuage correspondent dans l’ordre aux profils 0 à 4, suivis d’Épaisseur et Relief. Ne pas modifier les identifiants des scènes lors du changement de vocabulaire.
+La sphère dans **Matière** se tourne au doigt et suit la couleur et l’éclairage de la scène. **Matière** offre Cire — Argile — Métal sur un axe avec repère central, Rugosité et Lueur. **Texture** montre les cinq profils avec un vrai échantillon visuel sur fond neutre. Les noms Velours, Gouache, Brins, Mosaïque et Nuage correspondent dans l’ordre aux profils 0 à 4, suivis d’Épaisseur et Relief. Ne pas modifier les identifiants des scènes lors du changement de vocabulaire.
 
 ### Valeurs proposées au premier usage
 
@@ -96,7 +98,7 @@ Les valeurs d’un projet chargé prévalent pour les paramètres du projet. Con
 | Étirement / opacité | 0,5 à 2,8 × / 15 à 100 % | 1,25 × / 96 % | Ruban suivant |
 | Variation des couleurs | 0 à 45 % | 8 % | Pigments du geste |
 | Cire à métal | −1 à 1 | 0, argile | Finition |
-| Rugosité / lueur | 6 à 100 % / 0 à 100 % | 58 % / 0 % | Finition |
+| Rugosité / lueur | 0 à 100 % / 0 à 100 % | 58 % / 0 % | Finition |
 | Épaisseur / relief | 0,70 à 1,85 × / 0 à 100 % | 1,00 × / 12 % | Texture |
 | Intensité du mouvement / cycle | 10 à 140 % / 0 à 100 % | 70 % / 0 % | Effet |
 
@@ -108,7 +110,7 @@ Le premier bouton latéral ouvre le catalogue. Prévoir deux colonnes sur tablet
 
 1. Choisir Dalle. La commande **Placer** est active. Afficher « Touchez pour poser, glissez pour répéter » et une alternative **Deux points**.
 2. Poser un élément ou définir un segment par glissement ou deux contacts successifs. Sous le seuil actuel de 0,25 unité de distance, afficher un seul exemplaire. Au-delà, répartir le nombre choisi, avec un aperçu de l’arc.
-3. Montrer le nombre réel avant validation. Si quatre dalles dépassent la capacité et que trois tiennent, indiquer « 3 copies disponibles sur 4 » et proposer **Poser 3** ou **Annuler**. Éviter toute troncature silencieuse.
+3. Montrer le nombre réel avant validation. Afficher **Scène dense** à partir de 800 000 points et **Au-delà de 1 M** après un million. Conserver la série entière.
 4. Confirmer la série en une opération. **Annuler** retire l’ensemble. Les copies partagent la même source. En mode doigt, l’aperçu reste ajustable comme un tampon.
 
 ### Sélectionner et ajuster
@@ -125,6 +127,10 @@ Dans l’éditeur, **Afficher la grille** et **Aimanter** sont indépendants. Le
 | Rotation | 0 à 360°, pas 15°, départ 0° | Axe vertical |
 | Teinte | 0 à 85 %, départ 0 % | Pigment et force appliquée à l’instance |
 | Étiquette | 32 caractères au plus | Instance sélectionnée, réutilisable par une zone |
+
+À l’ouverture d’un atelier vide, **Disque de sol** est une pièce indépendante. La sélectionner fait apparaître **Retirer le sol** dans la barre au-dessus des modes. Il reste disponible dans le catalogue.
+
+En entrant dans un groupe, désaturer le ciel et le reste de la scène. Garder les membres actifs en couleur et masquer les repères du jeu. En modifiant un modèle, garder le plateau et un rappel estompé du décor. **Sortir** retrouve le niveau précédent. Les vignettes et le jeu conservent les couleurs de la scène.
 
 Nommer la cible avant toute modification. Supprimer une instance garde sa source dans le catalogue. Si elle est visée par un gadget, afficher le nombre de références concernées et proposer une réaffectation ou la suppression avec détachement explicite. Annuler récupère l’instance et ses liens. Une simple sélection ou un déplacement nul ne pousse aucun historique.
 

@@ -6,7 +6,7 @@ import { rotationQuaternion } from '../../src/editor/instanceRotation.ts';
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?scene=jardin-des-orbes');
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
   await page.locator('#mode-assembly-btn').tap();
 });
@@ -20,6 +20,55 @@ async function pair(page) {
   await expect(page.locator('#multi-list-btn')).toHaveText('2 objets');
   await expect(page.locator('#rotate-handle')).toBeVisible();
 }
+
+// Read the composited scene. A DOM badge alone would not make the active
+// model stand out, and reading the scene JSON cannot catch leaked shader state.
+async function chroma(page) {
+  const png = await page.screenshot({ scale: 'css' });
+  return page.evaluate(async source => {
+    const img = new Image();
+    img.src = source;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    function region(x, y, w, h) {
+      const { data } = ctx.getImageData(x, y, w, h);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        const a = data[i], b = data[i + 1], c = data[i + 2];
+        sum += Math.max(a, b, c) - Math.min(a, b, c);
+      }
+      return sum / (w * h);
+    }
+    return { sky: region(126, 153, 104, 140), tree: region(382, 180, 124, 75), island: region(884, 178, 108, 73) };
+  }, 'data:image/png;base64,' + png.toString('base64'));
+}
+
+test('nested workshop and group isolation leave the active island colourful and restore the garden on exit', async ({ page }) => {
+  await pair(page);
+  await page.locator('#group-selection-btn').tap();
+  const original = await exportProject(page);
+  const full = await chroma(page);
+  await page.locator('#enter-group-btn').tap();
+  const focus = await chroma(page);
+  expect(focus.sky).toBeLessThan(full.sky * .5);
+  expect(focus.tree).toBeLessThan(full.tree * .3);
+  expect(focus.island).toBeGreaterThan(focus.tree * 2);
+  await page.locator('#new-object-btn').tap();
+  await expect(page.locator('#object-name')).toBeVisible();
+  expect((await chroma(page)).sky).toBeLessThan(full.sky * .5);
+  await page.locator('#cancel-object-btn').tap();
+  await expect(page.locator('#scope-exit-btn')).toBeVisible();
+  expect((await chroma(page)).tree).toBeLessThan(full.tree * .3);
+  await page.locator('#scope-exit-btn').tap();
+  const restored = await chroma(page);
+  expect(restored.sky).toBeGreaterThan(full.sky * .9);
+  expect(restored.tree).toBeGreaterThan(full.tree * .9);
+  expect(await exportProject(page)).toEqual(original);
+});
 
 async function center(locator) {
   const box = await locator.boundingBox();
@@ -209,7 +258,7 @@ test('a group survives local save and import, stays selectable as a unit and hid
   expect(obj.selection).toBeUndefined();
   await page.reload();
   await openFiles(page);
-  await page.locator('.creation-row').getByText('Ouvrir').click();
+  await page.locator('.creation-row').locator('.open-card').click();
   await expect(page.locator('#files-dialog')).toBeHidden();
   await page.locator('#mode-assembly-btn').tap();
   await expect(page.locator('#scope-exit-btn')).toBeHidden();

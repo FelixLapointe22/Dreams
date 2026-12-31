@@ -1,5 +1,5 @@
 /* Documents and the local creation library */
-:is(#files-dialog, #scan-dialog) {
+#scan-dialog {
   width: min(854px, calc(100vw - 24px));
   max-width: none;
   max-height: calc(100dvh - 28px);
@@ -16,11 +16,6 @@
 :is(#files-dialog, #scan-dialog)[open] {
   display: flex;
   flex-direction: column;
-}
-
-#files-dialog::backdrop {
-  background: rgba(12, 10, 9, 0.6);
-  backdrop-filter: blur(5px);
 }
 
 :is(#files-dialog, #scan-dialog) :focus-visible {
@@ -41,31 +36,41 @@
   font-size: 17px;
 }
 
-.files-body {
-  display: grid;
-  grid-template-columns: minmax(318px, 43%) minmax(0, 1fr);
-  overflow: auto;
-  scrollbar-width: thin;
-}
-
-.files-body h3 {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 650;
-}
-
 .file-tools {
-  padding: 18px 20px;
-  background: rgba(255, 246, 231, 0.035);
-  border-right: 1px solid var(--border-subtle);
+  position: relative;
+  flex: none;
+  width: min(360px, 45%);
+  padding: 15px 21px 26px;
+  scroll-padding-top: 60px;
+  background: #222c42;
+  border-left: 1px solid var(--border-subtle);
 }
-
+.file-tools h3 {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: 0;
+  padding-right: 46px;
+  background: #222c42;
+  box-shadow: 0 -14px 0 0 #222c42;
+  font-size: 17px;
+  line-height: 44px;
+}
+#files-dialog #hide-tools {
+  display: flex;
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  margin: 0 -8px -44px auto;
+  box-shadow: 0 0 0 4px #222c42;
+  border-radius: 50%;
+}
 .file-tools section {
   display: grid;
   gap: 10px;
 }
 
-.file-tools section + section {
+.file-tools section:not([hidden]) + section {
   margin-top: 16px;
   border-top: 1px solid var(--border-subtle);
   padding-top: 16px;
@@ -147,7 +152,7 @@
   background: #644b42;
 }
 
-.files-body small, .creation-gallery p {
+.file-tools small {
   display: block;
   color: var(--text-secondary);
   font-size: 13px;
@@ -155,64 +160,7 @@
   margin: 0;
 }
 
-#file-budget, #library-count {
-  font: 13px var(--font-mono);
-  color: var(--accent);
-}
-
-.creation-gallery {
-  display: flex;
-  flex-direction: column;
-  padding: 18px 20px;
-  gap: 6px;
-  min-width: 0;
-}
-
-#creation-list {
-  flex: 1 1 0;
-  overflow: auto;
-  margin-top: 10px;
-  scrollbar-width: thin;
-  min-height: 115px;
-}
-
-.creation-gallery .empty-gallery {
-  margin: 12% auto;
-  max-width: 245px;
-  text-align: center;
-  font-size: 13px;
-}
-
-.creation-row {
-  display: grid;
-  grid-template-columns: 32% minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.creation-row img {
-  width: 100%;
-  aspect-ratio: 8 / 5;
-  border-radius: 10px;
-}
-
-.creation-row strong, .creation-row small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.creation-row small {
-  margin: 3px 0 7px;
-}
-
-.creation-row button {
-  margin: 2px 5px 2px 0;
-}
-
+#file-status:empty { display: none; }
 #file-status {
   border-top: 1px solid var(--border-subtle);
   color: var(--text-secondary);
@@ -228,25 +176,8 @@
   cursor: progress;
 }
 
-#files-dialog .mini-pill-btn.active { background: var(--peach); color: var(--ink); }
 #files-dialog .file-buttons button { padding-inline: 7px; }
-.files-body { overscroll-behavior: contain; }
 .files-header, #file-status { flex-shrink: 0; }
-.file-tools, .creation-gallery { min-width: 0; }
-@media (max-width: 710px) {
-  .files-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .file-tools, .creation-gallery {
-    padding: 14px;
-  }
-
-  #creation-list {
-    flex: auto;
-    overflow: visible;
-  }
-}
 #decision-dialog {
   background: var(--panel);
   color: var(--text-primary);

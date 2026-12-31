@@ -90,6 +90,15 @@ export const SPLAT_EFFECTS: SplatEffectMeta[] = [
 ];
 
 export type Point3 = [number, number, number];
+
+/** The local gallery remembers how a thumbnail was framed. This is neither
+ * a play camera nor part of an exported scene's authored content. */
+export interface GalleryView {
+  position: Point3;
+  target: Point3;
+  far: number;
+}
+
 export const PRIMITIVE_TYPES = ['sphere', 'box', 'cylinder', 'capsule', 'torus', 'cone', 'pyramid'] as const;
 export type PrimitiveType = typeof PRIMITIVE_TYPES[number];
 export type CsgOp = 'add' | 'sub';
@@ -121,6 +130,8 @@ export interface SculptPrimitive extends SplatMaterial {
   strokeId?: string;
   /** Resolve short axes below the historical scenery tolerance. */
   fineAxes?: true;
+  /** Uncompressed local Y for sampling a broad, pressure-flattened tip. */
+  tipHeight?: number;
   type: PrimitiveType;
   op: CsgOp;
   position: [number, number, number];
@@ -128,6 +139,19 @@ export interface SculptPrimitive extends SplatMaterial {
   scale: [number, number, number];
   blend: number;
   color: [number, number, number];
+}
+
+export type DetailLevel = -1 | 0 | 1;
+export interface DetailSample {
+  position: Point3;
+  normal: Point3;
+  radius: number;
+  /** Preserve the local brush when grouping the touched sculpture. */
+  anchor: string;
+}
+export interface DetailStroke {
+  level: DetailLevel;
+  samples: DetailSample[];
 }
 
 export interface PaintSample {
@@ -155,7 +179,8 @@ export type ElementCatalogId =
   | 'stone-pillar'
   | 'crystal-lantern'
   | 'wind-bush'
-  | 'ancient-arch';
+  | 'ancient-arch'
+  | 'studio-floor';
 
 export type ScanId = `scan-${string}`;
 export type ObjectId = `object-${string}`;
@@ -165,6 +190,7 @@ export interface ObjectSource {
   id: ObjectId;
   name: string;
   sculptureDetail: number;
+  detailStrokes?: readonly DetailStroke[];
   sculptEdits: SculptPrimitive[];
   paintStrokes: PaintStroke[];
 }
@@ -210,6 +236,8 @@ export interface PlacedCloneInstance extends LocalScale {
   id: string;
   /** Opt-in local ornaments. Existing instances keep their original appearance and cost. */
   decorated?: boolean;
+  /** Shadows are opt-out per placed instance, independent of linked copies. */
+  castShadow?: boolean;
   tag?: string;
   blueprintId: ElementCatalogId;
   position: [number, number, number];
@@ -226,6 +254,8 @@ export type SkyThemeId = 'dusk' | 'dawn' | 'daylight' | 'biolum';
 
 export interface AtmosphereSettings {
   theme: SkyThemeId;
+  ambient?: number;
+  sunShadows?: boolean;
   sunAzimuth: number;
   sunElevation: number;
   sunIntensity: number;
@@ -241,10 +271,13 @@ export interface CloneGroup {
 }
 
 export interface ScenePreset {
+  /** Initial view for a bundled demonstration. */
+  view?: GalleryView;
   id: string;
   name: string;
   description: string;
   sculptureDetail: number;
+  detailStrokes?: readonly DetailStroke[];
   atmosphere?: Partial<AtmosphereSettings>;
   spawnPoint?: [number, number, number];
   sculptEdits: SculptPrimitive[];
@@ -304,8 +337,12 @@ export interface BrushSettings extends Required<SplatMaterial> {
   primitive: PrimitiveType;
   op: CsgOp;
   application: BrushApplication;
+  /** Undefined keeps the volume tool. Zero restores the scene density. */
+  detailLevel?: DetailLevel;
   form: SculptForm;
   radius: number;
+  /** Maximum fraction of the tip's local height, independent of its footprint. */
+  sculptPressure: number;
   blend: number;
   colorHex: string;
   colorJitter: number;
@@ -333,16 +370,16 @@ export interface SplatBufferChunk {
 }
 
 export { SPLAT_STRIDE } from './splats/layout.ts';
-export const SCENE_SPLATS = 500_000;
+/** Optional authoring budget. Infinity keeps every layer intact, including
+ * linked copies. Allocation and drawing resolution are independent of it. */
+export const SCENE_SPLAT_LIMIT = Infinity;
 export const AVATAR_SPLATS = 120;
-export const MAX_SPLATS = SCENE_SPLATS + AVATAR_SPLATS;
 
 export interface ThermometerStats {
   totalSplats: number;
   sculptSplats: number;
   paintSplats: number;
   cloneSplats: number;
-  maxSplats: number;
   sculptCount: number;
   strokeCount: number;
   cloneCount: number;

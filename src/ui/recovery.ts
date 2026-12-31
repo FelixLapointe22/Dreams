@@ -1,3 +1,4 @@
+import { iPadApp } from './platform';
 import { CreationLibrary } from '../io/creationLibrary';
 import { byId } from './controls';
 import { download } from './filePanel';
@@ -13,20 +14,20 @@ export async function offerRecovery(): Promise<void> {
   const library = new CreationLibrary();
   try {
     const entries = await library.list();
-    status.textContent = entries.length ? 'Récupérez vos créations au format JSON.' : 'Aucune création locale dans ce navigateur.';
+    status.textContent = entries.length ? 'Récupérez vos créations au format JSON.' : 'Aucune création locale.';
     for (const { id, name } of entries) {
       const save = document.createElement('button');
-      save.textContent = 'Télécharger « ' + name + ' »';
+      save.textContent = (iPadApp ? 'Exporter « ' : 'Télécharger « ') + name + ' »';
       save.onclick = async () => {
         try {
           download(await library.read(id), name + '.json');
         } catch {
-          status.textContent = 'Lecture impossible. Vérifiez le stockage local de ce navigateur.';
+          status.textContent = 'Lecture impossible. Vérifiez le stockage local.';
         }
       };
       files.append(save);
     }
   } catch {
-    status.textContent = 'Le stockage local de ce navigateur est indisponible.';
+    status.textContent = 'Le stockage local est indisponible.';
   }
 }

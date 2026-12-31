@@ -45,9 +45,6 @@
   #play-stick { width: 110px; height: 110px; }
 }
 @media (max-width: 475px) {
-  #app:has(#touch-mode:not([hidden])) #capacity-warning { font-size: 0; padding-inline: 8px; gap: 0; }
-  #capacity-warning::before { content: attr(data-compact); font-size: 13px; }
-  #app:has(#touch-mode[hidden]) #capacity-warning::before { content: none; }
 }
 @media (max-width: 360px) {
   .cluster, .cluster:last-child { gap: 4px; }

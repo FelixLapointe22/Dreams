@@ -2,7 +2,7 @@
 
 **Phase 6 · Version d’essai du studio web · 30 décembre 2026**
 
-L’objectif est de créer, tester, jouer et enregistrer une scène sur iPad sans clavier, puis de la rouvrir sur ordinateur. Le studio propose désormais **Réglages → Profil de cet appareil → Tablette**. Le choix est explicite et réversible. Le premier lancement garde **Classique** tant que les appareils cibles n’ont pas été validés.
+L’objectif est de créer, tester, jouer et enregistrer une scène sur iPad sans clavier, puis de la rouvrir sur ordinateur. Le studio propose désormais **Réglages → Profil de cet appareil → Tablette**. Le choix est explicite et réversible. La version web conserve **Classique** par défaut pendant les essais. [L’app iPad d’essai](./installation-ipad.md) active **Tablette** dès le premier lancement.
 
 ## État de la version d’essai
 
@@ -11,7 +11,7 @@ L’objectif est de créer, tester, jouer et enregistrer une scène sur iPad san
 | 6A | Référence ordinateur à 1× et 2×, neuf scènes reproductibles, aperçu HTTPS et diagnostic local | Événements réellement transmis par Safari et référence de chaque iPad |
 | 6B | Rattachement des contacts, annulation des gestes interrompus, historique et rétablissement | Rejet de la paume, rotations et interruptions système |
 | 6C | Orbite à un doigt, panoramique et zoom à deux, priorité à la pointe | Confort du seuil de mouvement, transition doigt et Pencil |
-| 6D | Taille fixe, sensibilité, échantillons intermédiaires, fin du trait et ruptures de profondeur | Pression, survol et délai pointe-écran |
+| 6D | Relief à largeur fixe sur surface, volumes proportionnels dans le vide, curseur Pression, sensibilité, échantillons intermédiaires, fin du trait et ruptures de profondeur | Pression, survol et délai pointe-écran |
 | 6E | Six modes au toucher, palette repliable, aides, poignées, sonde fixe et commandes de placement | Clavier virtuel, lisibilité et prise en main en écran partagé |
 | 6F | État de sauvegarde, galerie atomique, choix élargi de documents et transfert JSON v4 | App Fichiers, relance de Safari et transfert avec l’iPad |
 | 6G | Manche, regard, course, distance, double saut, relais, pause et reprise | Audio après interruption, manette et gestes simultanés réels |
@@ -66,7 +66,8 @@ Cette grille sert à vérifier chaque livraison. La colonne ordinateur décrit l
 | Supprimer la sélection | Suppr ou Retour arrière dans Objets et Logique | Supprimer dans l’inspecteur |
 | Abandonner une opération de logique | Échap | Annuler le placement, Annuler le fil, Abandonner la pose ou Arrêter |
 | Annuler et rétablir | Ctrl/⌘ + Z, Ctrl/⌘ + Maj + Z ou Ctrl/⌘ + Y, boutons | Deux boutons distincts toujours accessibles en édition |
-| Ouvrir les fichiers et importer | Ctrl/⌘ + S, bouton Fichiers, sélecteur et glisser-déposer | Fichiers et sélecteur de documents |
+| Ouvrir un projet ou importer | Ctrl/⌘ + O, Galerie, sélecteur et glisser-déposer | Dossier → Galerie, vignette du projet ou Importer |
+| Enregistrer une création | Ctrl/⌘ + S | Dossier → Enregistrer |
 | Entrer en jeu et en sortir | Tab, boutons, Échap ou bouton 1 de la manette pour sortir | Jouer et Éditer |
 | Déplacer le personnage | Flèches, WASD ou ZQSD, manette | Joystick virtuel gauche |
 | Regarder et changer la distance | Glisser, molette, stick droit pour regarder | Glisser à droite, commandes de distance |
@@ -143,9 +144,9 @@ Intercepter les gestes de zoom et de défilement uniquement sur la surface 3D. P
 
 ### Pression et aperçu
 
-1. Partir des courbes actuelles de Modeler, Peindre, Teinter et Animer. Proposer deux réglages locaux, **Taille fixe** et **Pression**, avec une sensibilité ajustable. Garder le comportement actuel des stylets sur ordinateur. Une souris continue d’utiliser la taille nominale.
-2. Permettre de choisir Taille fixe dès le départ pour le [Pencil USB‑C, dépourvu de capteur de pression](https://www.apple.com/ca/fr/apple-pencil/). Une [pression isolée de 0,5](https://www.w3.org/TR/pointerevents3/#dom-pointerevent-pressure) ne suffit pas à reconnaître ce modèle. Conserver le même réglage pendant tout le geste.
-3. Calculer le rayon de l’aperçu et celui de l’empreinte au même endroit. Au survol, montrer la position et le rayon de référence. Au contact, afficher le rayon effectif. Sans survol, donner ce retour dès le premier contact. En Tampon, conserver une seule empreinte par copie de symétrie et proposer la taille fixe pour les placements précis.
+1. Dans **Modeler**, le curseur **Pression** règle le relief ou le creux de 10 à 100 % à largeur constante sur une surface. Dans le vide ou sur le plan de construction, faire varier le rayon en préservant les proportions. Le Pencil module l’effet jusqu’à ce maximum. Au doigt et à la souris, le curseur fixe l’effet. Dans **Peindre**, **Teinter** et **Animer**, conserver la variation de taille. La sensibilité et la réponse **Fixe** ou **Pression** restent des réglages locaux.
+2. Permettre de choisir **Fixe** dès le départ pour le [Pencil USB‑C, dépourvu de capteur de pression](https://www.apple.com/ca/fr/apple-pencil/). Une [pression isolée de 0,5](https://www.w3.org/TR/pointerevents3/#dom-pointerevent-pressure) ne suffit pas à reconnaître ce modèle. Conserver le même réglage pendant tout le geste.
+3. Partager le calcul de la pose entre l’aperçu, les poignées et l’empreinte. Afficher le maximum au survol et la pression effective au contact. Un appui immobile conserve son maximum sans empiler de formes. Pour un tampon en attente, garder une seule empreinte par copie et permettre de régler la pression avant de poser.
 
 ### Précision et latence
 
@@ -154,7 +155,7 @@ Intercepter les gestes de zoom et de défilement uniquement sur la surface 3D. P
 3. Conserver la surface de référence du premier contact pour le modelage et le plan initial pour la peinture dans l’air. Maintenir le budget de splats et les symétries. Regrouper le travail d’affichage par image sans accumuler de retard ni perdre la dernière position mesurée.
 4. N’expérimenter les positions prédites que si le délai mesuré le justifie. Les afficher sur un aperçu remplaçable. Exclure ces points du projet, du mélangeur, de la projection de sculpture, de l’historique et des exports.
 
-**Validation attendue.** Comparer un point immobile, un cercle lent, une diagonale rapide, un trait à pression croissante et un trait passant au bord d’une sphère. Vérifier la taille fixe, les copies miroir et rosace, les deux modes de peinture et le dernier point. Un trait continu reste annulable en une étape. Rejouer les mêmes cas à la souris pour confirmer que son espacement et son rayon n’ont pas changé.
+**Validation attendue.** Comparer un point immobile, un cercle lent, une diagonale rapide, un trait à pression croissante et un trait passant au bord d’une sphère. Vérifier la pression fixe, les copies miroir et rosace, les deux modes de peinture et le dernier point. Un trait continu reste annulable en une étape. Rejouer les mêmes cas à la souris pour confirmer que son espacement et son rayon n’ont pas changé.
 
 **Fichiers concernés** — `editorSettings.ts`, `editorInput.ts`, `brushDabs.ts`, `strokeTool.ts`, `editorCursor.ts`, `editorGuides.ts`, `sculptPreview.ts`, `brushPanel.ts`.
 
@@ -215,7 +216,7 @@ Ces exemples couvrent plusieurs capacités. Le premier essai doit privilégier l
 
 | Configuration | Ce qu’elle permet de vérifier |
 |---|---|
-| iPad Air M2 avec Pencil Pro puis Pencil USB‑C | Comparer pression variable et taille fixe sur le même écran. Vérifier le survol. |
+| iPad Air M2 avec Pencil Pro puis Pencil USB‑C | Comparer pression variable et pression fixe sur le même écran. Vérifier le survol. |
 | iPad A16 avec Pencil de 1re génération ou USB‑C | Travailler sans survol et mesurer la charge sur un modèle différent. |
 | iPad compatible avec Pencil de 2e génération | Vérifier le comportement avec un stylet plus ancien, en particulier sans survol. |
 | iPad avec clavier et pavé tactile | Passer du Pencil au clavier, au pavé tactile et au toucher sans rechargement. |

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Ray, Vector3 } from 'three';
-import { GRID_STEPS, SCENE_SPLATS, SPLAT_STRIDE } from '../src/types.ts';
+import { GRID_STEPS, SCENE_SPLAT_LIMIT, SPLAT_STRIDE } from '../src/types.ts';
 import { Field } from '../src/splats/layout.ts';
 import { SceneProject } from '../src/editor/sceneProject.ts';
 import { gridCoordinate, gridLabel, snapContact, supportAt } from '../src/editor/tools/placementGrid.ts';
@@ -109,7 +109,7 @@ test('a six-board span meets the other on a slope in one edit, without lifting t
   scene.interaction.dragPlane = 'surface';
   scene.guides.snapToGrid = true;
   scene.beginGesture();
-  tools.begin({ position: grab, normal }, ray, cameraNormal, false, 1, SCENE_SPLATS);
+  tools.begin({ position: grab, normal }, ray, cameraNormal, false, 1, SCENE_SPLAT_LIMIT);
   const point = { position: grab.clone().add(onRamp(-1.04, 0, 1.03)), normal };
   tools.move(point, 1);
   assert.equal(save(), initial);

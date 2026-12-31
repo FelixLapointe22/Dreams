@@ -1,8 +1,9 @@
 import { MathUtils, Quaternion, Vector3 } from 'three';
+import { FINE_AXIS_THRESHOLD, MIN_SCULPT_RADIUS } from '../../sdf/bounds.ts';
 import { paintBounds } from '../../splats/paintBounds.ts';
 import type { BrushSettings, PaintStroke, SculptPrimitive, SplatMaterial } from '../../types.ts';
 import type { SceneProject } from '../sceneProject.ts';
-import { effectiveRadius, sculptPose, symmetryTransforms, type BrushPoint } from './brushGeometry.ts';
+import { effectiveRadius, sculptPose, sculptSize, symmetryTransforms, type BrushPoint } from './brushGeometry.ts';
 import type { ColorMixer } from './colorMixer.ts';
 
 type RGB = [number, number, number];
@@ -21,14 +22,27 @@ function materialFrom(brush: BrushSettings): Required<SplatMaterial> {
   return { profile, looseness, ruffle, roughness, waxMetal, glow, ...effectsFrom(brush) };
 }
 
+function tipGeometry(brush: BrushSettings, scale: Vector3, radius: number) {
+  const thin = Math.min(scale.x, scale.y, scale.z);
+  const wide = Math.max(scale.x, scale.y, scale.z);
+  const tipHeight = radius * brush.form.scaleY;
+  const fine = thin < MIN_SCULPT_RADIUS || thin < FINE_AXIS_THRESHOLD && wide !== thin;
+  return {
+    scale: scale.toArray(),
+    ...(fine ? { fineAxes: true as const } : {}),
+    ...(fine && scale.y === thin && tipHeight > thin && brush.primitive !== 'torus' ? { tipHeight } : {}),
+    // The field is measured along the shortest axis. Limit swelling on
+    // stretched and fine shapes without changing the historical round tip.
+    blend: brush.blend * Math.min(1, (thin / .08) ** 2, thin / Math.max(radius, wide)),
+  };
+}
+
 export function sculptDab(
   { brush, guides, sdf }: BrushWorld, point: BrushPoint, pressure: number, color: RGB, strokeId?: string,
   frame?: Quaternion,
-): void {
+) {
   const { scale, radius, copies } = sculptPose(brush, guides, point, pressure, frame);
-  const thin = Math.min(scale.x, scale.y, scale.z);
-  const wide = Math.max(scale.x, scale.y, scale.z);
-  const fine = thin < .01 || thin < .07 && wide !== thin;
+  const geometry = tipGeometry(brush, scale, radius);
   const material = materialFrom(brush);
   const added = copies.map(({ position, quaternion }): SculptPrimitive => ({
     id: 'sculpt-' + MathUtils.generateUUID(),
@@ -37,15 +51,26 @@ export function sculptDab(
     op: brush.op,
     position: position.toArray(),
     quaternion: quaternion.toArray(),
-    scale: scale.toArray(),
-    ...(fine ? { fineAxes: true } : {}),
-    // The field is measured along the shortest axis. Limit swelling on
-    // stretched and fine shapes without changing the historical round tip.
-    blend: brush.blend * Math.min(1, (thin / .08) ** 2, thin / Math.max(radius, wide)),
+    ...geometry,
     color,
     ...material,
   }));
   sdf.appendPrimitives(added);
+  return { edits: added, onSurface: point.onSurface };
+}
+
+/** Keep the peak of a stationary contact. Repeated pressure samples must
+ * not pile up smooth unions, resample the colour or multiply history. */
+export function deepenDab(
+  { brush, sdf }: BrushWorld, tip: ReturnType<typeof sculptDab>, pressure: number,
+) {
+  const { scale, radius } = sculptSize(brush, pressure, tip.onSurface);
+  const [x, y, z] = tip.edits[0].scale;
+  if (scale.y <= y || (tip.onSurface && (scale.x !== x || scale.z !== z))) return tip;
+  const geometry = tipGeometry(brush, scale, radius);
+  const edits = tip.edits.map(({ fineAxes: _, tipHeight: _height, ...edit }) => ({ ...edit, ...geometry }));
+  sdf.replaceLastDab(edits);
+  return { edits, onSurface: tip.onSurface };
 }
 
 export function newPaintStroke(brush: BrushSettings): PaintStroke {
@@ -125,7 +150,7 @@ export function coatDab(
   const material = { ...materialFrom(brush), color };
   let changed = false;
   for (const { position } of symmetryTransforms(guides, point.position)) {
-    if (sdf.applyCoatToPrimitives(position, radius, brush.coatChannels, material, 0.52)) changed = true;
+    if (sdf.applyCoatToPrimitives(position, radius, brush.coatChannels, material, .52, 1)) changed = true;
     for (let i = 0; i < paintStrokes.length; i++) {
       const stroke = paintStrokes[i];
       if (paintBounds(stroke).distanceToPoint(position) > radius) continue;

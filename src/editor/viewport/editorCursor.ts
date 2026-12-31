@@ -48,7 +48,8 @@ export class EditorCursor implements BrushPoint {
     const { brush, guides: { surfaceSnap, snapToGrid, gridStep }, sdf, assembly } = this.project;
     const { mode } = brush;
     const stamp = mode === 'assembly' && brush.assembly.subTool === 'stamp';
-    const align = !placingScan && snapToGrid && (stamp || (mode === 'sculpt' && brush.application === 'stamp'));
+    const detail = mode === 'sculpt' && brush.detailLevel !== undefined;
+    const align = !detail && !placingScan && snapToGrid && (stamp || (mode === 'sculpt' && brush.application === 'stamp'));
 
     this.onSurface = this.onClone = false;
     this.snapStep = undefined;
@@ -66,6 +67,16 @@ export class EditorCursor implements BrushPoint {
     const alignedPlacement = align && stamp;
     const surface = alignedPlacement ? null :
       (drag?.dragSurface ?? sdf).raycast(ray.origin, ray.direction, MAX_PICK_DISTANCE, tolerance);
+    if (mode === 'sculpt' && !detail && surfaceSnap) {
+      const floor = assembly.floorContact(ray, surface?.hit ? surface.distance : MAX_PICK_DISTANCE);
+      if (floor) {
+        this.onSurface = this.onClone = true;
+        this.position.copy(floor.position);
+        this.normal.copy(floor.normal);
+        if (align && snapContact(this, floor.distance, gridStep, this.normal)) this.snapStep = gridStep;
+        return;
+      }
+    }
     if (alignedPlacement && surfaceSnap) {
       const support = supportAt(this.project, ray, MAX_PICK_DISTANCE);
       if (support) {
@@ -77,7 +88,7 @@ export class EditorCursor implements BrushPoint {
         return;
       }
     }
-    if ((placingScan || mode === 'logic' || mode === 'paint' || mode === 'coat') && surfaceSnap) {
+    if (detail || (placingScan || mode === 'logic' || mode === 'paint' || mode === 'coat') && surfaceSnap) {
       const hit = assembly.raycastClones(ray, surface?.hit ? surface.distance : MAX_PICK_DISTANCE);
       if (hit) {
         this.onSurface = this.onClone = true;

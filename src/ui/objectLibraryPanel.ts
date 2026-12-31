@@ -118,8 +118,7 @@ export function bindLibrary(editor: DreamsEditorController, sheet: ToolSheet) {
     try {
       const items = await library.list();
       if (ticket !== revision) return;
-      message.textContent = items.length ? ''
-        : 'Terminez un objet pour le retrouver ici dans tous vos projets sur ce navigateur.';
+      message.textContent = items.length ? '' : 'Aucun modèle enregistré';
       for (const item of items) {
         const image = new Image();
         image.alt = '';
@@ -137,7 +136,7 @@ export function bindLibrary(editor: DreamsEditorController, sheet: ToolSheet) {
           try {
             await library.remove(item.id);
             if (ticket === revision) void open();
-          } catch { message.textContent = 'Suppression impossible dans ce navigateur.'; }
+          } catch { message.textContent = 'Impossible de supprimer cet objet de la bibliothèque.'; }
         };
       }
     } catch {

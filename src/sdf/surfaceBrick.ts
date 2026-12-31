@@ -23,6 +23,17 @@ const FOOTPRINTS: Record<SplatProfileId, Footprint> = {
 // bring them back without ray marching, estimating normals or allocating a new buffer.
 const POINT_STRIDE = 9;
 
+/** Mean curvature of an ellipsoid at this normal. For the ubiquitous
+ * spherical tip this is simply 1/r. The gradient is in object space. */
+function curvature(p: CompiledPrimitive, n: THREE.Vector3): number {
+  if (p.sx === p.sy && p.sy === p.sz) return 1 / p.sx;
+  const x = (p.m00 * n.x + p.m01 * n.y + p.m02 * n.z) ** 2;
+  const y = (p.m10 * n.x + p.m11 * n.y + p.m12 * n.z) ** 2;
+  const z = (p.m20 * n.x + p.m21 * n.y + p.m22 * n.z) ** 2;
+  const a = p.sx ** 2, b = p.sy ** 2, c = p.sz ** 2;
+  return .5 * Math.sqrt(a * x + b * y + c * z) * ((1 - x) / a + (1 - y) / b + (1 - z) / c);
+}
+
 export class SurfaceBrick implements SplatBufferChunk {
   #revision = 0;
   get revision(): number { return this.#revision; }
@@ -79,7 +90,8 @@ export class SurfaceBrick implements SplatBufferChunk {
       let tvy = -uVec.y * sinA + vVec.y * cosA;
       let tvz = -uVec.z * sinA + vVec.z * cosA;
 
-      const ruffleAmt = sampleOut.ruffle * (h2 - 0.35) * 0.85;
+      const polish = sampleOut.profile === 0 ? Math.min(1, Math.max(0, 1 - sampleOut.roughness * 2)) : 0;
+      const ruffleAmt = sampleOut.ruffle * (h2 - 0.35) * 0.85 * (1 - polish * (1 - sampleOut.ruffle));
       if (Math.abs(ruffleAmt) > 0.005) {
         tvx = tvx + nVec.x * ruffleAmt;
         tvy = tvy + nVec.y * ruffleAmt;
@@ -113,7 +125,19 @@ export class SurfaceBrick implements SplatBufferChunk {
       data[offset + Field.vx] = tvx * ry;
       data[offset + Field.vy] = tvy * ry;
       data[offset + Field.vz] = tvz * ry;
-      data[offset + Field.seed] = h1;
+      // An unanimated, smooth round dab does not sample its noise seed.
+      // Use a negative value for the normal change across the patch. This
+      // keeps a sharp reflection continuous across the curved surface.
+      let seed = h1;
+      if (polish > 0 && !sampleOut.effect && !sampleOut.hueCycle) {
+        const first = weights.offsets[i / POINT_STRIDE];
+        const source = primitives[weights.values[first]];
+        if (source.typeCode === 0 && !source.isSub) {
+          const isolated = first + 1 === weights.offsets[i / POINT_STRIDE + 1];
+          seed = -Math.min(.4, rx * curvature(source, nVec)) * Math.min(1, polish * 1.4) * (isolated ? 1 : .45);
+        }
+      }
+      data[offset + Field.seed] = seed;
       data[offset + Field.red] = cr;
       data[offset + Field.green] = cg;
       data[offset + Field.blue] = cb;

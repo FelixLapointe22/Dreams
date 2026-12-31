@@ -39,12 +39,24 @@
 #action-banner:not([hidden]) ~ :is(#studio-sidebar, #studio-message) {
   --sheet-bottom: calc(var(--bottom) + 92px + var(--banner-height, 54px));
 }
-#capacity-warning {
+#live-stats {
   top: var(--sheet-top);
   right: var(--right);
-  padding-inline: 14px;
+  padding: 7px 12px;
   font-size: 13px;
-  color: #ffcc94;
+  color: var(--text-primary);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#density-alert { display: inline-flex; align-items: center; gap: 4px; font-weight: 650; color: var(--peach); }
+#density-alert svg { width: 16px; height: 16px; }
+#thermometer-hud #density-advice { color: var(--peach); line-height: 1.4; }
+#app:has(#studio-sidebar:not([hidden])) #live-stats { display: none; }
+@media (max-width: 600px) {
+  #live-stats { font-size: 11px; padding: 5px 8px; }
 }
 
 #play-hud-banner { position: absolute; inset: 0; pointer-events: none; }

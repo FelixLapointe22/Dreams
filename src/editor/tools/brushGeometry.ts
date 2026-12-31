@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { MIN_SCULPT_RADIUS } from '../../sdf/bounds.ts';
+import { FINE_AXIS_THRESHOLD, MAX_FINE_ASPECT, MIN_SCULPT_AXIS, MIN_SCULPT_RADIUS } from '../../sdf/bounds.ts';
 import { rotationQuaternion } from '../instanceRotation.ts';
 import type { BrushSettings, EditorMode, GridStep, GuideSettings } from '../../types.ts';
 
@@ -10,6 +10,9 @@ export const MAX_RADIUS = 2.2;
 export interface BrushPoint {
   position: Vector3;
   normal: Vector3;
+  /** True only for material under the pointer, never a construction plane. */
+  onSurface: boolean;
+  onClone?: boolean;
   /** Captured with a parked stamp, even if the next placement uses another step. */
   snapStep?: GridStep;
 }
@@ -28,14 +31,31 @@ export function brushOrientation(mode: EditorMode, snap: boolean, normal: Vector
   return q;
 }
 
-/** A point, its local frame and the Pencil radius are evaluated once by
- * the same code for the cursor, a parked stamp and the resulting edits. */
+/** A surface supports relief at constant width. In empty space the entire
+ * tip changes size, preserving the chosen proportions, even for ribbons. */
+export function sculptRadius(brush: BrushSettings, pressure: number, onSurface: boolean): number {
+  return effectiveRadius('sculpt', brush.radius, onSurface ? 1 : brush.sculptPressure * pressure);
+}
+
+export function sculptSize(brush: BrushSettings, pressure: number, onSurface: boolean) {
+  const { form, sculptPressure } = brush;
+  const radius = sculptRadius(brush, pressure, onSurface);
+  const scale = new Vector3(form.scaleX, form.scaleY, form.scaleZ).multiplyScalar(radius);
+  if (!onSurface) return { scale, radius };
+  // Local Y follows the surface before tilt and twist. Keep a very flat
+  // tip within the bounds of the fine sampling grid after a JSON round trip.
+  const fineLimit = Math.max(scale.x, scale.z) / (MAX_FINE_ASPECT - .5);
+  const floor = Math.max(MIN_SCULPT_AXIS, Math.min(FINE_AXIS_THRESHOLD, fineLimit));
+  scale.y = Math.min(scale.y, Math.max(floor, scale.y * sculptPressure * pressure));
+  return { scale, radius };
+}
+
+/** The cursor, parked stamp, handles and authored geometry share this pose. */
 export function sculptPose(
   brush: BrushSettings, guides: GuideSettings, point: BrushPoint, pressure: number, frame?: Quaternion,
 ) {
   const { form } = brush;
-  const radius = effectiveRadius('sculpt', brush.radius, pressure);
-  const scale = new Vector3(form.scaleX, form.scaleY, form.scaleZ).multiplyScalar(radius);
+  const { scale, radius } = sculptSize(brush, pressure, point.onSurface);
   const rotation = frame?.clone() ?? brushOrientation('sculpt', guides.surfaceSnap, point.normal);
   if (form.rotationX || form.rotationY || form.rotationZ) rotation.multiply(rotationQuaternion(form));
   return { scale, radius, copies: symmetryTransforms(guides, point.position, rotation) };

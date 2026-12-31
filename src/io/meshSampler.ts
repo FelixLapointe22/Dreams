@@ -32,7 +32,7 @@ const linear = Float32Array.from({ length: 256 }, (_, i) => {
   return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
 });
 
-/** A mesh is a surface, not a set of disconnected vertices. The two passes
+/** A mesh is a surface, not a set of disconnected vertices. Sampling passes
  * share packed vertex attributes. Even a mesh of several million faces never
  * needs a second copy of its connectivity in memory. */
 export function sampleMesh(records: SplatColumns, name: string, count: number, fit: boolean): ImportedScan {
@@ -44,12 +44,12 @@ export function sampleMesh(records: SplatColumns, name: string, count: number, f
     records.select(i);
     for (let k = 0; k < 3; k++) {
       const x = records.position[k](i), c = records.color[k](i);
-      if (!Number.isFinite(x) || Math.abs(x) > 1e12 || !Number.isFinite(c)) throw new Error('Sommet PLY invalide.');
+      if (!Number.isFinite(x) || Math.abs(x) > 1e12 || !Number.isFinite(c)) throw new Error('Sommet du maillage invalide.');
       pos[3 * i + k] = x;
       rgba[4 * i + k] = c * 255;
       if (records.normal) {
         const value = records.normal[k](i);
-        if (!Number.isFinite(value) || Math.abs(value) > 1e12) throw new Error('Normale PLY invalide.');
+        if (!Number.isFinite(value) || Math.abs(value) > 1e12) throw new Error('Normale du maillage invalide.');
         normals[3 * i + k] = value;
       }
     }
@@ -93,7 +93,7 @@ export function sampleMesh(records: SplatColumns, name: string, count: number, f
     addVertex(b);
     addVertex(c);
   });
-  if (!(total > 0)) throw new Error('Les faces PLY ne forment aucune surface.');
+  if (!(total > 0)) throw new Error('Les faces ne forment aucune surface.');
   for (let i = 0; i < normals.length; i += 3) {
     const length = Math.sqrt(normals[i] ** 2 + normals[i + 1] ** 2 + normals[i + 2] ** 2);
     if (!length) continue;
@@ -106,16 +106,40 @@ export function sampleMesh(records: SplatColumns, name: string, count: number, f
   const extent = Math.max(...max.map((v, k) => v - min[k]));
   const factor = fit ? 2.4 / extent : 1;
   const data = scanData(count);
+  // Use more, smaller patches on tight curves. A constant footprint
+  // blurs slim railings and makes round window frames look like beads.
+  // On planar meshes the original area distribution is unchanged.
+  const spacing2 = total / count;
+  function curvature(a: number, b: number) {
+    const length2 = (pos[a] - pos[b]) ** 2 + (pos[a + 1] - pos[b + 1]) ** 2 + (pos[a + 2] - pos[b + 2]) ** 2;
+    if (!length2) return 0;
+    const change2 = (normals[a] - normals[b]) ** 2 + (normals[a + 1] - normals[b + 1]) ** 2 +
+      (normals[a + 2] - normals[b + 2]) ** 2;
+    return change2 / length2;
+  }
+  function density(a: number, b: number, c: number) {
+    if (!records.normal) return 1;
+    return 1 + Math.min(5, 3 * spacing2 * Math.max(curvature(a, b), curvature(b, c), curvature(c, a)));
+  }
+  if (records.normal) {
+    total = 0;
+    triangles((i, j, k) => {
+      const a = 3 * i, b = 3 * j, c = 3 * k;
+      total += area(a, b, c) * density(a, b, c);
+    });
+  }
   const interval = total / count;
-  const radius = Math.sqrt(interval) * factor * 1.95;
+  const footprint = Math.sqrt(interval) * factor * 1.78;
   let sum = 0, sample = 0, next = jitter(0) * interval;
   triangles((i, j, k) => {
     if (sample === count) return;
     const a = 3 * i, b = 3 * j, c = 3 * k;
     const weight = area(a, b, c);
     if (!weight) return;
-    sum += weight;
+    const refinement = density(a, b, c);
+    sum += weight * refinement;
     if (sum < next) return;
+    const radius = footprint / Math.sqrt(refinement);
     // Interpolate normals on curved surfaces but retain hard creases.
     nx /= weight * 2;
     ny /= weight * 2;
@@ -141,9 +165,9 @@ export function sampleMesh(records: SplatColumns, name: string, count: number, f
       next = (sample + jitter(sample)) * interval;
     }
   });
-  if (sample !== count) throw new Error('Échantillonnage PLY incomplet.');
+  if (sample !== count) throw new Error('Échantillonnage du maillage incomplet.');
   const asset = buildScanAsset({
-    id: `scan-${MathUtils.generateUUID()}`, name, sourceCount: n, sourceFaces: records.faceCount, data,
+    id: `scan-${MathUtils.generateUUID()}`, name, sourceCount: records.sourceCount, sourceFaces: records.faceCount, data,
   });
   return { asset, position: fit ? [0, (pivot[1] - min[1]) * factor, 0] : pivot };
 }

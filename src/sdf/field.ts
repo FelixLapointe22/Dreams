@@ -1,7 +1,7 @@
 import type { PrimitiveType, SculptPrimitive, SplatEffectId, SplatProfileId } from '../types.ts';
-import { type Bounds, MIN_SCULPT_AXIS, MIN_SCULPT_RADIUS, primitiveExtent } from './bounds.ts';
+import { type Bounds, FINE_AXIS_THRESHOLD, MIN_SCULPT_AXIS, MIN_SCULPT_RADIUS, primitiveExtent } from './bounds.ts';
 
-const TYPE_TO_CODE = {
+export const TYPE_TO_CODE = {
   sphere: 0,
   box: 1,
   cylinder: 2,
@@ -74,6 +74,12 @@ export function compilePrimitive(p: SculptPrimitive): CompiledPrimitive {
   const sz = Math.max(floor, p.scale[2]);
   const minScale = Math.min(sx, sy, sz);
   const maxAxis = primitiveExtent(p);
+  // Pressure changes depth, not the requested sampling density across the
+  // footprint. Bound the step by the full thickness so a very light stroke
+  // still gets local subdivision, without refining the entire nearby wall.
+  const samplingAxis = Math.min(sx, p.tipHeight ?? sy, sz);
+  const fineStep = minScale < FINE_AXIS_THRESHOLD && (uniform || p.fineAxes)
+    ? Math.min(samplingAxis * (p.type === 'torus' ? .36 : .72), 2 * sy) : 0;
 
   return {
     typeCode: TYPE_TO_CODE[p.type],
@@ -96,7 +102,7 @@ export function compilePrimitive(p: SculptPrimitive): CompiledPrimitive {
     minScale,
     // Below the old minimum brush size, resolve the whole tip. On a torus
     // the tube is much thinner than the outer radius.
-    fineStep: minScale < .07 && (uniform || p.fineAxes) ? minScale * (p.type === 'torus' ? .36 : .72) : 0,
+    fineStep,
     blend: Math.max(p.fineAxes ? Math.min(.005, minScale * .1) : .005, p.blend),
     r: p.color[0],
     g: p.color[1],
@@ -319,7 +325,7 @@ function replacesSphere(a: CompiledPrimitive, b: CompiledPrimitive, previous: nu
  */
 export function evaluateField(
   list: readonly CompiledPrimitive[], x: number, y: number, z: number,
-  material?: Material, weights?: MaterialWeights, nearby?: CompiledPrimitive[], radius = 0,
+  material?: Material, weights?: Pick<MaterialWeights, 'replace' | 'blend'>, nearby?: CompiledPrimitive[], radius = 0,
   prunePrefix = false,
 ): number {
   let distance = EMPTY_DISTANCE;

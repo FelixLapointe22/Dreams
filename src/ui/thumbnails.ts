@@ -86,6 +86,11 @@ function volume(c: Context, shape: number, pigment: string) {
 }
 
 function object(c: Context, type: number) {
+  if (type === 6) {
+    oval(c, 0, .12, 1.27, .46, '#838d9e');
+    oval(c, 0, 0, 1.27, .46, '#d9dee6');
+    return;
+  }
   const t = ['#bb987b', '#bdaba2', '#777c88', '#37d6df', '#559b4c', '#a47e66'][type];
   const light = mix(t, '#ffffcc', .48), shade = mix(t, '#171c3c', .52);
   if (type === 0 || type === 1) {

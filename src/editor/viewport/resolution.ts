@@ -1,4 +1,5 @@
-import { SCENE_SPLATS } from '../../types.ts';
+// Calibration point for pixel cost, independent of any authoring budget.
+const DENSE_REFERENCE = 500_000;
 
 // Separately budget the dense scene and the area of overlapping quads.
 // These are pixel costs, independent of the number of authored splats.
@@ -10,7 +11,7 @@ export function drawingRatio(
   width: number, height: number, deviceRatio: number, count: number, coverage: number, current = 0,
 ): number {
   const area = width * height;
-  const byCount = DENSE_PIXELS * SCENE_SPLATS / Math.max(1, count);
+  const byCount = Math.max(MIN_PIXELS, DENSE_PIXELS * DENSE_REFERENCE / Math.max(1, count));
   // Small 1x viewports have headroom for smoother guide lines without MSAA.
   const guides = Math.min(1.5, Math.sqrt(DENSE_PIXELS / area), Math.sqrt(120_000 / Math.max(1, count)));
   const preferred = Math.min(Math.max(deviceRatio, guides), 2, Math.sqrt(byCount / area));

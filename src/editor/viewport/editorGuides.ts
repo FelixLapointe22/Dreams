@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { createFinishLighting } from '../../splats/splatRenderer.ts';
 import { SculptPreview } from './sculptPreview.ts';
 import type { BrushSettings, GuideSettings, PrimitiveType } from '../../types.ts';
 import { createFootprint, createVolumeMaterial } from './footprint.ts';
@@ -21,7 +22,7 @@ export class EditorGuides {
   private readonly ghost = new THREE.Group();
   private readonly ghostGeometries: Record<PrimitiveType, THREE.BufferGeometry>;
   readonly footprint = createFootprint();
-  private readonly solid = createVolumeMaterial();
+  private readonly solid: THREE.ShaderMaterial;
   private readonly pyramidEdges: THREE.LineSegments;
   private readonly wire = new THREE.MeshBasicMaterial({
     color: 0xffc58d, wireframe: true, transparent: true, opacity: .13, depthWrite: false,
@@ -29,7 +30,8 @@ export class EditorGuides {
   private readonly brush: BrushSettings;
   private readonly guides: GuideSettings;
 
-  constructor(brush: BrushSettings, guides: GuideSettings) {
+  constructor(brush: BrushSettings, guides: GuideSettings, lighting = createFinishLighting()) {
+    this.solid = createVolumeMaterial(lighting, true);
     this.brush = brush;
     this.guides = guides;
     this.createFloorGrid();
@@ -47,7 +49,7 @@ export class EditorGuides {
     this.pyramidEdges = new THREE.LineSegments(new THREE.EdgesGeometry(this.ghostGeometries.pyramid, 25),
       new THREE.LineBasicMaterial({ color: 0xfff1d5, transparent: true, opacity: .65, depthTest: false, depthWrite: false }));
     this.pyramidEdges.renderOrder = 5;
-    this.sculpt = new SculptPreview(this.ghostGeometries);
+    this.sculpt = new SculptPreview(this.ghostGeometries, lighting);
     this.root.add(this.sculpt);
   }
 
@@ -134,12 +136,12 @@ export class EditorGuides {
     this.ghost.clear();
     if (mode === 'logic') return;
 
-    const sculpt = mode === 'sculpt';
+    const sculpt = mode === 'sculpt' && this.brush.detailLevel === undefined;
     const marker = new THREE.Group();
     const contact = this.footprint.clone();
     contact.material.uniforms.square.value = sculpt && (primitive === 'box' || primitive === 'pyramid');
     contact.material.uniforms.corner.value = sculpt && primitive === 'box' ? .14 / .82 : 0;
-    contact.material.uniforms.cut.value = sculpt && op === 'sub';
+    contact.material.uniforms.cut.value = sculpt && op === 'sub' || this.brush.detailLevel === -1;
     if (sculpt || mode === 'assembly') contact.rotateX(-Math.PI / 2);
     if (sculpt) {
       if (primitive === 'box' || primitive === 'cylinder') contact.scale.setScalar(.82);
@@ -172,10 +174,17 @@ export class EditorGuides {
       return;
     }
     const mode = this.brush.mode;
-    if (mode === 'sculpt') this.solid.uniforms.pigment.value.set(this.brush.op === 'sub' ? '#ff4d38' : this.brush.colorHex);
-    const { copies, scale } = mode === 'sculpt' ? sculptPose(this.brush, this.guides, point, pressure, frame) : {
+    const detail = mode === 'sculpt' && this.brush.detailLevel !== undefined;
+    if (mode === 'sculpt' && !detail) {
+      const { op, colorHex, waxMetal, roughness, glow } = this.brush;
+      const { pigment, settings } = this.solid.uniforms;
+      pigment.value.set(op === 'sub' ? '#ff4d38' : colorHex);
+      if (op === 'sub') settings.value.set(0, .58, 0);
+      else settings.value.set(waxMetal, roughness, glow);
+    }
+    const { copies, scale } = mode === 'sculpt' && !detail ? sculptPose(this.brush, this.guides, point, pressure, frame) : {
       copies: symmetryTransforms(this.guides, position, brushOrientation('paint', this.guides.surfaceSnap, normal)),
-      scale: new THREE.Vector3().setScalar(effectiveRadius(mode, this.brush.radius, pressure)),
+      scale: new THREE.Vector3().setScalar(detail ? this.brush.radius : effectiveRadius(mode, this.brush.radius, pressure)),
     };
     this.ghost.children.forEach((child, index) => {
       child.position.copy(copies[index].position);

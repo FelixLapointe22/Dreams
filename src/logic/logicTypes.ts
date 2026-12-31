@@ -2,6 +2,11 @@ import { MathUtils } from 'three';
 import type { AtmosphereSettings, PlacedCloneInstance, Point3 } from '../types.ts';
 
 export type { Point3 };
+// Each lamp has a fixed uniform slot. A spot needs one shadow tile, a
+// point light two hemispheres. Six plus the sun fit a 2048² depth atlas.
+export const MAX_LIGHTS = 6;
+export type LightKind = 'spot' | 'point';
+export type LightPattern = 'plain' | 'window' | 'blinds' | 'leaves';
 export type CombineMode = 'overwrite' | 'modulate' | 'blend';
 export type TimerMode = 'up' | 'down' | 'loop' | 'pingpong';
 export type SoundPreset = 'chime' | 'pad' | 'bass' | 'jump' | 'collect' | 'water' | 'wind';
@@ -22,11 +27,15 @@ export type LogicGadget = GadgetBase & (
   | { kind: 'keyframe'; cloneId: string; pose: Pose; sky: Partial<AtmosphereSettings>;
       ease: boolean; keepChanges: boolean }
   | { kind: 'checkpoint' | 'prize'; radius: number }
+  | { kind: 'light'; type: LightKind; enabled: boolean; color: string; intensity: number; range: number;
+      yaw: number; pitch: number; angle: number; softness: number; pattern: LightPattern;
+      shadows: boolean; invert: boolean }
   | { kind: 'sound'; preset: SoundPreset; scale: Scale; degree: number; volume: number }
 );
 
 export type GadgetKind = LogicGadget['kind'];
 export type Keyframe = Extract<LogicGadget, { kind: 'keyframe' }>;
+export type LightGadget = Extract<LogicGadget, { kind: 'light' }>;
 export type SoundGadget = Extract<LogicGadget, { kind: 'sound' }>;
 
 export interface LogicWire {
@@ -51,6 +60,7 @@ export const PORTS = {
   prize:      { level: 2, label: 'Orbe',      color: '#ffd17a' },
   mover:      { level: 3, label: 'Moteur',    color: '#ffad7d' },
   keyframe:   { level: 3, label: 'Pose clé',  color: '#f6a7b5' },
+  light:      { level: 3, label: 'Lumière',   color: '#ffe48c' },
   sound:      { level: 3, label: 'Son',       color: '#dbb5f8' },
 } as const;
 
@@ -70,6 +80,9 @@ export function createGadget(kind: GadgetKind, position: Point3, cloneId: string
       return { ...base, kind, cloneId, offset: [0, 1, 0], degrees: 0, continuous: false };
     case 'keyframe':
       return { ...base, kind, cloneId, pose: {}, sky: {}, ease: true, keepChanges: false };
+    case 'light':
+      return { ...base, kind, type: 'spot', enabled: true, color: '#ffdda2', intensity: 2.4, range: 6,
+        yaw: 0, pitch: -90, angle: 64, softness: .38, pattern: 'plain', shadows: true, invert: false };
     case 'sound':
       return { ...base, kind, preset: 'chime', scale: 'pentatonic', degree: 2, volume: 0.55 };
     case 'checkpoint':

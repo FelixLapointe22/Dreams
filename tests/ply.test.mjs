@@ -27,7 +27,9 @@ test('resolution uses scene space, lets faces gain detail and keeps native point
   assert.deepEqual(scanResolution(3, true, options), { light: 50000, balanced: 150000, max: 450000, count: 150000 });
   assert.deepEqual(scanResolution(45, false, options), { light: 9, balanced: 23, max: 45, count: 45 });
   assert.equal(scanResolution(10, true, { ...options, budget: 1 }).count, 1);
-  assert.equal(scanResolution(8, true, { ...options, budget: 1e7 }).max, 500000);
+  assert.equal(scanResolution(8, true, { ...options, budget: 1e7 }).max, 1e7);
+  assert.equal(scanResolution(8, true, { ...options, budget: Infinity, samples: 1_230_091 }).count, 1_230_091);
+  assert.equal(scanResolution(1_234_567, false, { ...options, budget: Infinity }).count, 1_234_567);
   assert.equal(scanResolution(10, false, { ...options, budget: 3 }).count, 3);
   for (const n of [-1, NaN, 2.1, 0, 450001, Infinity]) {
     assert.throws(() => read(ascii(triangle, ['3 0 1 2']), n), /Résolution/);

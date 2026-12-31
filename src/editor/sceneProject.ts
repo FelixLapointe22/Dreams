@@ -1,7 +1,7 @@
 import { InteractionSettings } from './interactionSettings.ts';
 import type { LogicGraph, Point3 } from '../logic/logicTypes.ts';
 import type {
-  AssemblyToolSettings, AtmosphereSettings, CloneGroup, CsgOp, ElementCatalogId, ObjectSource, PaintStroke,
+  AssemblyToolSettings, AtmosphereSettings, DetailStroke, CloneGroup, CsgOp, ElementCatalogId, ObjectSource, PaintStroke,
   PlacedCloneInstance, ScenePreset, SculptPrimitive,
 } from '../types.ts';
 import type { ScanAsset } from '../io/scanCollision.ts';
@@ -27,6 +27,7 @@ interface Snapshot {
   atmosphere: AtmosphereSettings;
   spawnPoint: Point3;
   detail: number;
+  detailStrokes: readonly DetailStroke[];
   sculptEdits: SculptPrimitive[];
   paintStrokes: PaintStroke[];
   clones: PlacedCloneInstance[];
@@ -54,6 +55,13 @@ export class SceneProject {
   readonly brush = createBrushSettings();
   readonly guides = createGuideSettings();
   readonly atmosphere = createAtmosphereSettings();
+  private restoreAtmosphere(sky?: Partial<AtmosphereSettings>): void {
+    // A legacy document (or undo entry) may omit these optional fields.
+    delete this.atmosphere.ambient;
+    delete this.atmosphere.sunShadows;
+    Object.assign(this.atmosphere, createAtmosphereSettings(), sky);
+  }
+
   spawnPoint: Point3 = [0, 1, .8];
   paintStrokes: PaintStroke[] = [];
   name = '';
@@ -111,11 +119,12 @@ export class SceneProject {
     this.past = [];
     this.future = [];
     this.focus(new SdfEngine());
-    this.sdf.setPrimitives(draft.sculptEdits, draft.detail);
+    this.sdf.setPrimitives(draft.sculptEdits, draft.detail, draft.detailStrokes);
     this.paintStrokes = draft.paintStrokes.slice();
     this.assembly.setClones([]);
     this.brush.sculptureDetail = draft.detail;
     this.brush.mode = 'sculpt';
+    this.brush.detailLevel = undefined;
     this.brush.op = 'add';
   }
 
@@ -150,8 +159,9 @@ export class SceneProject {
     const groups = change?.selected ? insertMembers(before.groups, before.cloneSelection.scope, [change.selected]) : before.groups;
     this.assembly.setClones(change?.clones ?? before.clones, before.cloneSelection, groups);
     if (change?.selected) this.assembly.selectedCloneId = change.selected;
-    Object.assign(this.atmosphere, before.atmosphere);
+    this.restoreAtmosphere(before.atmosphere);
     this.brush.sculptureDetail = before.detail;
+    this.brush.detailLevel = undefined;
     this.brush.mode = 'assembly';
     this.brush.op = op;
     this.brush.assembly.subTool = change && draft.kind !== 'library' ? 'select' : action;
@@ -161,7 +171,7 @@ export class SceneProject {
     return result;
   }
 
-  load(scene: ScenePreset | LoadedScene): void {
+  load(scene: (ScenePreset & { importedScans?: readonly ScanAsset[] }) | LoadedScene): void {
     if (this.studio) throw new Error('Terminez votre objet avant d’ouvrir une scène.');
     this.assembly.setObjects(scene.objects ?? []);
     this.name = scene.name;
@@ -173,16 +183,17 @@ export class SceneProject {
     } else {
       this.genealogy = newGenealogy([scene.id]);
       this.presetId = scene.id;
-      this.assembly.setScans([]);
+      this.assembly.setScans(scene.importedScans ?? []);
     }
     this.transaction = undefined;
     this.revision = ++this.sequence;
     this.past.length = this.future.length = 0;
     this.brush.assembly.blueprintId = 'floating-pad';
+    this.brush.detailLevel = undefined;
     this.brush.sculptureDetail = scene.sculptureDetail;
     this.spawnPoint = [...(scene.spawnPoint ?? [0, 1, .8])];
-    Object.assign(this.atmosphere, scene.atmosphere);
-    this.sdf.setPrimitives(scene.sculptEdits, scene.sculptureDetail);
+    this.restoreAtmosphere(scene.atmosphere);
+    this.sdf.setPrimitives(scene.sculptEdits, scene.sculptureDetail, scene.detailStrokes);
     this.paintStrokes = structuredClone(scene.paintStrokes);
     this.assembly.setClones(scene.clones ?? [], undefined, scene.groups);
   }
@@ -201,6 +212,7 @@ export class SceneProject {
       logic: logic.graph, spawnPoint: [...this.spawnPoint],
       atmosphere: this.atmosphere, sculptureDetail: this.brush.sculptureDetail,
       sculptEdits: this.sdf.getPrimitives(), paintStrokes: this.paintStrokes, clones, scans,
+      ...(this.sdf.detailStrokes.length ? { detailStrokes: this.sdf.detailStrokes } : {}),
       ...(objects.length ? { objects } : {}),
       ...(this.assembly.groups.records.length ? { groups: this.assembly.groups.records } : {}),
     };
@@ -246,6 +258,7 @@ export class SceneProject {
       atmosphere: { ...this.atmosphere },
       spawnPoint: [...this.spawnPoint],
       detail: this.brush.sculptureDetail,
+      detailStrokes: this.sdf.detailStrokes,
       // Geometry is append-only. Material tools replace the touched records,
       // so snapshots can share all unchanged primitives, strokes and samples.
       sculptEdits: this.sdf.getPrimitives().slice(),
@@ -300,10 +313,10 @@ export class SceneProject {
 
   private restore(entry: Snapshot, logic: LogicHistory): void {
     this.revision = entry.revision;
-    Object.assign(this.atmosphere, entry.atmosphere);
+    this.restoreAtmosphere(entry.atmosphere);
     this.spawnPoint = entry.spawnPoint;
     this.brush.sculptureDetail = entry.detail;
-    this.sdf.setPrimitives(entry.sculptEdits, entry.detail);
+    this.sdf.setPrimitives(entry.sculptEdits, entry.detail, entry.detailStrokes);
     this.paintStrokes = entry.paintStrokes;
     this.assembly.setScans(entry.scans);
     this.assembly.setObjects(entry.objects);

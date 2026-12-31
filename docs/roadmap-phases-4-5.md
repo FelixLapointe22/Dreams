@@ -12,7 +12,7 @@ Ce document décrit les fonctions livrées et les vérifications des phases 4 et
 | **Phase 2 — Coat, Style, Effects GPU & Ciel** | ✅ Terminé | Axe Cire (SSS) ↔ Métal, Toupie *Colour Mixer*, 5 animations GPU (*Wave, Boil, Flow, Evaporate, Throb*), *Hue Cycle*, dôme 3D *Sun & Sky · Fog*. |
 | **Phase 3 — Assembly, Multi-Clone & Play** | ✅ Terminé | `src/editor/assemblySystem.ts` (6 Éléments instanciés, ponts *Multi-Clone*), `src/editor/puppetController.ts` (*Puppet* 100 % splats, physique SDF, double-saut, `Tab`). |
 | **Phase 4 — Gadgets, Fils, Animation & Audio** | ✅ Terminé | Mode Logic, animation par démonstration, plateformes mobiles, relais, orbes, score et synthétiseur spatial Web Audio. |
-| **Phase 5 — Import/Export `.ply`/`.splat`** | ✅ Terminé | Export 3DGS, import de scans avec collisions, galerie IndexedDB, vignettes WebP et remix JSON v4. |
+| **Phase 5 — Import/Export `.ply`/`.splat`** | ✅ Terminé | Export 3DGS, import de scans avec collisions, galerie IndexedDB, vignettes WebP ou JPEG et remix JSON v4. |
 
 ---
 
@@ -85,18 +85,18 @@ Ouvrir l'éditeur à l'ensemble de l'écosystème *3D Gaussian Splatting* modern
 
 ### Utiliser les fichiers
 
-Depuis l’édition, touchez le nom du projet puis **Fichiers et créations** ou utilisez **Ctrl + S** ou **⌘ + S**. Vous pouvez déposer un fichier directement dans la vue.
+Au lancement, choisissez une vignette dans **Mes créations** ou **Démos**. En édition, ouvrez le dossier, choisissez **Nom du projet → Ouvrir la galerie** ou utilisez **Ctrl + O** ou **⌘ + O**. **Ctrl + S** et **⌘ + S** accèdent à l’enregistrement. Vous pouvez déposer un fichier directement dans la vue.
 
 | Action | Résultat |
 | --- | --- |
 | Ouvrir une scène JSON | Charge le projet après validation. Les anciens documents v3 et v4 sans généalogie restent lisibles. Les changements non enregistrés déclenchent une demande de confirmation. |
 | Ajouter un scan PLY ou SPLAT | Ouvre un aperçu avec choix de résolution. La validation inscrit le scan dans **Objets** et sélectionne sa première instance. Cliquez sur sa carte pour créer des clones. Annuler et rétablir restaurent aussi le catalogue. |
-| Enregistrer | Crée ou met à jour une entrée dans **Mes créations**. La vignette WebP de 384 × 240 et le document sont écrits dans la même transaction IndexedDB. |
+| Enregistrer | Crée ou met à jour une entrée dans **Mes créations**. La vignette de 640 × 400 (WebP ou JPEG), le cadrage et le document sont écrits dans la même transaction IndexedDB. |
 | Créer un remix | Produit une nouvelle entrée qui hérite des identifiants des ancêtres et du parent. Le champ auteur est modifiable avant l’enregistrement. |
 | Exporter la scène JSON | Conserve la pose de repos, les réglages, le graphe, les scans et les clones. Ce fichier permet de transférer le projet entre navigateurs et appareils. |
 | Exporter PLY ou SPLAT | Fige les sculptures, la peinture et les clones, dans leur pose courante pendant un test. Les gadgets, le personnage, les guides et la surbrillance de sélection sont exclus. |
 
-La galerie appartient au profil du navigateur et à l’origine du site, y compris son port. Effacer les données du site supprime aussi les créations locales. **Supprimer** demande confirmation et laisse la scène en cours ouverte.
+L’app iPad conserve ses données sur l’appareil. Sur le web, la galerie appartient au profil du navigateur et à l’origine du site, y compris son port. Effacer les données du site supprime aussi les créations locales. **Supprimer** demande confirmation et laisse la scène en cours ouverte.
 
 ### 2.1. Export « Bake » vers `.ply` (3DGS Inria) et `.splat` (`src/io/splatExporter.ts`)
 Cuisson à la demande de tous les splats actifs de la scène (sculptures SDF + rubans Paint 3D + clones instanciés) :
@@ -128,7 +128,7 @@ Choisissez un fichier ou déposez-le dans la vue. La boîte d’import montre le
 Le module `scanCollision.ts` calcule deux transformées de distance par chanfrein sur 26 voisins, puis interpole le champ en coordonnées locales. Les instances partagent la grille. Les surfaces fines, très espacées ou translucides peuvent laisser passer le personnage.
 
 ### 2.3. Sauvegarde Locale `IndexedDB` & Métadonnées de Remixage
-* Bibliothèque locale dans le navigateur (`Mes Créations`) stockée dans `IndexedDB` avec vignette `WebP` capturée automatiquement depuis le canvas WebGL2.
+* **Mes créations** conserve les projets locaux dans `IndexedDB`. À chaque enregistrement, l’éditeur mémorise le cadrage et capture une vignette WebP ou JPEG du canevas WebGL 2.
 * Format de fichier JSON `v4` enrichi d'un bloc `genealogy` (identifiant de création, auteur, liste des ancêtres/éléments remixés) fidèle à l'esprit collaboratif du *Dreamiverse*.
 
 Le tableau `scans` conserve une seule copie des attributs flottants de chaque scan en base64. Les clones référencent leur source par `blueprintId`. Les grilles de collision sont recalculées à la lecture. Les fichiers contenant des scans sont donc plus volumineux que les scènes entièrement procédurales.

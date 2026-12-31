@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { AVATAR_SPLATS, SCENE_SPLATS } from '../../src/types.ts';
+const REFERENCE = 500_000;
 import { download } from '../browser/project.mjs';
+import { createGadget } from '../../src/logic/logicTypes.ts';
 import { garden } from './fixtures.mjs';
+import { puppetModel } from '../../src/editor/viewport/puppetModel.ts';
 
 test.beforeEach(async ({ page }) => {
   await page.route('https://**/*', route => route.abort());
@@ -37,21 +39,20 @@ test.beforeEach(async ({ page }) => {
       meter.lastMove = performance.now();
     }, true);
   });
-  await page.goto('/');
+  await page.goto('/?scene=jardin-des-orbes');
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
 });
 
 test.afterEach(async ({ page }) => expect(await page.pageErrors()).toEqual([]));
 
-async function load(page, count) {
-  const file = garden(count);
+async function load(page, count, file = garden(count)) {
   await page.locator('#project-btn').click();
   await page.locator('#files-btn').click();
   await page.locator('#scene-file').setInputFiles(file);
   await expect(page.locator('#files-dialog')).toBeHidden();
   await page.waitForFunction(n => window.meter.frames.at(-1)?.instances >= n, count);
   const fmt = new Intl.NumberFormat('fr-FR').format;
-  await expect(page.locator('#stat-splats')).toHaveText(fmt(count) + ' / ' + fmt(SCENE_SPLATS) + ' splats');
+  await expect(page.locator('#stat-splats')).toHaveText(fmt(count) + ' splats');
 }
 
 async function measure(page, label, action, minimum, cold = false) {
@@ -68,7 +69,7 @@ async function measure(page, label, action, minimum, cold = false) {
   expect(frames.length).toBeGreaterThan(cold ? 5 : 40);
   const values = frames.map(f => f.instances);
   expect(Math.min(...values)).toBeGreaterThanOrEqual(minimum);
-  expect(Math.max(...values)).toBeLessThanOrEqual(SCENE_SPLATS + AVATAR_SPLATS);
+  expect(values.every(n => Number.isSafeInteger(n) && n > 0)).toBe(true);
   const intervals = frames.slice(1).map((f, i) => f.frame - frames[i].frame);
   const elapsed = frames.at(-1).frame - frames[0].frame;
   const fps = intervals.length * 1000 / elapsed;
@@ -221,7 +222,7 @@ test('first Modeler gesture from a cold start', async ({ page }) => {
 });
 
 test('continuous sculpt and paint with space left for new splats', async ({ page }) => {
-  const count = SCENE_SPLATS - 5000;
+  const count = REFERENCE - 5000;
   await load(page, count);
   await page.mouse.move(690, 547);
   await page.waitForTimeout(400);
@@ -235,7 +236,7 @@ test('continuous sculpt and paint with space left for new splats', async ({ page
 });
 
 test('move all placed objects without re-uploading their splats on every pointer event', async ({ page }) => {
-  await load(page, SCENE_SPLATS);
+  await load(page, REFERENCE);
   await page.locator('#mode-assembly-btn').click();
   await page.locator('#asm-tool-multi').click();
   await page.locator('#object-dock [data-clones=all]').click();
@@ -253,7 +254,7 @@ test('move all placed objects without re-uploading their splats on every pointer
       await page.mouse.move(1200, 270, { steps: 55 });
       await page.mouse.move(1065, 263, { steps: 55 });
       await page.mouse.up();
-    }, SCENE_SPLATS);
+    }, REFERENCE);
     await expect(page.locator('#undo-btn')).toBeEnabled();
     await expect(marks).not.toHaveAttribute('d', before);
     await page.locator('#undo-btn').click();
@@ -265,13 +266,14 @@ test('move all placed objects without re-uploading their splats on every pointer
   }
 });
 
-test('turn and scale a full group, rejecting an over-budget copy atomically', async ({ page }) => {
-  await load(page, SCENE_SPLATS);
+test('duplicate, undo, turn and scale a large group across the former limit', async ({ page }) => {
+  await load(page, REFERENCE);
   await page.locator('#mode-assembly-btn').click();
   await page.locator('#asm-tool-multi').click();
   await page.locator('#object-dock [data-clones=all]').click();
   await page.locator('#duplicate-selection-btn').click();
-  await expect(page.locator('#studio-message')).toContainText('Aucun objet ajouté');
+  await page.waitForFunction(n => window.meter.frames.at(-1)?.instances > n, REFERENCE + 120);
+  await page.locator('#undo-btn').click();
   await expect(page.locator('#undo-btn')).toBeDisabled();
   await page.locator('#group-selection-btn').click();
   const marks = page.locator('.selection-dots');
@@ -288,7 +290,7 @@ test('turn and scale a full group, rejecting an over-budget copy atomically', as
       await page.mouse.move(x - 64, y + 21, { steps: 55 });
       await page.mouse.move(x - 114, y + 47, { steps: 55 });
       await page.mouse.up();
-    }, SCENE_SPLATS);
+    }, REFERENCE);
     await expect(marks).not.toHaveAttribute('d', before);
     await page.locator('#undo-btn').click();
     await expect(marks).toHaveAttribute('d', before);
@@ -296,26 +298,40 @@ test('turn and scale a full group, rejecting an over-budget copy atomically', as
 });
 
 test('start placement and free flight keep a full scene intact', async ({ page }) => {
-  await load(page, SCENE_SPLATS);
+  await load(page, REFERENCE);
+  // The articulated puppet is now an indexed mesh. Check the actual body
+  // draw as well as the marker so a missing preview cannot pass this test.
+  const model = puppetModel();
+  await page.evaluate(indices => {
+    const gl = WebGL2RenderingContext.prototype;
+    const draw = gl.drawElements;
+    window.puppetDraws = 0;
+    gl.drawElements = function(mode, count, type, offset) {
+      if (mode === this.TRIANGLES && count === indices) window.puppetDraws++;
+      return draw.call(this, mode, count, type, offset);
+    };
+  }, model.index.count);
+  model.dispose();
   await page.keyboard.press('p');
   await expect(page.locator('#spawn-panel')).toBeVisible();
   await page.mouse.move(690, 547);
   await page.waitForTimeout(300);
-  // The ring and the whole body fit in the reserved tail even at capacity.
-  await measure(page, 'Place puppet', () => stroke(page), SCENE_SPLATS + 12 + 25);
+  await page.evaluate(() => { window.puppetDraws = 0; });
+  const draws = await measure(page, 'Place puppet', () => stroke(page), REFERENCE + 12);
+  expect(await page.evaluate(() => window.puppetDraws)).toBeGreaterThanOrEqual(draws.length);
   await page.keyboard.press('Escape');
   await page.keyboard.press('f');
   await expect(page.locator('#flight-panel')).toBeVisible();
   await page.waitForTimeout(300);
   await page.keyboard.down('w');
-  await measure(page, 'Free flight', () => stroke(page), SCENE_SPLATS);
+  await measure(page, 'Free flight', () => stroke(page), REFERENCE);
   await page.keyboard.up('w');
   await page.keyboard.press('f');
   await expect(page.locator('#undo-btn')).toBeDisabled();
 });
 
-test('orbit, colour, effects, play and carving at the full budget', async ({ page }) => {
-  await load(page, SCENE_SPLATS);
+test('orbit, colour, effects, play and carving at 500k points', async ({ page }) => {
+  await load(page, REFERENCE);
   for (const [tool, option] of [['coat', 'swatch-btn-5'], ['effects', 'effect-flow-btn']]) {
     await page.locator('#mode-' + tool + '-btn').click();
     await page.locator(tool === 'coat' ? '#color-btn' : '#movement-btn').click();
@@ -323,7 +339,7 @@ test('orbit, colour, effects, play and carving at the full budget', async ({ pag
     if (tool === 'coat') await page.locator('#close-sheet').click();
     await page.mouse.move(690, 547);
     await page.waitForTimeout(300);
-    await measure(page, tool, () => stroke(page), SCENE_SPLATS);
+    await measure(page, tool, () => stroke(page), REFERENCE);
   }
   await page.mouse.wheel(0, -1050);
   await page.waitForTimeout(400);
@@ -331,12 +347,20 @@ test('orbit, colour, effects, play and carving at the full budget', async ({ pag
     await page.mouse.down({ button: 'right' });
     await page.mouse.move(1120, 485, { steps: 120 });
     await page.mouse.up({ button: 'right' });
-  }, SCENE_SPLATS);
+  }, REFERENCE);
   await page.keyboard.press('Tab');
   await expect(page.locator('#play-hud-banner')).toBeVisible();
   await page.waitForTimeout(350);
-  await measure(page, 'Play', () => page.waitForTimeout(2000), SCENE_SPLATS);
+  // This play view looks away from much of the garden. The visible draw
+  // must shrink without changing the scene total or the editor draw.
+  const counter = page.locator('#stat-splats');
+  const total = new Intl.NumberFormat('fr-FR').format(REFERENCE) + ' splats';
+  await expect(counter).toHaveText(total);
+  const visible = await measure(page, 'Play', () => page.waitForTimeout(2000), 130_000);
+  expect(Math.max(...visible)).toBeLessThan(160_000);
   await page.keyboard.press('Tab');
+  await page.waitForFunction(n => window.meter.frames.at(-1)?.instances >= n, REFERENCE);
+  await expect(counter).toHaveText(total);
   await page.locator('#settings-btn').click();
   await page.locator('#camera-settings summary').click();
   await page.locator('#reset-view-btn').click();
@@ -344,6 +368,33 @@ test('orbit, colour, effects, play and carving at the full budget', async ({ pag
   await page.locator('#op-sub-btn').click();
   await page.mouse.move(690, 547);
   await page.waitForTimeout(300);
-  const carving = await measure(page, 'Carve', () => stroke(page), SCENE_SPLATS - 5000);
-  expect(Math.max(...carving)).toBeGreaterThanOrEqual(SCENE_SPLATS);
+  const carving = await measure(page, 'Carve', () => stroke(page), REFERENCE - 5000);
+  expect(Math.max(...carving)).toBeGreaterThanOrEqual(REFERENCE);
 });
+
+if (process.env.IPAD_LIGHTS) {
+  for (const n of [0, 2, 6]) {
+    test('orbit with a full scene and ' + n + ' custom lights @lights', async ({ page }) => {
+      const file = garden(REFERENCE);
+      const doc = JSON.parse(file.buffer);
+      doc.atmosphere.sunShadows = n > 0;
+      for (let i = 0; i < n; i++) {
+        const theta = i * Math.PI * 2 / n;
+        const lamp = createGadget('light', [2 * Math.cos(theta), 3, 2 * Math.sin(theta)], '');
+        lamp.type = i % 2 ? 'point' : 'spot';
+        lamp.color = i % 2 ? '#7ed6ff' : '#ffb655';
+        lamp.intensity = 1.4;
+        doc.logic.gadgets.push(lamp);
+      }
+      file.buffer = Buffer.from(JSON.stringify(doc));
+      await load(page, REFERENCE, file);
+      await page.mouse.move(630, 458);
+      await page.waitForTimeout(900);
+      await measure(page, 'Orbit · ' + n + ' lamps', async () => {
+        await page.mouse.down({ button: 'right' });
+        await page.mouse.move(1120, 485, { steps: 150 });
+        await page.mouse.up({ button: 'right' });
+      }, REFERENCE);
+    });
+  }
+}

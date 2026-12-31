@@ -3,7 +3,7 @@ import { download, exportProject, openFiles } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?scene=jardin-des-orbes');
   await page.locator('#project-btn').tap();
   await page.locator('#preset-select').selectOption('scene-vierge');
   await expect(page.locator('#project-btn')).toHaveAccessibleName(/vide/);

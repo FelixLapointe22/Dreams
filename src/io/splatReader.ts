@@ -1,5 +1,8 @@
 import { SH_C0, SPLAT_BYTES, type SplatFormat } from './splatExporter.ts';
 import { PLY_HEADER_BYTES, plyRecords, type Reader, type Records } from './plyReader.ts';
+import { meshRecords, inspectMesh } from './meshReader.ts';
+
+export type ScanFormat = SplatFormat | 'obj' | 'stl';
 
 function splatRecords(buffer: ArrayBuffer, fileSize: number): Records {
   if (!fileSize || fileSize % SPLAT_BYTES) throw new Error('SPLAT invalide. Chaque enregistrement occupe 32 octets.');
@@ -24,8 +27,9 @@ function splatRecords(buffer: ArrayBuffer, fileSize: number): Records {
 /** Bind the fields once per file. Downstream code sees normalized colors,
  * opacity, physical radii and a wxyz quaternion, regardless of source format.
  * Call select in ascending order to keep ASCII imports streaming. */
-export function readSplatColumns(buffer: ArrayBuffer, format: SplatFormat, fileSize = buffer.byteLength) {
-  const records = format === 'ply' ? plyRecords(buffer, fileSize) : splatRecords(buffer, fileSize);
+export function readSplatColumns(buffer: ArrayBuffer, format: ScanFormat, fileSize = buffer.byteLength) {
+  const records = format === 'ply' ? plyRecords(buffer, fileSize)
+    : format === 'splat' ? splatRecords(buffer, fileSize) : meshRecords(buffer, format);
   function required(key: string): Reader {
     const reader = records.read(key);
     if (!reader) throw new Error('Propriété PLY manquante (' + key + ').');
@@ -62,6 +66,7 @@ export function readSplatColumns(buffer: ArrayBuffer, format: SplatFormat, fileS
     : !gaussian && records.read('opacity') ? channel('opacity') : undefined;
   return {
     count: records.count,
+    sourceCount: records.sourceCount ?? records.count,
     select: records.select,
     position,
     color: colors,
@@ -87,9 +92,10 @@ export interface ScanInfo {
   faces: number;
 }
 
-/** Inspect just the header before asking for a resolution. Geometry stays
- * in the file until the conversion worker is started. */
-export async function inspectScan(file: File, format: SplatFormat): Promise<ScanInfo> {
+/** Read a header when possible. OBJ and ASCII STL need a text pass to
+ * count vertices and faces, so inspection also runs in a file worker. */
+export async function inspectScan(file: File, format: ScanFormat): Promise<ScanInfo> {
+  if (format === 'obj' || format === 'stl') return inspectMesh(file, format);
   const header = await file.slice(0, format === 'ply' ? PLY_HEADER_BYTES : SPLAT_BYTES).arrayBuffer();
   const { count, faceCount, radii } = readSplatColumns(header, format, file.size);
   return { count, faces: faceCount, kind: radii ? 'gaussian' : faceCount ? 'mesh' : 'points' };

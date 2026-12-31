@@ -64,6 +64,8 @@ function applyKeyframe(g: Keyframe, clone: PlacedCloneInstance | undefined, sky:
     if (value !== undefined) sky[key] = lerp(sky[key], value, t);
   }
   if (g.sky.theme && t >= 0.5) sky.theme = g.sky.theme;
+  if (g.sky.sunShadows !== undefined && t >= .5) sky.sunShadows = g.sky.sunShadows;
+  if (g.sky.ambient !== undefined) sky.ambient = lerp(sky.ambient ?? 1, g.sky.ambient, t);
   if (!clone) return;
   const pose = g.pose;
   if (pose.position) {
@@ -157,6 +159,8 @@ export class LogicEngine {
     }
 
     Object.assign(this.sky, this.restSky);
+    if (this.restSky.sunShadows === undefined) delete this.sky.sunShadows;
+    if (this.restSky.ambient === undefined) delete this.sky.ambient;
     for (const [id, c] of this.targets) {
       const base = this.rest.get(id)!;
       // A released keyframe must also clear tilt on older yaw-only instances.
@@ -211,6 +215,9 @@ export class LogicEngine {
         case 'keyframe':
           if (g.keepChanges) p = Math.max(previous, p);
           applyKeyframe(g, this.targets.get(g.cloneId), this.sky, p);
+          break;
+        case 'light':
+          p = !g.enabled ? 0 : !powered ? 1 : g.invert ? 1 - p : p;
           break;
         case 'sound':
           if (p > 0 && previous === 0) this.events.push({ kind: 'sound', gadget: g, power: p });

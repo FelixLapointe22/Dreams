@@ -7,7 +7,7 @@ export function bindVisualViewport(signal: AbortSignal): void {
   function update(): void {
     if (!viewport) return;
     const field = document.activeElement;
-    const editing = field instanceof HTMLInputElement && field.matches('[type=text], [type=number], :not([type])');
+    const editing = field instanceof HTMLInputElement && field.matches('[type=text], [type=number], [type=search], :not([type])');
     const height = window.innerHeight;
     if (!editing || viewport.scale !== 1 || height - viewport.height < 84) {
       root.removeAttribute('data-keyboard');

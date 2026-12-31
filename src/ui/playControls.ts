@@ -67,10 +67,10 @@ export function bindPlayControls(editor: DreamsEditorController): () => void {
   }
 
   jump.onpointerdown = event => {
-    if (event.button === 0) puppet.triggerJump();
+    if (event.pointerType === 'touch' || event.button === 0) puppet.triggerJump();
   };
   jump.onclick = event => {
-    if (event.detail === 0) puppet.triggerJump();
+    if (event.detail === 0 && !event.pointerType) puppet.triggerJump();
   };
   run.onclick = () => {
     puppet.running = !puppet.running;

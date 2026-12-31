@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Ray, Vector3 } from 'three';
-import { BLANK_STUDIO } from '../src/catalog/scenes/blankStudio.ts';
+import { sculptedStudio } from './fixtures/sculptedStudio.mjs';
 import { SceneProject } from '../src/editor/sceneProject.ts';
 import { EditorCursor } from '../src/editor/viewport/editorCursor.ts';
 import { FreeCamera } from '../src/editor/viewport/freeCamera.ts';
@@ -10,7 +10,7 @@ const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-6, a + ' ≠ ' + b);
 
 test('the nearest solid wins over the terrain even with brush snapping disabled', () => {
   const project = new SceneProject();
-  project.load(BLANK_STUDIO);
+  project.load(sculptedStudio);
   project.guides.surfaceSnap = false;
   const cursor = new EditorCursor(project);
   const ray = new Ray(new Vector3(0, 6, 0), new Vector3(0, -1, 0));

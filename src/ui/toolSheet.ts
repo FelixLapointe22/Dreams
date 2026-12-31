@@ -6,7 +6,7 @@ const titles = {
   sculpt: 'Modeler', paint: 'Peindre', coat: 'Teinter', effects: 'Animer',
   assembly: 'Objets', logic: 'Logique', shape: 'Forme', form: 'Régler la forme', profile: 'Texture',
   color: 'Couleur', movement: 'Mouvement', intensity: 'Effets', catalog: 'Catalogue',
-  gadget: 'Gadgets', radius: 'Rayon du pinceau', settings: 'Réglages de l’atelier', project: 'Projet',
+  lights: 'Lumières', gadget: 'Gadgets', radius: 'Rayon du pinceau', pressure: 'Pression de sculpture', settings: 'Réglages de l’atelier', project: 'Projet',
   library: 'Mes objets', parts: 'Formes et peinture',
   transform: 'Transformer', collective: 'Transformer ensemble',
 };
@@ -28,6 +28,7 @@ export class ToolSheet {
   private readonly sections = Array.from(this.body.querySelectorAll<HTMLElement>('[data-pages]'));
   private readonly savedDisclosure = new Map<HTMLDetailsElement, boolean>();
   private page: Page | null = null;
+  get currentPage() { return this.page; }
   private opener?: HTMLElement;
   private mode: EditorMode;
 
@@ -40,11 +41,7 @@ export class ToolSheet {
       button.setAttribute('aria-controls', this.root.id);
       button.onclick = () => {
         const page = button.dataset.sheet === 'tool' ? editor.brush.mode : button.dataset.sheet as Page;
-        if (button.id === 'capacity-warning') {
-          this.open('settings', button);
-          byId('thermometer-hud', 'details').open = true;
-          byId('thermometer-hud').scrollIntoView({ block: 'nearest' });
-        } else if (page === this.page) this.close(true);
+        if (page === this.page) this.close(true);
         else this.open(page, button);
       };
     }
@@ -68,7 +65,7 @@ export class ToolSheet {
     this.body.addEventListener('click', event => {
       const button = event.composedPath().find(node => node instanceof HTMLButtonElement);
       if (!button) return;
-      if (button.id === 'reset-view-btn' || button.matches('[data-frame]') ||
+      if (button.id === 'reset-view-btn' || button.dataset.gadget === 'light' || button.matches('[data-frame], [data-density]') ||
           (this.root.classList.contains('quick') && button.matches('.prim-btn, [data-profile-id], [data-effect-id], [data-bp-id], [data-gadget]'))) {
         this.close(true);
       }
@@ -184,6 +181,7 @@ export class ToolSheet {
     this.page = null;
     this.root.hidden = true;
     this.leavePage();
+    if (this.editor.logic.selected?.kind === 'light') this.editor.refreshUi();
     if (this.opener?.matches('[data-handle]')) this.editor.handles.sync();
     this.restoreSections();
     this.updateTriggers();
@@ -196,7 +194,7 @@ export class ToolSheet {
   render(): void {
     const { brush, puppet, logic } = this.editor;
     const grouping = !!this.editor.objects.selection;
-    if (brush.mode !== this.mode || puppet.isPossessed || this.editor.navigation.active || (logic.testing && this.page === 'gadget') ||
+    if (brush.mode !== this.mode || puppet.isPossessed || this.editor.navigation.active || (logic.testing && (this.page === 'gadget' || this.page === 'lights')) ||
         this.page === 'parts' && !grouping || this.page === 'assembly' && grouping ||
         this.page === 'collective' && (this.editor.handles.adjustment?.selection !== this.editor.assembly.selection ||
           brush.assembly.subTool !== 'select') ||
@@ -204,6 +202,10 @@ export class ToolSheet {
     this.mode = brush.mode;
     if (this.page === 'project') this.title.textContent = this.editor.projectName;
     if (this.page === 'color' && this.mode === 'coat' && !brush.coatChannels.applyTint) this.close();
+    if (this.page === 'color') {
+      byId('section-coat-material').hidden = this.mode !== 'sculpt' && this.mode !== 'paint' &&
+        !(this.mode === 'coat' && brush.coatChannels.applyFinish);
+    }
     if (this.page === 'coat') {
       const { applyTint, applyFinish, applyStyle } = brush.coatChannels;
       byId('section-pigment').hidden = !applyTint;
@@ -213,15 +215,21 @@ export class ToolSheet {
     if (this.page === 'assembly') {
       byId('section-pigment').hidden = brush.assembly.subTool === 'select' && !this.editor.assembly.selectedCloneId;
     }
+    const detail = this.mode === 'sculpt' && brush.detailLevel !== undefined;
+    if (this.page === 'sculpt') {
+      this.title.textContent = detail ? 'Détail local' : titles.sculpt;
+      for (const section of this.sections) section.hidden = !section.dataset.pages!.split(' ').includes(detail ? 'detail' : 'sculpt');
+    }
     const palette = byId('palette');
     byId('compact-tool').dataset.sheet = grouping ? 'parts' : 'tool';
     for (const rail of Array.from(palette.querySelectorAll<HTMLElement>('[data-rail]'))) {
-      rail.hidden = rail.dataset.rail !== (grouping ? 'parts' : this.mode);
+      rail.hidden = rail.dataset.rail !== (grouping ? 'parts' : detail ? 'detail' : this.mode);
     }
     const noBrush = this.mode === 'logic' || this.mode === 'assembly';
     palette.classList.toggle('actions-only', noBrush);
-    palette.setAttribute('aria-label', 'Palette · ' + titles[this.mode]);
+    palette.setAttribute('aria-label', 'Palette · ' + (detail ? 'Détail local' : titles[this.mode]));
     byId('rail-brush').hidden = noBrush;
-    byId('color-btn').hidden = this.mode === 'effects' || this.mode === 'coat' && !brush.coatChannels.applyTint;
+    byId('pressure-control').hidden = detail || this.mode !== 'sculpt';
+    byId('color-btn').hidden = detail || this.mode === 'effects' || this.mode === 'coat' && !brush.coatChannels.applyTint;
   }
 }

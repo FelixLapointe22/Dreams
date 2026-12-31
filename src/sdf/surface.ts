@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { evaluateField, type CompiledPrimitive, type SdfSampleResult } from './field.ts';
+import { contactDistance } from './contact.ts';
 import { fieldNormal, NORMAL_STEP } from './normal.ts';
 
 export interface RaycastHit {
@@ -40,6 +41,10 @@ export class SdfSurface {
 
   public evaluateDistance(wx: number, wy: number, wz: number): number {
     return evaluateField(this.compiled, wx, wy, wz);
+  }
+
+  public contactDistance(x: number, y: number, z: number): number {
+    return contactDistance(this.compiled, x, y, z);
   }
 
   public evaluateFull(wx: number, wy: number, wz: number, out: SdfSampleResult): SdfSampleResult {

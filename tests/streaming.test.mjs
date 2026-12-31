@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Ray, Vector3 } from 'three';
-import { AVATAR_SPLATS, SCENE_SPLATS, SPLAT_STRIDE } from '../src/types.ts';
+import { AVATAR_SPLATS, SPLAT_STRIDE } from '../src/types.ts';
 import { Field, SPLATS_PER_ROW } from '../src/splats/layout.ts';
 import { HybridSplatRenderer } from '../src/splats/splatRenderer.ts';
 import { writePaintSplats } from '../src/splats/paintSplats.ts';
@@ -58,8 +58,8 @@ function draw(renderer, expected, previous) {
   return { buffer: gpu, texture, version: texture.version };
 }
 
-test('the maximum allocation fits within the WebGL 2 minimum texture size', () => {
-  const capacity = 2 ** Math.ceil(Math.log2(SCENE_SPLATS + AVATAR_SPLATS));
+test('the baseline 500k allocation fits within the WebGL 2 minimum texture size', () => {
+  const capacity = 2 ** Math.ceil(Math.log2(500_000 + AVATAR_SPLATS));
   const width = SPLATS_PER_ROW * SPLAT_STRIDE / 4;
   assert.ok(Number.isInteger(width) && width <= 2048);
   assert.ok(Math.ceil(capacity / SPLATS_PER_ROW) <= 2048);

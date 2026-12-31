@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
 import { exportProject, openFiles } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
@@ -12,7 +13,7 @@ const ply = (source = square, name = 'Carré rouge.ply') =>
   ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(source) });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/?scene=jardin-des-orbes');
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
   await page.locator('#project-btn').tap();
   await page.locator('#preset-select').selectOption('scene-vierge');
@@ -43,13 +44,31 @@ async function coverage(page) {
   }, 'data:image/png;base64,' + png.toString('base64'));
 }
 
+for (const [name, format] of [['Dirigeable.obj', 'OBJ'], ['Cumuli.stl', 'STL']]) {
+  test(format + ' from disk supports preview, a chosen resolution and undo', async ({ page }) => {
+    await openFiles(page);
+    await page.locator('#scene-file').setInputFiles(fileURLToPath(new URL('../../src/assets/airfield/' + name, import.meta.url)));
+    await expect(page.locator('#scan-source')).toContainText('Maillage ' + format);
+    await page.locator('#scan-samples').fill('8391');
+    await expect(page.locator('#scan-import')).toBeEnabled();
+    await expect(page.locator('#scan-progress')).toBeHidden();
+    await page.locator('#scan-import').tap();
+    await expect(page.locator('#selected-clone-label')).toContainText(name);
+    const scene = await exportProject(page);
+    expect(scene.scans).toHaveLength(1);
+    expect(scene.scans[0].sourceFaces).toBeGreaterThan(1000);
+    expect(Buffer.from(scene.scans[0].data, 'base64').byteLength).toBe(8391 * 22 * 4);
+    await page.locator('#undo-btn').tap();
+    expect((await exportProject(page)).scans ?? []).toEqual([]);
+  });
+}
+
 test('a surface preview fills both sides, keeps the latest resolution and round-trips as one editable object', async ({ page }) => {
   const original = await exportProject(page);
   await openFiles(page);
   const upload = page.locator('#scene-file');
   const field = page.locator('#scan-samples'), slider = page.locator('#scan-slider');
   const accept = page.locator('#scan-import');
-  const budget = Number((await page.locator('#file-budget').innerText()).replace(/\D/g, ''));
   await upload.setInputFiles(ply());
   await expect(page.locator('#scan-source')).toContainText('Maillage PLY · 4 sommets · 1 face');
   await expect(page.locator('#scan-balanced')).toHaveAttribute('aria-pressed', 'true');
@@ -68,10 +87,13 @@ test('a surface preview fills both sides, keeps the latest resolution and round-
   await page.locator('#scan-light').tap();
   await expect(field).toHaveValue('50000');
   await slider.press('End');
-  await expect(field).toHaveValue(String(budget));
-  await expect(page.locator('#scan-budget')).toContainText('pleine');
+  await expect(field).toHaveValue('1000000');
+  await expect(page.locator('#scan-budget')).toContainText('88 Mo');
   await expect(page.locator('#scan-max')).toHaveAttribute('aria-pressed', 'true');
-  for (const value of ['0', String(budget + 1), '1.5', '']) {
+  await field.fill('1200000');
+  await expect(field).toHaveAttribute('aria-invalid', 'false');
+  await expect(slider).toHaveValue('1200000');
+  for (const value of ['0', '1.5', '']) {
     await field.fill(value);
     await expect(accept).toBeDisabled();
     await expect(field).toHaveAttribute('aria-invalid', 'true');
@@ -81,7 +103,7 @@ test('a surface preview fills both sides, keeps the latest resolution and round-
   await field.fill('3781');
   await expect(slider).toHaveValue('3781');
   await expect(page.locator('#scan-dialog [aria-pressed=true]')).toHaveCount(0);
-  await expect(page.locator('#scan-budget')).toContainText((budget - 3781).toLocaleString('fr-FR'));
+  await expect(page.locator('#scan-budget')).toContainText((3781).toLocaleString('fr-FR'));
   await accept.tap();
   await expect(page.locator('#files-dialog')).toBeHidden();
   await expect(page.locator('#selected-clone-label')).toContainText('Carré rouge.ply');

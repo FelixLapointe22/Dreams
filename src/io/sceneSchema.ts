@@ -1,9 +1,9 @@
 import { ELEMENT_CATALOG } from '../catalog/elements.ts';
-import { PORTS, type GadgetKind, type LogicGraph } from '../logic/logicTypes.ts';
-import { BRICK_SIZE, MIN_SCULPT_AXIS, primitiveExtent } from '../sdf/bounds.ts';
+import { MAX_LIGHTS, PORTS, type GadgetKind, type LogicGraph } from '../logic/logicTypes.ts';
+import { BRICK_SIZE, MAX_FINE_ASPECT, MIN_SCULPT_AXIS, primitiveExtent } from '../sdf/bounds.ts';
 import { SCAN_ENCODING } from '../splats/layout.ts';
 import {
-  PRIMITIVE_TYPES, SCALE_AXES, SCENE_SPLATS, SPLAT_STRIDE, type AtmosphereSettings, type Genealogy, type PlacedCloneInstance,
+  PRIMITIVE_TYPES, SCALE_AXES, SCENE_SPLAT_LIMIT, SPLAT_STRIDE, type AtmosphereSettings, type Genealogy, type PlacedCloneInstance,
   type ObjectSource, type ScanSource, type ScenePreset,
 } from '../types.ts';
 import type { ScanAsset } from './scanCollision.ts';
@@ -57,6 +57,8 @@ const gadgetKind = (v: unknown): v is GadgetKind => text(v) && Object.hasOwn(POR
 
 function validateSky(sky: unknown, partial = false): void {
   check(isObject(sky), 'ciel');
+  check(sky.sunShadows === undefined || typeof sky.sunShadows === 'boolean', 'ombres du soleil');
+  check(sky.ambient === undefined || number(sky.ambient) && sky.ambient >= 0 && sky.ambient <= 1, 'lumière ambiante');
   if (!partial || sky.theme !== undefined) check(oneOf(sky.theme, ['dusk', 'dawn', 'daylight', 'biolum']), 'ambiance');
   for (const key of ['sunAzimuth', 'sunElevation', 'sunIntensity', 'windStrength', 'fogDensity']) {
     if (!partial || sky[key] !== undefined) check(number(sky[key]), key);
@@ -66,6 +68,7 @@ function validateSky(sky: unknown, partial = false): void {
 function validateGraph(graph: unknown, clones: Set<string>): void {
   check(isObject(graph) && objects(graph.gadgets) && objects(graph.wires), 'graphe');
   const gadgets = new Map<string, GadgetKind>();
+  let lights = 0;
   for (const g of graph.gadgets) {
     check(id(g.id) && gadgetKind(g.kind) && vector(g.position) &&
       oneOf(g.combine, ['overwrite', 'blend', 'modulate']), 'gadget');
@@ -95,6 +98,15 @@ function validateGraph(graph: unknown, clones: Set<string>): void {
       }
       case 'prize': case 'checkpoint':
         check(positive(g.radius), 'rayon');
+        break;
+      case 'light':
+        check(++lights <= MAX_LIGHTS, 'nombre de lumières');
+        check(oneOf(g.type, ['spot', 'point']) && oneOf(g.pattern, ['plain', 'window', 'blinds', 'leaves']) &&
+          hex(g.color) && number(g.intensity) && g.intensity >= 0 && g.intensity <= 6 &&
+          number(g.range) && g.range >= .5 && g.range <= 32 && number(g.yaw) && Math.abs(g.yaw) <= 180 &&
+          number(g.pitch) && Math.abs(g.pitch) <= 90 && number(g.angle) && g.angle >= 10 && g.angle <= 150 &&
+          number(g.softness) && g.softness >= 0 && g.softness <= 1 &&
+          [g.enabled, g.shadows, g.invert].every(v => typeof v === 'boolean'), 'lumière');
         break;
       case 'sound':
         check(oneOf(g.preset, ['chime', 'pad', 'bass', 'jump', 'collect', 'wind', 'water'])
@@ -134,7 +146,11 @@ function validateSculpture(edits: Fields[]): void {
       vector(p.color) && number(p.blend) && p.blend >= 0 && (p.strokeId === undefined || id(p.strokeId)), 'sculpture');
     if (p.fineAxes !== undefined) {
       // Keep local subdivision bounded even for a malformed import.
-      check(p.fineAxes === true && Math.max(...p.scale) <= 18 * Math.max(MIN_SCULPT_AXIS, Math.min(...p.scale)), 'axes fins');
+      check(p.fineAxes === true && Math.max(...p.scale) <= MAX_FINE_ASPECT * Math.max(MIN_SCULPT_AXIS, Math.min(...p.scale)), 'axes fins');
+    }
+    if (p.tipHeight !== undefined) {
+      check(p.fineAxes === true && number(p.tipHeight) && p.tipHeight >= p.scale[1] &&
+        p.tipHeight <= MAX_FINE_ASPECT * Math.max(...p.scale), 'hauteur du pinceau');
     }
     if (p.op === 'sub') continue;
     const range = primitiveExtent({ scale: p.scale, blend: p.blend });
@@ -147,6 +163,21 @@ function validateSculpture(edits: Fields[]): void {
   if (Number.isFinite(min[0])) {
     const bricks = max.reduce((n, v, k) => n * (1 + Math.ceil((v - min[k]) / BRICK_SIZE)), 1);
     check(bricks <= 100000 && bricks * edits.length <= 5000000, 'volume SDF trop grand, réduisez le nombre de formes ou leur étendue');
+  }
+}
+
+function validateDetail(value: unknown, edits: Fields[]): void {
+  if (value === undefined) return;
+  check(objects(value), 'détail local');
+  const anchors = new Set(edits.map(edit => edit.id));
+  for (const stroke of value) {
+    check((stroke.level === 1 || stroke.level === 0 || stroke.level === -1) &&
+      objects(stroke.samples) && stroke.samples.length, 'niveau de détail');
+    for (const mark of stroke.samples) {
+      check(vector(mark.position) && vector(mark.normal) && Math.abs(Math.hypot(...mark.normal) - 1) < .001 &&
+        number(mark.radius) && mark.radius >= .01 && mark.radius <= 2.2 &&
+        id(mark.anchor) && anchors.has(mark.anchor), 'zone de détail');
+    }
   }
 }
 
@@ -166,9 +197,10 @@ export function validateObject(source: unknown): asserts source is ObjectSource 
     id(source.name) && source.name.trim() && positive(source.sculptureDetail) &&
     objects(source.sculptEdits) && objects(source.paintStrokes), 'modèle personnel');
   validateSculpture(source.sculptEdits);
+  validateDetail(source.detailStrokes, source.sculptEdits);
   validatePaint(source.paintStrokes);
   const points = source.paintStrokes.reduce((total, s) => total + (s.samples as unknown[]).length, 0);
-  check(points <= SCENE_SPLATS && (points || source.sculptEdits.some(p => p.op === 'add')), 'contenu du modèle');
+  check(points <= SCENE_SPLAT_LIMIT && (points || source.sculptEdits.some(p => p.op === 'add')), 'contenu du modèle');
 }
 
 function validateClones(scans: Fields[], clones: Fields[], models: unknown): Set<string> {
@@ -181,7 +213,7 @@ function validateClones(scans: Fields[], clones: Fields[], models: unknown): Set
       catalog.add(source.id);
     }
   }
-  const maxEncodedLength = Math.ceil(SCENE_SPLATS * SPLAT_STRIDE * Float32Array.BYTES_PER_ELEMENT / 3) * 4;
+  const maxEncodedLength = Math.ceil(SCENE_SPLAT_LIMIT * SPLAT_STRIDE * Float32Array.BYTES_PER_ELEMENT / 3) * 4;
   for (const scan of scans) {
     check(id(scan.id) && /^scan-[\w-]+$/.test(scan.id) && text(scan.name) && scan.encoding === SCAN_ENCODING, 'scan');
     check(typeof scan.data === 'string' && scan.data.length <= maxEncodedLength, 'taille du scan');
@@ -197,6 +229,7 @@ function validateClones(scans: Fields[], clones: Fields[], models: unknown): Set
       positive(c.scale) && validStretch(c) && number(c.rotationY) && number(c.tintAmount) &&
       (c.rotationX === undefined || number(c.rotationX)) && (c.rotationZ === undefined || number(c.rotationZ)) &&
       (c.decorated === undefined || typeof c.decorated === 'boolean') &&
+      (c.castShadow === undefined || typeof c.castShadow === 'boolean') &&
       hex(c.tintHex) && (c.tag === undefined || text(c.tag)), 'clone');
     placed.add(c.id);
   }
@@ -245,6 +278,7 @@ export function validateScene(value: unknown): asserts value is StoredScene {
   validateSky(value.atmosphere);
   check(objects(sculptEdits) && objects(paintStrokes) && objects(clones) && objects(scans), 'objets');
   validateSculpture(sculptEdits);
+  validateDetail(value.detailStrokes, sculptEdits);
   validatePaint(paintStrokes);
   const placed = validateClones(scans, clones, value.objects);
   validateGroups(value.groups, placed);

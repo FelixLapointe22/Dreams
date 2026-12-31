@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { writePaintSplats } from '../splats/paintSplats.ts';
 import { pickStroke } from '../splats/paintBounds.ts';
 import { compileObject, type CompiledObject } from './objectGeometry.ts';
+import { InstanceMotion } from './instanceMotion.ts';
+import type { LogicGraph } from '../logic/logicTypes.ts';
 import { rotationMatrix, sameRotation } from './instanceRotation.ts';
 import { localScale, sameScale } from './instanceScale.ts';
 import { Field } from '../splats/layout.ts';
@@ -23,6 +25,7 @@ import {
   type PlacedCloneInstance,
   type SplatBufferChunk,
 } from '../types.ts';
+import { STUDIO_FLOOR, FLOOR_HEIGHT, floorDistance, floorHit, floorSplats } from '../catalog/studioFloor.ts';
 import { ELEMENT_CATALOG } from '../catalog/elements.ts';
 
 export { ELEMENT_CATALOG };
@@ -32,6 +35,7 @@ interface CachedBlueprint {
   sdf: SdfSurface | Pick<SdfSurface, 'evaluateDistance'>;
   localSplats: Float32Array;
   baseSplatCount: number;
+  contactRadius?: number;
 }
 
 function splatCountFor(entry: CachedBlueprint, decorated = false): number {
@@ -43,7 +47,6 @@ interface PackedClone {
   offset: number;
   pose: PlacedCloneInstance;
   selected: boolean;
-  muted: boolean;
 }
 
 function matchesPose(previous: PlacedCloneInstance, next: PlacedCloneInstance): boolean {
@@ -64,6 +67,7 @@ export class AssemblySystem {
   private personal = new Map<ElementCatalogId, CompiledObject>();
   private elements: ElementBlueprint[] = ELEMENT_CATALOG;
   private clones: PlacedCloneInstance[] = [];
+  motion?: InstanceMotion;
   private animated = new Map<string, PlacedCloneInstance>();
   private index = new CloneGroups([]);
   private picked = this.index.select([], false);
@@ -74,6 +78,12 @@ export class AssemblySystem {
 
   private prewarmCatalog(): void {
     for (const bp of ELEMENT_CATALOG) {
+      if (bp.id === STUDIO_FLOOR.id) {
+        const localSplats = floorSplats();
+        this.cache.set(bp.id, { blueprint: bp, localSplats, baseSplatCount: localSplats.length / SPLAT_STRIDE,
+          sdf: { evaluateDistance: floorDistance } });
+        continue;
+      }
       const sdf = new SdfEngine();
       // Keep reusable models at their fixed 16 cells per brick, independent of scene detail.
       sdf.setPrimitives(bp.primitives, 0.5);
@@ -92,11 +102,17 @@ export class AssemblySystem {
         offset += c.count * SPLAT_STRIDE;
       }
 
+      // Library picking radii can be smaller than a tall column or arch.
+      let radiusSq = 0;
+      for (let i = 0; i < total * SPLAT_STRIDE; i += SPLAT_STRIDE) {
+        radiusSq = Math.max(radiusSq, merged[i] ** 2 + merged[i + 1] ** 2 + merged[i + 2] ** 2);
+      }
       writePaintSplats(merged, total, size, ornaments, null);
       this.cache.set(bp.id, {
         blueprint: bp,
         sdf: sdf.snapshot(),
         localSplats: merged,
+        contactRadius: Math.sqrt(radiusSq) + .1,
         baseSplatCount: total,
       });
     }
@@ -339,6 +355,22 @@ export class AssemblySystem {
     this.selectClones(units);
   }
 
+  /** No editor colour or ground-mesh substitution enters the saved records. */
+  displayMarks(group: boolean, draft?: PlacedCloneInstance): SplatRange[] {
+    const marks: SplatRange[] = [];
+    if (!group && !this.clones.some(c => c.blueprintId === STUDIO_FLOOR.id)) return marks;
+    let start = 0;
+    for (const c of this.clones) {
+      const count = this.splatCost(c.blueprintId, c.decorated);
+      const muted = group && !this.index.unitOf(c.id);
+      const floor = c.blueprintId === STUDIO_FLOOR.id ?
+        this.animated.get(c.id) ?? (draft?.id === c.id ? draft : c) : undefined;
+      if (count && (muted || floor)) marks.push({ start, count, muted, floor });
+      start += count;
+    }
+    return marks;
+  }
+
   /** A drag needs only the offsets of consecutive selected instances.
    * Rendering and picking continue to share the unmodified model sources. */
   selectedRuns(): SplatRange[] {
@@ -394,11 +426,20 @@ export class AssemblySystem {
   }
 
   /** Keep editor poses intact, even during a preview or a checkpoint respawn. */
-  public setMotionTargets(targets?: ReadonlyMap<string, PlacedCloneInstance>): void {
+  public setMotionTargets(targets?: ReadonlyMap<string, PlacedCloneInstance>, graph?: LogicGraph): void {
     this.animated.clear();
     for (const c of this.clones) {
       if (targets?.has(c.id)) this.animated.set(c.id, structuredClone(c));
     }
+    this.motion = graph ? new InstanceMotion(this.clones, this.animated, graph, c => {
+      const entry = this.cache.get(c.blueprintId);
+      return entry && { count: splatCountFor(entry, c.decorated), data: entry.localSplats };
+    }) : undefined;
+  }
+
+  get movingCasters(): boolean {
+    for (const clone of this.animated.values()) if (clone.castShadow !== false) return true;
+    return false;
   }
 
   /** Move each collider by a fraction of its remaining travel for this physics tick. */
@@ -411,7 +452,7 @@ export class AssemblySystem {
     if (!this.animated.size) return;
     const contact = { id: '' };
     if (feet) {
-      const d = this.evaluateClonesDistance(feet.x, feet.y + 0.21, feet.z, contact);
+      const d = this.contactDistance(feet.x, feet.y + 0.21, feet.z, contact);
       if (d > 0.22 || d >= terrainDistance) contact.id = '';
     }
 
@@ -447,17 +488,25 @@ export class AssemblySystem {
     }
   }
 
+  /** Only the capsule and its normal probes need contact within 30 cm.
+   * Skip the rest of a large scene, including paint-only decorations. */
+  public contactDistance(x: number, y: number, z: number, contact?: { id: string }): number {
+    return this.evaluateClonesDistance(x, y, z, contact, undefined, undefined, .3);
+  }
+
   /** Physics needs a distance along the surface normal. A tracing ray
    * instead advances by the distance travelled in local coordinates. */
   public evaluateClonesDistance(
     wx: number, wy: number, wz: number, contact?: { id: string }, trace?: THREE.Vector3, exclude?: ReadonlySet<string>,
+    contactRange?: number,
   ): number {
-    let bestD = 1e5;
+    let bestD = contactRange ?? 1e5;
     for (let i = 0; i < this.clones.length; i++) {
       const inst = this.animated.get(this.clones[i].id) ?? this.clones[i];
       if (exclude?.has(inst.id)) continue;
       const entry = this.cache.get(inst.blueprintId);
       if (!entry) continue;
+      if (contactRange && entry.sdf instanceof SdfSurface && !entry.blueprint.primitives.length) continue;
 
       const size = localScale(inst, this.size);
       const maxScale = Math.max(size.x, size.y, size.z);
@@ -466,9 +515,11 @@ export class AssemblySystem {
       const dz = wz - inst.position[2];
 
       // Quick bounding sphere cull before entering blueprint SDF
-      const boundR = entry.blueprint.boundingRadius * maxScale + 1.2;
+      const boundR = contactRange ? (entry.contactRadius ?? entry.blueprint.boundingRadius) * maxScale + .1
+        : entry.blueprint.boundingRadius * maxScale + 1.2;
       const distCenterSq = dx * dx + dy * dy + dz * dz;
       if (distCenterSq > (boundR + Math.max(0, bestD)) * (boundR + Math.max(0, bestD))) {
+        if (contactRange) continue;
         const approx = Math.sqrt(distCenterSq) - entry.blueprint.boundingRadius * maxScale;
         if (approx < bestD) bestD = approx;
         continue;
@@ -479,7 +530,9 @@ export class AssemblySystem {
       const lx = (dx * m[0] + dy * m[1] + dz * m[2]) / size.x;
       const ly = (dx * m[4] + dy * m[5] + dz * m[6]) / size.y;
       const lz = (dx * m[8] + dy * m[9] + dz * m[10]) / size.z;
-      const d = entry.sdf.evaluateDistance(lx, ly, lz);
+      const sdf = entry.sdf;
+      const physical = contactRange && sdf instanceof SdfSurface;
+      const d = physical ? sdf.contactDistance(lx, ly, lz) : sdf.evaluateDistance(lx, ly, lz);
       let distance = d * maxScale;
       if (Number.isFinite(d) && (size.x !== size.y || size.x !== size.z)) {
         if (trace) {
@@ -492,10 +545,11 @@ export class AssemblySystem {
           // copy. Transform the local SDF gradient by the inverse transpose.
           const minScale = Math.min(size.x, size.y, size.z);
           if (d >= 0 && d * minScale >= bestD) continue;
-          const h = .001, sdf = entry.sdf;
-          const nx = sdf.evaluateDistance(lx + h, ly, lz) - sdf.evaluateDistance(lx - h, ly, lz);
-          const ny = sdf.evaluateDistance(lx, ly + h, lz) - sdf.evaluateDistance(lx, ly - h, lz);
-          const nz = sdf.evaluateDistance(lx, ly, lz + h) - sdf.evaluateDistance(lx, ly, lz - h);
+          const h = .001;
+          const sample = physical ? sdf.contactDistance : sdf.evaluateDistance;
+          const nx = sample.call(sdf, lx + h, ly, lz) - sample.call(sdf, lx - h, ly, lz);
+          const ny = sample.call(sdf, lx, ly + h, lz) - sample.call(sdf, lx, ly - h, lz);
+          const nz = sample.call(sdf, lx, ly, lz + h) - sample.call(sdf, lx, ly, lz - h);
           const length = Math.hypot(nx / size.x, ny / size.y, nz / size.z);
           distance = d * (length > 0 ? Math.hypot(nx, ny, nz) / length : minScale);
         }
@@ -506,6 +560,37 @@ export class AssemblySystem {
       }
     }
     return bestD;
+  }
+
+  /** The modelling brush can rest on a floor without treating every
+   * placed object as editable clay. Include transformed copies and edges. */
+  floorContact(ray: THREE.Ray, limit: number) {
+    let nearest: PlacedCloneInstance | undefined;
+    for (const base of this.clones) {
+      if (base.blueprintId !== STUDIO_FLOOR.id) continue;
+      const pose = this.animated.get(base.id) ?? base;
+      const inverse = rotationMatrix(pose, this.basis).scale(localScale(pose, this.size)).setPosition(...pose.position).invert();
+      const local = ray.clone().applyMatrix4(inverse);
+      const t = floorHit(local);
+      if (!Number.isFinite(t)) continue;
+      const distance = local.at(t, new THREE.Vector3()).applyMatrix4(inverse.invert()).distanceTo(ray.origin);
+      if (distance < .05 || distance >= limit) continue;
+      nearest = pose;
+      limit = distance;
+    }
+    if (!nearest) return null;
+    const position = ray.at(limit, new THREE.Vector3());
+    const world = rotationMatrix(nearest).scale(localScale(nearest)).setPosition(...nearest.position);
+    const inverse = world.clone().invert();
+    const p = position.clone().applyMatrix4(inverse);
+    const n = Math.abs(p.y) < 1e-6 ? new THREE.Vector3(0, 1, 0)
+      : Math.abs(p.y + FLOOR_HEIGHT) < 1e-6 ? new THREE.Vector3(0, -1, 0) : new THREE.Vector3(p.x, 0, p.z).normalize();
+    n.applyMatrix3(new THREE.Matrix3().getNormalMatrix(world));
+    const scale = 1 / n.length();
+    return { position, normal: n.normalize(), distance: (x: number, y: number, z: number) => {
+      p.set(x, y, z).applyMatrix4(inverse);
+      return floorDistance(p.x, p.y, p.z) * scale;
+    } };
   }
 
   /** Snap logic gadgets to the actual surface of platforms, including scaled/rotated ones. */
@@ -542,6 +627,14 @@ export class AssemblySystem {
       const direction = ray.direction.copy(dir).applyMatrix4(inverse).divide(size);
       const speed = direction.length();
       direction.multiplyScalar(1 / speed);
+      if (inst.blueprintId === STUDIO_FLOOR.id) {
+        const t = floorHit(ray) / speed;
+        if (t >= .05 && t < bestT) {
+          bestT = t;
+          bestClone = base;
+        }
+        continue;
+      }
       const custom = this.personal.get(inst.blueprintId);
       if (entry.sdf instanceof SdfSurface) {
         // A forgiving touch target can overlap an object that is actually
@@ -673,7 +766,9 @@ export class AssemblySystem {
     const emitList = (list: PlacedCloneInstance[], isPreview: boolean) => {
       for (let cIdx = 0; cIdx < list.length; cIdx++) {
         if (cursor >= maxSplats) break;
-        const animated = this.animated.get(list[cIdx].id);
+        // Exports without a retained atlas still bake the exact world pose.
+        const id = list[cIdx].id;
+        const animated = retained && this.motion?.ids.has(id) ? undefined : this.animated.get(id);
         const inst = animated ?? (draft?.id === list[cIdx].id ? draft : list[cIdx]);
         const entry = this.cache.get(inst.blueprintId);
         if (!entry) continue;
@@ -687,18 +782,17 @@ export class AssemblySystem {
 
         const src = entry.localSplats;
         const isSelected = highlight && !isPreview && this.picked.ids.has(inst.id);
-        const muted = highlight && !isPreview && !!this.index.scope && !this.index.unitOf(inst.id);
         if (!isPreview && retained !== undefined) {
           const previous = this.packed[cIdx];
           const offset = cursor - startCursor;
           if (offset + count <= retained.count && previous?.source === entry && previous.offset === offset &&
-              previous.selected === isSelected && previous.muted === muted && matchesPose(previous.pose, inst)) {
+              previous.selected === isSelected && matchesPose(previous.pose, inst)) {
             retained.keep(cursor, count);
             cursor += count;
             continue;
           }
           this.packed[cIdx] = {
-            source: entry, offset, selected: isSelected, muted, pose: { ...inst, position: [...inst.position] },
+            source: entry, offset, selected: isSelected, pose: { ...inst, position: [...inst.position] },
           };
         }
         const m = rotationMatrix(inst, this.basis).scale(localScale(inst, this.size)).elements;
@@ -712,7 +806,7 @@ export class AssemblySystem {
         const tg = tintColor.g;
         const tb = tintColor.b;
 
-        const opacityFactor = isPreview ? 0.62 : muted ? 0.32 : 1.0;
+        const opacityFactor = isPreview ? 0.62 : 1.0;
 
         for (let i = 0; i < count; i++) {
           if (cursor >= maxSplats) return;

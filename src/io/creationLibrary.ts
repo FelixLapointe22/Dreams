@@ -1,4 +1,4 @@
-import type { Genealogy } from '../types';
+import type { GalleryView, Genealogy } from '../types';
 
 export interface CreationEntry {
   id: string;
@@ -7,6 +7,13 @@ export interface CreationEntry {
   updated: number;
   thumbnail: Blob;
   splats: number;
+  view?: GalleryView;
+}
+
+interface SaveOptions {
+  replace?: boolean;
+  previousId?: string;
+  view?: GalleryView;
 }
 
 // An ephemeral WebKit store can accept binary buffers while refusing
@@ -63,9 +70,11 @@ export class CreationLibrary {
       const request = db.transaction('entries').objectStore('entries').getAll();
       request.onsuccess = () => {
         const entries: StoredEntry[] = request.result;
-        if (entries.some(e => !(e.thumbnail instanceof Blob))) this.useBuffers = true;
+        // A missing preview must never make the original project inaccessible.
+        if (entries.some(e => e.thumbnail && !(e.thumbnail instanceof Blob))) this.useBuffers = true;
         resolve(entries.sort((a, b) => b.updated - a.updated).map(entry => ({
-          ...entry, thumbnail: unpack(entry.thumbnail),
+          ...entry, thumbnail: entry.thumbnail instanceof Blob || entry.thumbnail?.bytes instanceof ArrayBuffer
+            ? unpack(entry.thumbnail) : new Blob(),
         })));
       };
       request.onerror = () => reject(request.error);
@@ -101,9 +110,9 @@ export class CreationLibrary {
   }
 
   async save(name: string, { id, author }: Pick<Genealogy, 'id' | 'author'>, splats: number, thumbnail: Blob,
-    file: Blob, replace = false, previousId?: string): Promise<void> {
+    file: Blob, { replace = false, previousId, view }: SaveOptions = {}): Promise<void> {
     const store = (image: StoredFile, project: StoredFile) => this.write((entries, scenes) => {
-      const entry = { id, name, author, updated: Date.now(), thumbnail: image, splats };
+      const entry = { id, name, author, updated: Date.now(), thumbnail: image, splats, view };
       if (previousId && previousId !== id) {
         entries.delete(previousId);
         scenes.delete(previousId);

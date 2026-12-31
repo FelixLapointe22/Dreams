@@ -18,6 +18,7 @@ export function createBrushSettings(): BrushSettings {
     application: 'smear',
     form: createSculptForm(),
     radius: DEFAULT_RADIUS,
+    sculptPressure: 1,
     blend: 0.24,
     profile: 0,
     colorHex: '#d47c4b',

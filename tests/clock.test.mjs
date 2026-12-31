@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { TIDAL_CLOCK } from '../src/catalog/scenes/tidalClock.ts';
+import { SceneProject } from '../src/editor/sceneProject.ts';
+import { geometryCount } from '../src/editor/objectGeometry.ts';
+import { LogicEngine } from '../src/logic/logicEngine.ts';
+import { serializeScene, parseScene } from '../src/io/sceneFile.ts';
+
+test('the playable clock contains a real million, with linked editions, five lights and reversible animation', () => {
+  const project = new SceneProject();
+  const count = () => geometryCount(project.sdf, project.paintStrokes) + project.assembly.totalSplatCost();
+  project.load(TIDAL_CLOCK);
+  assert.equal(count(), 1_000_000);
+  const graph = TIDAL_CLOCK.logic;
+  const saved = serializeScene(project.document({ graph, selectedId: null }));
+  const scene = parseScene(saved);
+  assert.equal(scene.scans.length, 0);
+  assert.equal(scene.objects.length, 9);
+  assert.equal(scene.clones.length, 171);
+  assert.equal(scene.groups.length, 9);
+  assert.equal(scene.logic.gadgets.filter(g => g.kind === 'light').length, 5);
+  assert.equal(scene.logic.gadgets.filter(g => g.kind === 'light' && g.shadows).length, 2);
+  const engine = new LogicEngine(scene.logic, scene.clones, scene.atmosphere);
+  const initial = scene.clones.find(c => c.id === 'minutes');
+  const lantern = scene.clones.find(c => c.id === 'lampion-0');
+  for (let i = 0; i < 147; i++) engine.stepLogic(scene.spawnPoint);
+  assert.equal(engine.targets.size, 18);
+  const { assembly } = project;
+  assembly.setMotionTargets(engine.targets, scene.logic);
+  assembly.advanceMotion(engine.targets, 1);
+  assembly.motion.update();
+  assert.equal(assembly.motion.ids.size, 18);
+  assert.ok(assembly.motion.ids.has(initial.id));
+  assert.ok(assembly.motion.ids.has(lantern.id));
+  const slots = assembly.motion.runs.filter(r => r.slot).map(r => r.slot);
+  assert.equal(new Set(slots).size, 18);
+  assert.equal(Math.max(...slots), 18);
+  const n = assembly.totalSplatCost();
+  let retained = 0;
+  // A fully retained animated frame needs no writable geometry buffer.
+  const emitted = assembly.writeCloneSplatsToBuffer(new Float32Array(0), 0, n, null, true, false,
+    { count: n, keep: (start, count) => { assert.equal(start, retained); retained += count; } });
+  assert.equal(emitted, n);
+  assert.equal(retained, n);
+  assembly.setMotionTargets();
+  assert.equal(serializeScene(project.document({ graph, selectedId: null })), saved);
+  assert.notEqual(engine.targets.get(initial.id).rotationZ, initial.rotationZ);
+  assert.notDeepEqual(engine.targets.get(lantern.id).position, lantern.position);
+  assert.equal(engine.value('coeur'), 0);
+  assert.equal(engine.value('aube') + engine.value('crepuscule'), 1);
+  for (const g of scene.logic.gadgets) if (g.kind === 'prize') engine.stepLogic(g.position);
+  assert.equal(engine.collected.size, 3);
+  assert.equal(engine.value('coeur'), 1);
+  assert.equal(serializeScene(scene), saved);
+  project.load(scene);
+  assert.equal(count(), 1_000_000);
+});

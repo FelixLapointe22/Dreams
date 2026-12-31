@@ -8,7 +8,7 @@ import { localScale } from '../src/editor/instanceScale.ts';
 import { parseScene, serializeScene } from '../src/io/sceneFile.ts';
 import { ORB_GARDEN } from '../src/catalog/scenes/orbGarden.ts';
 import { HybridSplatRenderer } from '../src/splats/splatRenderer.ts';
-import { Field, PREVIEW_FLAG, SPLAT_STRIDE } from '../src/splats/layout.ts';
+import { Field, INDEX_MASK, PREVIEW_FLAG, SPLAT_STRIDE } from '../src/splats/layout.ts';
 
 function setup() {
   const scene = new SceneProject();
@@ -289,9 +289,9 @@ test('a collective GPU preview orders selected splats by their transformed depth
   const moved = [];
   let depth = -Infinity;
   for (const index of indices.array.subarray(0, mesh.geometry.instanceCount)) {
-    const offset = (index & ~PREVIEW_FLAG) * SPLAT_STRIDE;
+    const offset = (index & INDEX_MASK) * SPLAT_STRIDE;
     p.fromArray(data, offset);
-    if (index & PREVIEW_FLAG) {
+    if ((index & PREVIEW_FLAG) === PREVIEW_FLAG) {
       p.applyMatrix3(linear).add(delta);
       moved.push(offset);
     }

@@ -1,16 +1,16 @@
 import { MathUtils, Plane, Vector3, type Quaternion, type Ray } from 'three';
-import type { GridStep, PaintStroke, PlacedCloneInstance } from '../../types.ts';
+import type { BrushSettings, DetailStroke, GridStep, PaintStroke, PlacedCloneInstance } from '../../types.ts';
 import type { SdfSurface } from '../../sdf/surface.ts';
 import type { SceneProject } from '../sceneProject.ts';
 import type { ClonePreview } from '../../splats/splatRanges.ts';
-import { coatDab, effectsDab, newPaintStroke, paintDab, sculptDab } from './brushDabs.ts';
-import { effectiveRadius, symmetryTransforms, type BrushPoint } from './brushGeometry.ts';
+import { coatDab, deepenDab, effectsDab, newPaintStroke, paintDab, sculptDab } from './brushDabs.ts';
+import { brushOrientation, effectiveRadius, sculptRadius, symmetryTransforms, type BrushPoint } from './brushGeometry.ts';
 import { ColorMixer } from './colorMixer.ts';
 import { SculptPath } from './sculptPath.ts';
 import { SelectionMove, type MovePlane } from './selectionMove.ts';
 
 type BrushGesture =
-  | { kind: 'sculpt'; color: [number, number, number]; surface: SdfSurface; strokeId: string; path?: SculptPath }
+  | { kind: 'sculpt'; color: [number, number, number]; surface: SdfSurface; strokeId: string; path?: SculptPath; tip?: ReturnType<typeof sculptDab> }
   | { kind: 'paint'; stroke: PaintStroke; limit: number }
   | { kind: 'coat' | 'effects' };
 
@@ -29,14 +29,15 @@ interface Move {
   dragged: boolean;
   translation?: ClonePreview;
 }
-type Gesture = BrushGesture | Placement | Move;
+type Gesture = BrushGesture | Placement | Move | { kind: 'detail'; stroke: DetailStroke };
 
 function copyPoint(point: BrushPoint): BrushPoint {
-  return { position: point.position.clone(), normal: point.normal.clone(), snapStep: point.snapStep };
+  return { position: point.position.clone(), normal: point.normal.clone(), onSurface: point.onSurface, snapStep: point.snapStep };
 }
 
-function spacing(kind: BrushGesture['kind'], radius: number, pressure: number): number {
-  const width = effectiveRadius(kind, radius, pressure);
+function spacing(kind: BrushGesture['kind'], brush: BrushSettings, pressure: number, onSurface: boolean): number {
+  const { radius } = brush;
+  const width = kind === 'sculpt' ? sculptRadius(brush, pressure, onSurface) : effectiveRadius(kind, radius, pressure);
   switch (kind) {
     case 'sculpt': return Math.min(width * .75, Math.max(.06, radius * .34));
     case 'paint': return Math.min(width * .75, Math.max(.025, radius * .17));
@@ -81,8 +82,9 @@ export class StrokeTool {
     const g = this.placement;
     if (!g) return null;
     if (g.kind === 'imprint') return g.point;
-    return { position: g.end, normal: new Vector3(0, 1, 0), snapStep: g.snapStep };
+    return { position: g.end, normal: new Vector3(0, 1, 0), onSurface: false, snapStep: g.snapStep };
   }
+  get detailStroke() { return this.gesture?.kind === 'detail' ? this.gesture.stroke : undefined; }
   get paintPreview() { return this.gesture?.kind === 'paint' ? this.gesture.stroke : null; }
   get clonePreview() { return this.gesture?.kind === 'stamp' ? this.gesture.preview : null; }
 
@@ -141,6 +143,11 @@ export class StrokeTool {
       return 'edit';
     }
 
+    if (mode === 'sculpt' && brush.detailLevel !== undefined) {
+      this.gesture = { kind: 'detail', stroke: { level: brush.detailLevel, samples: [] } };
+      this.addDetail(this.gesture.stroke, point);
+      return 'edit';
+    }
     if (mode === 'paint' && remaining < symmetryTransforms(this.project.guides, point.position).length) return 'overBudget';
     if (mode === 'sculpt' && brush.op === 'add' && !remaining) return 'overBudget';
     if (mode === 'sculpt' && brush.application === 'stamp') {
@@ -229,7 +236,10 @@ export class StrokeTool {
   /** No tangent or coloured samples are carried across a gap in the surface. */
   breakRibbon(): void {
     const g = this.gesture;
-    if (g?.kind === 'sculpt') g.path?.break(this.deposit);
+    if (g?.kind === 'sculpt') {
+      g.path?.break(this.deposit);
+      g.tip = undefined;
+    }
     if (g?.kind !== 'paint' || !g.stroke.samples.length) return;
     const strokeId = g.stroke.strokeId ?? g.stroke.id;
     g.stroke.strokeId = strokeId;
@@ -262,11 +272,30 @@ export class StrokeTool {
     return picked;
   }
 
+  private addDetail(stroke: DetailStroke, point: BrushPoint): void {
+    if (!point.onSurface || point.onClone) return;
+    const { brush, guides, sdf } = this.project;
+    const { radius } = brush;
+    if (stroke.samples.length && this.last.distanceToSquared(point.position) < (radius * .28) ** 2) return;
+    const orientation = brushOrientation('paint', true, point.normal);
+    for (const { position, quaternion } of symmetryTransforms(guides, point.position, orientation)) {
+      const anchor = sdf.primitiveAt(position, Math.min(.05, radius * .5))?.id;
+      if (!anchor) continue;
+      const normal = new Vector3(0, 0, 1).applyQuaternion(quaternion).normalize().toArray();
+      stroke.samples.push({ position: position.toArray(), normal, radius, anchor });
+    }
+    this.last.copy(point.position);
+  }
+
   /** True means the renderer needs to refresh static geometry. */
   move(point: BrushPoint, pressure: number, endpoint = false): boolean {
     const gesture = this.gesture;
     if (!gesture) return false;
     const { brush } = this.project;
+    if (gesture.kind === 'detail') {
+      this.addDetail(gesture.stroke, point);
+      return false;
+    }
     if (gesture.kind === 'move') return this.moveClones(gesture, point.position);
     if (gesture.kind === 'stamp') {
       gesture.end = point.position.clone();
@@ -280,17 +309,26 @@ export class StrokeTool {
       return this.edited;
     }
     if (gesture.kind === 'paint' && !gesture.stroke.samples.length) this.last.copy(point.position);
-    else if (point.position.distanceTo(this.last) < (endpoint ? 1e-7 : spacing(gesture.kind, brush.radius, pressure))) return false;
+    else if (point.position.distanceTo(this.last) < (endpoint ? 1e-7 : spacing(gesture.kind, brush, pressure, point.onSurface))) return false;
     const changed = this.dab(gesture, point, pressure);
     if (changed) this.edited = true;
     this.last.copy(point.position);
     return changed;
   }
 
+  /** Pressure can change without a new pointer coordinate, including
+   * while the other hand moves the palette slider. */
+  press(pressure: number): void {
+    const g = this.gesture;
+    if (g?.kind !== 'sculpt') return;
+    if (g.path && !g.path.press(pressure)) return;
+    if (g.tip) g.tip = deepenDab(this.project, g.tip, pressure);
+  }
+
   private readonly deposit = (point: BrushPoint, pressure: number, frame?: Quaternion): void => {
     const g = this.gesture;
     if (g?.kind !== 'sculpt') return;
-    sculptDab(this.project, point, pressure, this.project.brush.mixerSpin ? this.mixer.sample() : g.color, g.strokeId, frame);
+    g.tip = sculptDab(this.project, point, pressure, this.project.brush.mixerSpin ? this.mixer.sample() : g.color, g.strokeId, frame);
     this.edited = true;
   };
 

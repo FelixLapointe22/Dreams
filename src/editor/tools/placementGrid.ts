@@ -56,7 +56,7 @@ export function supportAt(
     const correction = distance(position.x, position.y, position.z) / incidence;
     if (Math.abs(correction) < .08) position.addScaledVector(ray.direction, correction);
   }
-  return { position, normal, distance, clone: !!point };
+  return { position, normal, onSurface: true, distance, clone: !!point };
 }
 
 /** Use a stable tangent for each neighbourhood. Rebuilding it at the exact

@@ -59,6 +59,7 @@ export function editorShortcut(editor: DreamsEditorController, event: KeyboardEv
   }
   if (code === 'Escape') {
     if (editor.pendingPlacement) editor.resolvePlacement(false);
+    else if (brush.detailLevel !== undefined) editor.setDetailBrush();
     else if (editor.objects.selection) editor.objects.cancelSelection();
     else if (editor.objects.draft) document.getElementById('cancel-object-btn')?.click();
     else if (brush.mode === 'assembly' && brush.assembly.subTool === 'select' && editor.assembly.selection.multiple) {
@@ -116,6 +117,10 @@ export function editorShortcut(editor: DreamsEditorController, event: KeyboardEv
     event.preventDefault();
     if (!event.repeat) editor.toggleApplication();
   } else if (key === 'x') {
+    if (brush.detailLevel !== undefined) {
+      if (!event.repeat) editor.setDetailBrush(brush.detailLevel === 1 ? -1 : 1);
+      return;
+    }
     brush.op = brush.op === 'add' ? 'sub' : 'add';
     editor.rebuildGhostMeshes();
     editor.refreshUi();

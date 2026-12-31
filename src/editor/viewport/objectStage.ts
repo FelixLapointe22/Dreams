@@ -25,7 +25,7 @@ function softSpot(): THREE.CanvasTexture {
 export class ObjectStage extends THREE.Group {
   private readonly pedestal = new THREE.Group();
   private readonly backdrop = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({
-    map: softSpot(), vertexColors: true, transparent: true, opacity: .049, depthWrite: false,
+    map: softSpot(), vertexColors: true, transparent: true, opacity: .105, depthWrite: false,
   }));
   private readonly corners = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({
     color: 0xfff5c2, transparent: true, depthTest: false, depthWrite: false,
@@ -94,6 +94,12 @@ export class ObjectStage extends THREE.Group {
       colors.push(...s.color);
     }
     assembly.sampleBackdrop(scenery, stride, i, vertices, colors);
+    for (let j = 0; j < colors.length; j += 3) {
+      const grey = .2126 * colors[j] + .7152 * colors[j + 1] + .0722 * colors[j + 2];
+      colors[j] = .08 * colors[j] + .81 * grey;
+      colors[j + 1] = .08 * colors[j + 1] + .88 * grey;
+      colors[j + 2] = .08 * colors[j + 2] + .98 * grey;
+    }
     const mesh = this.backdrop;
     mesh.geometry.dispose();
     mesh.geometry = new THREE.BufferGeometry();
@@ -112,7 +118,7 @@ export class ObjectStage extends THREE.Group {
 
   setBackdrop(level: GuideSettings['backdrop']): void {
     this.backdrop.visible = level !== 'hidden' && this.hasBackdrop;
-    this.backdrop.material.opacity = level === 'visible' ? .3 : .049;
+    this.backdrop.material.opacity = level === 'visible' ? .3 : .105;
   }
 
   setRadius(radius: number): void { this.pedestal.scale.set(radius, 1, radius); }

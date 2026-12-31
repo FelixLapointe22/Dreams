@@ -1,7 +1,7 @@
 import { MathUtils } from 'three';
 import { validateObject } from '../io/sceneSchema.ts';
 import { SdfEngine } from '../sdf/sdfEngine.ts';
-import { SCENE_SPLATS, type ObjectId, type ObjectSource, type PlacedCloneInstance, type Point3 } from '../types.ts';
+import { SCENE_SPLAT_LIMIT, type ObjectId, type ObjectSource, type PlacedCloneInstance, type Point3 } from '../types.ts';
 import type { AssemblySystem } from './assemblySystem.ts';
 import { compileObject, geometryCount } from './objectGeometry.ts';
 import { bottomCenter, relativeTo, type ObjectParts, type PartSelection } from './objectParts.ts';
@@ -43,7 +43,7 @@ export function createDraft(assembly: AssemblySystem, scene: SdfEngine, detail: 
     return {
       kind: 'library', position: [0, 0, 0], targets, original,
       name: original.name, detail: original.sculptureDetail,
-      sculptEdits: original.sculptEdits, paintStrokes: original.paintStrokes,
+      sculptEdits: original.sculptEdits, paintStrokes: original.paintStrokes, detailStrokes: original.detailStrokes,
     };
   }
   if (request.kind === 'group') {
@@ -51,7 +51,7 @@ export function createDraft(assembly: AssemblySystem, scene: SdfEngine, detail: 
     const position = bottomCenter(parts);
     const remainder = request.selection.contents(false);
     const surface = remainder.sculptEdits.length === scene.getPrimitives().length ? scene : new SdfEngine();
-    if (surface !== scene) surface.setPrimitives(remainder.sculptEdits, detail);
+    if (surface !== scene) surface.setPrimitives(remainder.sculptEdits, detail, remainder.detailStrokes);
     return {
       ...empty, kind: 'group', position, ...relativeTo(parts, position),
       remainder: { ...remainder, surface },
@@ -70,6 +70,7 @@ export function createDraft(assembly: AssemblySystem, scene: SdfEngine, detail: 
     kind: shared ? 'all' : 'one', name: blueprint.name.slice(0, 60 - suffix.length) + suffix,
     position: clone.position, targets, original,
     detail: original?.sculptureDetail ?? detail,
+    detailStrokes: original?.detailStrokes,
     sculptEdits: original?.sculptEdits ?? blueprint.primitives,
     paintStrokes: original?.paintStrokes ?? (clone.decorated ? blueprint.ornaments ?? [] : []),
   };
@@ -94,7 +95,8 @@ export function prepareObject(
   paintStrokes: ObjectParts['paintStrokes'], detail: number, variant = false,
 ) {
   if (sdf.pending) throw new Error('La sculpture est encore en cours de calcul.');
-  const parts = { sculptEdits: sdf.getPrimitives(), paintStrokes };
+  const parts = { sculptEdits: sdf.getPrimitives(), paintStrokes,
+    ...(sdf.detailStrokes.length ? { detailStrokes: sdf.detailStrokes } : {}) };
   const name = draft.name.trim();
   if (!name) throw new Error('Donnez un nom à votre objet.');
   const source: ObjectSource = {
@@ -127,8 +129,8 @@ export function prepareObject(
   const strokes = remaining?.paintStrokes ?? world.paintStrokes;
   const total = clones.reduce((n, c) => n + (c.blueprintId === source.id ? compiled.baseSplatCount
     : assembly.splatCost(c.blueprintId, c.decorated)), geometryCount(surface, strokes));
-  if (total > SCENE_SPLATS) {
-    const excess = (total - SCENE_SPLATS).toLocaleString('fr-FR');
+  if (total > SCENE_SPLAT_LIMIT) {
+    const excess = (total - SCENE_SPLAT_LIMIT).toLocaleString('fr-FR');
     throw new Error('La scène dépasserait sa capacité de ' + excess + ' splats. Réduisez la précision de l’objet.');
   }
   const objects = [...assembly.objects.filter(model => model !== previous), source];
