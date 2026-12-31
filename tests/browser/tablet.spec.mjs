@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { download, exportProject } from './project.mjs';
+import { observeView, view, viewReady } from './view.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 test.afterEach(async ({ page }) => expect((await page.pageErrors()).map(e => e.message)).toEqual([]));
@@ -17,30 +18,6 @@ async function penPanel(page) {
   if (!await page.locator('#camera-settings').evaluate(el => el.open)) {
     await tap(page, '#camera-settings summary');
   }
-}
-
-// Observe the actual scene view submitted to WebGL, without publishing
-// the editor or its internal camera to the application window.
-async function observeView(page) {
-  await page.addInitScript(() => {
-    const proto = WebGL2RenderingContext.prototype;
-    const { getUniformLocation, uniformMatrix4fv } = proto;
-    const view = new WeakSet();
-    proto.getUniformLocation = function (program, name) {
-      const location = getUniformLocation.call(this, program, name);
-      if (location && name === 'viewMatrix') view.add(location);
-      return location;
-    };
-    proto.uniformMatrix4fv = function (location, transpose, data, ...rest) {
-      if (view.has(location)) window.lastView = Array.from(data).map(n => Math.round(n * 10000));
-      return uniformMatrix4fv.call(this, location, transpose, data, ...rest);
-    };
-  });
-}
-const view = page => page.evaluate(() => window.lastView);
-async function viewReady(page) {
-  await expect.poll(() => view(page)).toHaveLength(16);
-  return view(page);
 }
 
 test('local gallery restores the saved camera, while recenter returns to the default view', async ({ page }) => {

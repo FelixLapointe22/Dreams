@@ -1,20 +1,10 @@
 import { test, expect } from '@playwright/test';
 import { exportProject } from './project.mjs';
+import { observeView, view, viewReady } from './view.mjs';
 
 test.beforeEach(async ({ page }) => {
+  await observeView(page, 1000);
   await page.addInitScript(() => {
-    const proto = WebGL2RenderingContext.prototype;
-    const { getUniformLocation, uniformMatrix4fv } = proto;
-    const view = new WeakSet();
-    proto.getUniformLocation = function (program, name) {
-      const location = getUniformLocation.call(this, program, name);
-      if (location && name === 'viewMatrix') view.add(location);
-      return location;
-    };
-    proto.uniformMatrix4fv = function (location, transpose, data, ...rest) {
-      if (view.has(location)) window.lastView = Array.from(data).map(n => Math.round(n * 1000) + 0);
-      return uniformMatrix4fv.call(this, location, transpose, data, ...rest);
-    };
     window.pad = {
       index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
       buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
@@ -25,11 +15,10 @@ test.beforeEach(async ({ page }) => {
   await page.locator('[data-scene="jardin-des-orbes"] .open-card').click();
   await expect(page.locator('#files-dialog')).toBeHidden();
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
-  await expect.poll(() => view(page)).toHaveLength(16);
+  await viewReady(page);
 });
 test.afterEach(async ({ page }) => expect(await page.pageErrors()).toEqual([]));
 
-const view = page => page.evaluate(() => window.lastView);
 const axes = (page, ...values) => page.evaluate(next => { window.pad.axes = next; }, values);
 const button = (page, index, value) => page.evaluate(([i, n]) => {
   window.pad.buttons[i] = { pressed: n > 0, value: n };
