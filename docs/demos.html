@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas des démos · SplatShaper</title>
+<style>
+  * { box-sizing: border-box }
+  :root { color-scheme: light; --ink: #142f39; --muted: #48646c; --paper: #faf8f2; --edge: #cbd3d1; --green: #006a65 }
+  body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.45 system-ui, sans-serif }
+  main { max-width: 1550px; padding: 0 clamp(18px,4vw,72px) 35px; margin: auto }
+  header, .row, .tools { display: flex; align-items: center; justify-content: space-between; gap: 14px }
+  header { border-bottom: 1px solid var(--edge); padding: 24px 0 16px }
+  a { color: var(--green); text-underline-offset: 4px; font-weight: 600 }
+  button { border: 0; font: inherit; color: inherit; background: transparent; cursor: pointer; padding: 0 }
+  :focus-visible { outline: 3px solid #dd671c; outline-offset: 4px }
+  header strong, .count { font-size: .77rem; letter-spacing: .12em; font-weight: 750 }
+  header strong { text-transform: uppercase }
+  header strong, .count { color: var(--green) }
+  header a, article a { font-size: .88rem }
+  h1, h2, p { margin: 0 }
+  h1, h2 { font-family: Georgia, serif; line-height: 1.1; letter-spacing: -.035em; font-weight: 500 }
+  h1 { font-size: clamp(2rem,3.6vw,3.5rem); margin: 0 0 5px }
+  h2 { font-size: clamp(1.45rem,2.15vw,2.15rem) }
+  .tools { padding: 25px 0; flex-wrap: wrap }
+  .modes { display: flex; flex-wrap: wrap; gap: 4px; border-radius: 16px; background: #e8eeea; padding: 5px }
+  .modes button { min-height: 40px; font-size: .92rem; font-weight: 600; padding: 7px 13px; border-radius: 12px }
+  .modes button:hover { background: #d8e3df }
+  .modes [aria-pressed="true"], .modes [aria-pressed="true"]:hover { color: white; background: var(--ink) }
+  #gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 32px 28px }
+  article { min-width: 0; border-bottom: 1px solid var(--edge); padding-bottom: 22px }
+  .picture { position: relative; display: block; width: 100%; overflow: hidden; border-radius: 12px; outline-offset: 5px }
+  .picture img { display: block; width: 100%; height: auto }
+  .picture img[src$="profil.svg"] { aspect-ratio: 1400/928; object-fit: contain; background: #f2f0e9 }
+  .picture:has(img[src$=".svg"])::after { display: none }
+  .picture::after { content: "⤢"; font: 24px/38px system-ui; color: white; background: #0c2e3cba; position: absolute; right: 12px; bottom: 12px; width: 38px; border-radius: 50% }
+  .picture:hover::after { background: var(--green) }
+  article .row { margin: 14px 0 7px; flex-wrap: wrap }
+  p { color: var(--muted) }
+  article p { max-width: 62ch; margin-top: 7px }
+  footer { padding-top: 20px; font-size: .9rem; color: var(--muted) }
+  body:has(dialog[open]) { overflow: hidden }
+  dialog { padding: 0; border: 0; color: var(--ink); background: var(--paper); width: 100vw; max-width: none; height: 100dvh; max-height: none }
+  dialog[open] { display: flex; flex-direction: column }
+  dialog .row { padding: 12px clamp(14px,3vw,50px); flex-wrap: wrap }
+  #frame { flex: 1; min-height: 0; overflow: auto; background: #102933; padding: 10px; display: flex }
+  #frame img { width: 100%; height: 100%; object-fit: contain; margin: auto; cursor: zoom-in }
+  #frame.large img { flex-shrink: 0; min-width: 1024px; width: 145%; height: auto; cursor: zoom-out }
+  #actions { display: flex; gap: 8px }
+  #actions button { padding: 8px 14px; border-radius: 9px; border: 1px solid #b6c8c5; font-weight: 650 }
+  #actions button:hover { background: #e1eae7 }
+  #close { background: var(--ink); color: white }
+  #actions #close:hover { background: var(--green) }
+  #caption { font-size: .95rem; max-width: 68ch }
+  @media (max-width: 750px) {
+    header { padding: 16px 0 12px }
+    #gallery { grid-template-columns: 1fr }
+    .tools { padding: 20px 0 15px }
+    .modes { width: 100%; display: grid; grid-template-columns: repeat(3,1fr) }
+    .modes button { padding: 5px; font-size: .83rem }
+    dialog .row { gap: 8px; padding: 10px 12px }
+    #actions { width: 100%; justify-content: space-between }
+    #actions button { font-size: .9rem; padding: 8px 12px }
+    #caption { font-size: .84rem }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header><strong>SplatShaper</strong><a href="demos.md">Dossier de production ↗</a></header>
+  <div class="tools">
+    <div><h1>Atlas des démos</h1><p>Choisis une vue ou clique sur une scène pour l’agrandir.</p></div>
+    <div class="modes" role="group" aria-label="Vue des quatre scènes"></div>
+  </div>
+  <section id="gallery" aria-label="Les quatre scènes"></section>
+  <noscript>Les quatre plans sont accessibles dans le <a href="demos.md">dossier de production</a>.</noscript>
+  <footer>Études de décor pour SplatShaper · Illustrations réalisées avec ImageGen · Les cotes des plans et des profils sont en mètres.</footer>
+</main>
+<dialog aria-labelledby="name">
+  <div class="row">
+    <h2 id="name" aria-live="polite"></h2>
+    <div id="actions">
+      <button id="back" aria-label="Scène précédente">←</button>
+      <button id="next" aria-label="Scène suivante">→</button>
+      <button id="zoom" aria-pressed="false">Agrandir</button>
+      <button id="close" autofocus>Fermer</button>
+    </div>
+  </div>
+  <div id="frame"><img alt=""></div>
+  <div class="row">
+    <div class="modes" role="group" aria-label="Vue de la scène"></div>
+    <p id="caption" aria-live="polite"></p>
+  </div>
+</dialog>
+<script>
+  const modes = [
+    ['Ensemble', 'ensemble.png'], ['Plan au sol', 'plan.svg'], ['Profil', 'profil.svg'],
+    ['Parcours', 'parcours.png'], ['Cadrage', 'vue.png'], ['Objets', 'objets.png']
+  ]
+  const scenes = [
+    ['foret-des-veilleuses', 'La forêt des veilleuses', '24 × 32 m', [
+      'Traverse la souche creuse, suis les lueurs jusqu’à l’étang et rentre par les deux ponts.',
+      'Le sentier en S passe sous trois chapeaux. La pépinière est à l’est, le retour longe la rive ouest.',
+      'L’arche laisse 3,62 m de passage. Les lamelles montent à 3,20 m au centre des chapeaux.',
+      'De haut en bas, la pépinière, la dalle de lune et le pont du retour.',
+      'Depuis le chemin, les lamelles éclairent le prochain virage.',
+      'Les lamelles, les copies du chapeau, les pierres et les fougères composent le sentier.'
+    ]],
+    ['moulin-des-nuages', 'Le moulin des nuages', '20 × 32 m', [
+      'Saute d’île en île, gagne la terrasse dans les blés et embarque sur le bac à farine.',
+      'Cinq sauts à l’aller. À l’est, deux passerelles relient les quais de la ligne de fret aux îles principales.',
+      'B monte de 60 cm en deux secondes. C franchit 3,80 m en trois secondes.',
+      'De haut en bas, le hangar, le chemin de la longue-vue et le pont du bac au retour.',
+      'Au bout de la piste, les ailes vermillon donnent le cap par-dessus les nuages.',
+      'La tour, le rotor, la plateforme de bois et les îlots forment les pièces principales.'
+    ]],
+    ['sommet-framboise', 'Le sommet framboise', '22 × 24 m', [
+      'Grimpe sur les sucres, prends la cuillère pour atteindre les corniches et redescends par la serviette.',
+      'Les trois orbes sont au centre de la table. L’ourlet rejoint le sommet par l’arrière de la bougie.',
+      'Le bol s’élève de 1,55 m. Les appuis mènent ensuite au glaçage à 3,25 m.',
+      'De haut en bas, les marches de sucre, la corniche au coulis et le premier pli de la serviette.',
+      'Depuis le bol, la tasse donne l’échelle de la part. La flamme indique que les trois orbes sont réunis.',
+      'La vue éclatée sépare la crème, le coulis, les génoises et les garnitures.'
+    ]],
+    ['grand-hublot', 'Le grand hublot', '34 × 30 m', [
+      'Explore les deux ailes de la station, puis rétablis le courant devant la baie pour voir passer la baleine.',
+      'Rejoins la console depuis le sas ou les deux galeries. Le trait bleu indique la trajectoire dans l’eau.',
+      'À six secondes, le volet est levé. La caméra voit le dos et le ventre à travers les 5,60 m de la baie.',
+      'De haut en bas, le volet fermé, les méduses du laboratoire et la cloche de plongée.',
+      'Au milieu de sa traversée, la baleine est cadrée par la couronne de bronze.',
+      'La baleine, l’anneau, le volet et la console sont préparés séparément.'
+    ]]
+  ]
+  const $ = selector => document.querySelector(selector)
+  const dialog = $('dialog')
+  const frame = $('#frame')
+  let view = 0, current = 0
+  const url = i => scenes[i][0] + '/images/' + modes[view][1]
+  const describe = i => scenes[i][3][view]
+
+  function setZoom(on) {
+    frame.classList.toggle('large',on)
+    $('#zoom').setAttribute('aria-pressed',on)
+    $('#zoom').textContent = on ? 'Ajuster' : 'Agrandir'
+    frame.scrollTo(0,0)
+  }
+  function refresh() {
+    for (const group of document.querySelectorAll('.modes')) {
+      Array.from(group.children).forEach((button,i) => button.setAttribute('aria-pressed',i === view))
+    }
+    document.querySelectorAll('article').forEach((card,i) => {
+      card.querySelector('img').src = url(i)
+      card.querySelector('img').alt = card.querySelector('p').textContent = describe(i)
+      card.querySelector('button').setAttribute('aria-label','Agrandir · ' + scenes[i][1] + ' · ' + modes[view][0])
+    })
+    if (dialog.open) show(current)
+  }
+  function show(i) {
+    current = (i + scenes.length) % scenes.length
+    $('#name').textContent = scenes[current][1]
+    $('#frame img').src = url(current)
+    $('#frame img').alt = $('#caption').textContent = describe(current)
+    if (!dialog.open) dialog.showModal()
+    setZoom(false)
+  }
+  for (const group of document.querySelectorAll('.modes')) {
+    modes.forEach(([title],i) => {
+      const button = document.createElement('button')
+      button.textContent = title
+      button.onclick = () => { view = i; refresh() }
+      group.append(button)
+    })
+  }
+  scenes.forEach(([folder,title,size],i) => {
+    const card = document.createElement('article')
+    card.innerHTML = '<button class="picture" aria-haspopup="dialog"><img alt=""></button>' +
+      '<div class="row"><span class="count">0' + (i+1) + ' · ' + size + '</span>' +
+      '<a href="' + folder + '/README.md">Plan détaillé ↗</a></div><h2>' + title + '</h2><p></p>'
+    card.querySelector('button').onclick = () => show(i)
+    $('#gallery').append(card)
+  })
+  $('#back').onclick = () => show(current - 1)
+  $('#next').onclick = () => show(current + 1)
+  $('#zoom').onclick = $('#frame img').onclick = () => setZoom(!frame.classList.contains('large'))
+  $('#close').onclick = () => dialog.close()
+  dialog.onkeydown = e => {
+    if (e.key === 'ArrowLeft') show(current - 1)
+    if (e.key === 'ArrowRight') show(current + 1)
+  }
+  refresh()
+</script>
+</body>
+</html>
