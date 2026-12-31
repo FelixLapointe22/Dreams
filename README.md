@@ -26,6 +26,14 @@ Dans la **Galerie**, ouvrez **La pyramide du Soleil**. Touchez **Jouer** ou appu
 
 Revenez à l’édition avec **Éditer** ou **Tab**, puis choisissez **Logique** et **Tester**. En profil **Tablette**, posez la pointe pour placer la sonde qui simule le personnage. Levez le Pencil et tournez la caméra au doigt en **Naviguer**. La sonde reste sur sa cible. En **Créer**, le doigt place aussi la sonde. À la souris, survolez le décor. Touchez à nouveau **Logique** pour consulter les signaux. **Arrêter** met fin au test.
 
+## La pyramide au couchant
+
+La Galerie propose une seconde démo, **La pyramide au couchant**, d’environ 2,5 millions de points. Une allée polie longe deux bassins miroirs jusqu’à une pyramide à trois étages de jardins, entre des sphinx, des colosses et des cascades. Le pyramidion flotte au sommet entre deux anneaux gravés. La porte et la salle du pharaon s’explorent comme dans la première scène.
+
+Elle réunit les finitions récentes du studio : patines et arêtes, trait peigné, recettes de touche, retouches propres à une copie, reflets, lumière indirecte, ombres douces et de contact, lampes liées aux flammes, brume éclairée, profondeur de champ, étalonnage et halo. Ses huit plans se parcourent dans **Caméra et gestes → Plans**.
+
+Cette scène vise l’image avant la vitesse. Elle demande bien plus de mémoire et de calcul que **La pyramide du Soleil** et n’a pas encore été mesurée sur un iPad.
+
 ## Placer le personnage et explorer la scène
 
 Touchez les curseurs à côté de **Jouer** pour ouvrir **Réglages rapides**.
@@ -245,7 +253,7 @@ npm run test:browser
 
 Si Chrome est déjà installé, `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` permet de l’utiliser sous macOS ou Linux. Le serveur de test utilise le port 4174 et laisse le serveur de développement disponible.
 
-Les adresses `/?scene=pyramide-du-soleil` et `/?scene=scene-vierge` ouvrent la démo et l’atelier vide. Une adresse sans identifiant ou avec un identifiant inconnu ouvre la Galerie. Après avoir modifié la pyramide, `npm run gallery:previews` régénère sa vignette avec le moteur 3D du studio. Pour utiliser Chrome installé sur le Mac, lancez `PLAYWRIGHT_CHANNEL=chrome npm run gallery:previews`.
+Les adresses `/?scene=pyramide-du-soleil`, `/?scene=pyramide-au-couchant` et `/?scene=scene-vierge` ouvrent les démos et l’atelier vide. Une adresse sans identifiant ou avec un identifiant inconnu ouvre la Galerie. Après avoir modifié une démo, `npm run gallery:previews` régénère les vignettes avec le moteur 3D du studio. Pour utiliser Chrome installé sur le Mac, lancez `PLAYWRIGHT_CHANNEL=chrome npm run gallery:previews`.
 
 Pour l’app iPad, `npm run build:ipad` prépare les ressources locales de `ios/SplatShaper.xcodeproj`. La commande `npm run package:ipad` génère aussi un projet Xcode autonome dans `ios/build/`. Consultez le [guide d’installation](./docs/installation-ipad.md).
 

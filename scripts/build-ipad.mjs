@@ -16,8 +16,10 @@ for (const prefix of ['index-', 'projectionWorker-', 'bounceWorker-', 'fileWorke
     throw new Error('Module absent du paquet iPad — ' + prefix);
   }
 }
-if (!assets.some(file => file.startsWith('pyramide-du-soleil-') && file.endsWith('.webp'))) {
-  throw new Error('Aperçu de la pyramide absent du paquet iPad.');
+for (const cover of ['pyramide-du-soleil-', 'pyramide-au-couchant-']) {
+  if (!assets.some(file => file.startsWith(cover) && file.endsWith('.webp'))) {
+    throw new Error('Aperçu absent du paquet iPad — ' + cover);
+  }
 }
 await copyFile('node_modules/three/LICENSE', resolve(outDir, 'three-LICENSE.txt'));
 console.log('Studio prêt dans ' + outDir);
