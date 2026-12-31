@@ -76,7 +76,11 @@ Dans **Réglages**, **Grille, guides et animation** regroupe le miroir (**M**), 
 
 Dans **Réglages → Aide et raccourcis**, décochez **Tab pour jouer depuis la scène** pour réserver cette touche à la navigation. **Échap** ferme la fiche active ou interrompt l’action en cours.
 
-En jeu avec le profil **Tablette**, dirigez le personnage au manche gauche, glissez à droite pour regarder et réglez la distance avec − et +. Activez **Courir** pour accélérer. Touchez **Sauter** une seconde fois en l’air pour le double saut. Le bouton de relais ramène au dernier point activé. **Pause** permet d’inverser les commandes. Touchez **Éditer** pour retrouver la scène et son cadrage. Au clavier, déplacez-vous avec les flèches, ZQSD ou WASD. **Espace** permet de sauter deux fois et **Maj** de courir. Une manette est aussi prise en charge.
+En jeu avec le profil **Tablette**, dirigez le personnage au manche gauche, glissez à droite pour regarder et réglez la distance avec − et +. Activez **Courir** pour accélérer. Touchez **Sauter** une seconde fois en l’air pour le double saut. Le bouton de relais ramène au dernier point activé. **Pause** permet d’inverser les commandes. Touchez **Éditer** pour retrouver la scène et son cadrage. Au clavier, déplacez-vous avec les flèches, ZQSD ou WASD. **Espace** permet de sauter deux fois et **Maj** de courir. À la manette, utilisez le stick gauche pour avancer et le stick droit pour regarder. **A** ou **Croix** fait sauter, **R1** ou **R2** fait courir, **Options** ou **Menu** met en pause et reprend la partie. **B** ou **Rond** ramène à l’édition.
+
+En édition, la manette sert uniquement à la caméra. Le stick droit tourne autour du pivot, le stick gauche déplace la vue, **R2** rapproche et **L2** éloigne. En vol libre, le stick gauche avance ou va de côté, le stick droit oriente le regard, **R2** monte et **L2** descend. Aucun bouton de la manette ne crée ni ne modifie la scène.
+
+Sur iPad, jumelez la manette dans **Réglages → Bluetooth**. Ouvrez un projet, touchez la scène et appuyez sur un bouton. Relâchez les sticks et les gâchettes avant de changer de mode. Les profils **Classique** et **Tablette** utilisent les mêmes commandes. [Essais et compatibilité sur iPad](docs/validation-ipad.md#essayer-une-manette).
 
 ### Régler la forme et tordre un ruban
 

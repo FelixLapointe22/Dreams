@@ -467,7 +467,7 @@ export class LogicEditor {
           assembly.advanceMotion(engine.targets, 1);
         }
       });
-      if (engine !== this.engine) return; // gamepad exit during a physics substep
+      if (engine !== this.engine) return;
       if (engine.targets.size) this.syncMotion();
       splats.applyAtmosphere(engine.sky);
       this.onSignals?.();

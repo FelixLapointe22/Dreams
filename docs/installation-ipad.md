@@ -1,6 +1,6 @@
 # Installer SplatShaper sur son iPad
 
-**Version d’essai 0.1.10 · iPadOS 17 ou plus récent · Mac avec Xcode · câble de données**
+**Version d’essai 0.1.11 · iPadOS 17 ou plus récent · Mac avec Xcode · câble de données**
 
 L’app embarque le studio 3D dans une vue WebKit et utilise les sélecteurs de documents d’iPadOS. L’éditeur, les six modes, les scènes de départ et le jeu fonctionnent sans serveur. La première signature dans Xcode nécessite une connexion à Apple.
 
@@ -10,13 +10,15 @@ Dans la Galerie, ouvrez **L’Horloge des marées · 1 M**. Le compteur indique 
 
 Essayez ensuite **Le port des nuages · 1 M**. Le premier chargement convertit quatre fichiers embarqués. En jeu, le dirigeable et le biplan se déplacent. Comparez la cadence face au phare, en faisant un tour de caméra, en sautant et en reculant la caméra. Le [protocole de mesure](./validation-ipad.md) décrit les conditions du test.
 
+Si vous avez une manette, ouvrez **Jardin des orbes**, appuyez sur un bouton, puis essayez les deux sticks. En édition, ils déplacent la vue. En jeu, **Options** ou **Menu** met la partie en pause et la reprend. [Essayer les commandes de la manette](./validation-ipad.md#essayer-une-manette).
+
 Avec **Nouveau projet**, le sol est un disque gris pâle de 32 m de diamètre. Touchez **Objets**, puis le disque et **Retirer le sol** pour le supprimer. Utilisez **Annuler** ou le catalogue pour le retrouver.
 
 **Scène dense** apparaît à partir de 800 000 points. Vous pouvez continuer à créer au-delà d’un million. Une scène trop lourde peut ralentir WebKit ou épuiser la mémoire disponible. Enregistrez dans la Galerie avant de multiplier les copies ou d’augmenter la précision.
 
 ## Première installation
 
-1. Sur le Mac, décompressez **SplatShaper-iPad-0.1.10.zip** et ouvrez **SplatShaper.xcodeproj**. Gardez le dossier **SplatShaper** à côté du projet. L’archive contient déjà l’éditeur compilé. Si vous partez d’une copie Git, [préparez d’abord les ressources](#reconstruire-depuis-git).
+1. Sur le Mac, décompressez **SplatShaper-iPad-0.1.11.zip** et ouvrez **SplatShaper.xcodeproj**. Gardez le dossier **SplatShaper** à côté du projet. L’archive contient déjà l’éditeur compilé. Si vous partez d’une copie Git, [préparez d’abord les ressources](#reconstruire-depuis-git).
 2. Dans **Xcode → Settings → Apple Accounts**, ajoutez votre compte Apple s’il manque. Un compte personnel suffit pour tester sur votre appareil.
 3. Branchez l’iPad déverrouillé au Mac. Acceptez le jumelage et confirmez **Faire confiance** sur l’iPad. Dans la barre d’outils de Xcode, choisissez le schéma **SplatShaper** et le nom de votre iPad comme destination. Si l’appareil est absent, ouvrez **Manage Devices** pour vérifier le jumelage.
 4. Dans la barre latérale, cliquez sur le projet bleu **SplatShaper**. Sous **TARGETS**, sélectionnez **SplatShaper → Signing & Capabilities**. Laissez **Automatically manage signing** coché. Dans **Team**, choisissez votre équipe ou **votre nom (Personal Team)**. Si Xcode propose **Register**, acceptez pour cet iPad. [Guide de signature et d’exécution d’Apple](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices).

@@ -191,6 +191,8 @@ export class EditorViewport {
     this.cursor.inside = false;
     this.syncPreview();
     if (playing) {
+      // Damping left over would resume on return and shift the restored view.
+      this.stopOrbit();
       this.savedPosition.copy(this.camera.position);
       this.savedTarget.copy(this.controls.target);
     } else {

@@ -4,6 +4,12 @@
 
 Le profil **Tablette** se choisit dans **Réglages → Profil de cet appareil**. Le crayon de la barre supérieure offre un accès direct sur écran tactile. Dans Safari, **Classique** reste sélectionné par défaut. [L’app installée avec Xcode](./installation-ipad.md) démarre en profil **Tablette**. Pour comparer les deux environnements, utilisez le même projet JSON et conservez les mesures séparément. Les mesures de fluidité, de pression et de rejet de la paume demandent un iPad et un Pencil physiques.
 
+### Version 0.1.11 (build 13) · Manette simulée sur Mac
+
+Dans WebKit et Chrome, les tests ouvrent **Jardin des orbes** depuis la Galerie et observent la matrice de vue transmise à WebGL. Ils vérifient l’orbite, le vol libre, les deux profils, la pause, la reprise et le retour au cadrage initial. Un stick incliné à la fermeture de la Galerie ou pendant un trait ne doit pas déplacer la vue. Le JSON exporté avant et après la navigation doit être identique.
+
+Dans une vue WebKit isolée chargée avec les ressources locales de l’app, le Port a conservé 1 000 000 de points après enregistrement et réouverture. Le jeu a lu la manette une fois par image sur 24 images consécutives. Les lectures ont cessé à la perte du focus. La partie est restée en pause au retour. Les [essais avec une manette physique](#essayer-une-manette) restent à faire.
+
 ### Version 0.1.10 (build 12) sur iPad Pro 11 pouces M5
 
 Dans **Galerie → Le port des nuages · 1 M → Jouer**, laissez le pantin au point de départ. Après trois secondes, observez pendant douze secondes le liseré doré du plateau et le cercle qui entoure l’étoile. Le ballon et l’avion doivent faire un aller-retour pendant que les points du décor restent stables. Tournez ensuite la caméra, sautez et revenez à l’éditeur. Le projet doit toujours compter 1 000 000 de points.
@@ -291,6 +297,29 @@ Avant le remplacement d’une création, le studio vérifie la structure et les 
 Chaque réouverture a produit un SPLAT identique à celui d’avant l’enregistrement dans le même navigateur. Un aller-retour distinct entre WebKit, Chrome et WebKit a conservé une peinture, neuf exemplaires, un scan et trois fils de logique, ainsi que le cône ajouté dans Chrome. Le JSON final est resté identique après rechargement de la galerie WebKit.
 
 La médiane du scan dans Chrome est passée de 1 002 ms avec l’ancien encodage à 218 ms avec l’encodage Base64 natif et la validation avant écriture. L’ancienne méthode reste disponible quand le navigateur ne propose pas le codec. **Décision sur le brouillon automatique** — Une sauvegarde intégrale de ce scan réécrirait plus de 56 Mo après chaque geste. L’enregistrement reste explicite. Un point signale les modifications. Pour un futur brouillon séparé, évaluer le partage des scans immuables et une écriture différée sur iPad.
+
+## Essayer une manette
+
+**Les essais automatisés utilisent des manettes simulées.** Les essais avec une manette physique restent à faire. Les sources ci-dessous concernent le navigateur et le système.
+
+| Comportement | Source | Dans le studio |
+|---|---|---|
+| Le navigateur peut attendre un premier geste sur la manette avant de la signaler. | [Spécification Gamepad](https://w3c.github.io/gamepad/#dom-navigator-getgamepads) | La liste est relue à chaque image. L’aide demande d’appuyer sur un bouton. |
+| WebKit reconnaît la disposition standard de certaines manettes. Un accessoire sans disposition connue peut occuper le premier emplacement. | [WebKit 206033](https://bugs.webkit.org/show_bug.cgi?id=206033) | Une manette standard est choisie en premier, quel que soit son emplacement. |
+| Depuis l’écran d’accueil, un premier toucher peut être nécessaire pour activer la page. Ce comportement a été rapporté sur iPhone. | [Constat](https://github.com/NahuelGenchi/dreamports/issues/57), [WebKit et cordova-ios](https://github.com/apache/cordova-ios/issues/1397) | L’aide propose de toucher la scène avant le premier appui. |
+| Le bouton central peut être réservé au système. | [Assistance Apple](https://support.apple.com/en-us/ht210414) | Ce bouton n’est pas utilisé. |
+| Sur iOS 26, le bouton B pouvait retirer la manette à la page. Corrigé dans Safari 26.1. | [Notes de Safari 26.1](https://developer.apple.com/documentation/safari-release-notes/safari-26_1-release-notes) | B quitte le jeu. Mettre à jour iPadOS si B fait autre chose. |
+
+Répéter ces essais dans l’app installée avec Xcode, puis dans Safari et depuis l’écran d’accueil.
+
+- [ ] Ouvrir le studio, manette déjà jumelée. Appuyer sur un bouton puis tourner la vue au stick droit. Noter s’il faut d’abord toucher l’écran.
+- [ ] En édition, vérifier les deux sticks, L2 et R2. Appuyer sur tous les autres boutons. La scène et **Annuler** ne doivent pas changer.
+- [ ] En **Vol libre**, avancer, regarder, monter et descendre.
+- [ ] Jouer, marcher, courir, sauter deux fois, mettre en pause et reprendre avec Options ou Menu, puis quitter avec B ou Rond.
+- [ ] En jeu, passer dans une autre app et revenir. Le jeu doit être en pause. Reprendre à la manette, puis contrôler le son. S’il manque, toucher l’écran une fois.
+- [ ] Éteindre la manette stick poussé, la rallumer puis appuyer sur un bouton. Rien ne doit dériver.
+- [ ] Jouer sans toucher l’écran plus longtemps que le délai de verrouillage automatique. Noter si l’iPad se met en veille.
+- [ ] Refaire un passage avec le profil **Classique**, puis **Tablette**.
 
 ## Fiche de validation physique
 

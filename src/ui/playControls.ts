@@ -78,6 +78,7 @@ export function bindPlayControls(editor: DreamsEditorController): () => void {
   };
   byId('play-reset').onclick = () => puppet.respawn();
   byId('play-pause').onclick = () => pause(true);
+  puppet.onPauseToggle = () => pause(!puppet.paused);
   byId('play-resume').onclick = () => pause(false);
   byId('play-return').onclick = () => {
     puppet.respawn();

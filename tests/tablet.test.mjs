@@ -127,23 +127,24 @@ test('touch and gamepad jump share one edge per step, camera distance is bounded
   assert.equal(puppet.camDistance, 2);
   for (let i = 0; i < 35; i++) puppet.handleWheel(1);
   assert.equal(puppet.camDistance, 11);
-  const previous = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
-  Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [{ axes: [1, 0], buttons: [{ pressed: true }] }] });
-  try {
-    puppet.triggerJump();
+  const pad = { axes: [0, 0], buttons: [{ pressed: false }] };
+  puppet.pollGamepad([pad]);
+  pad.axes[0] = 1;
+  pad.buttons[0].pressed = true;
+  puppet.triggerJump();
+  puppet.pollGamepad([pad]);
+  puppet.update(1 / 60, () => 10, camera);
+  assert.equal(jumps, 1);
+  puppet.triggerJump();
+  puppet.update(1 / 60, () => 10, camera);
+  assert.equal(jumps, 2);
+  for (let i = 0; i < 25; i++) {
+    puppet.pollGamepad([pad]);
     puppet.update(1 / 60, () => 10, camera);
-    assert.equal(jumps, 1);
-    puppet.triggerJump();
-    puppet.update(1 / 60, () => 10, camera);
-    assert.equal(jumps, 2);
-    for (let i = 0; i < 25; i++) puppet.update(1 / 60, () => 10, camera);
-    assert.equal(jumps, 2);
-    assert.ok(Math.hypot(puppet.velocity.x, puppet.velocity.z) <= 6.40001);
-  } finally {
-    if (previous) Object.defineProperty(navigator, 'getGamepads', previous);
-    else delete navigator.getGamepads;
-    puppet.exitPossession();
   }
+  assert.equal(jumps, 2);
+  assert.ok(Math.hypot(puppet.velocity.x, puppet.velocity.z) <= 6.40001);
+  puppet.exitPossession();
   assert.equal(puppet.stick.length(), 0);
   assert.equal(puppet.running, false);
 });

@@ -7,6 +7,7 @@ import {
 } from '../types.ts';
 import { serializeScene, type LoadedScene, type SceneDocument } from '../io/sceneFile.ts';
 import type { ImportedScan } from '../io/splatImporter.ts';
+import { readGamepads, type PadList } from './gamepads.ts';
 import { bindEditorInput } from './editorInput.ts';
 import { LogicEditor } from './logicEditor.ts';
 import { EditorNavigation } from './navigation.ts';
@@ -18,6 +19,7 @@ import { ObjectEditor } from './objectEditor.ts';
 import { MAX_RADIUS, MIN_RADIUS } from './tools/brushGeometry.ts';
 import { StrokeTool } from './tools/strokeTool.ts';
 import { EditorViewport } from './viewport/editorViewport.ts';
+import { PadCamera } from './viewport/padCamera.ts';
 import { TransformHandles } from './viewport/transformHandles.ts';
 
 /** Coordinates the editable project, the viewport and the live play session. */
@@ -28,6 +30,8 @@ export class DreamsEditorController {
   private readonly strokes = new StrokeTool(this.project, () => this.pushUndoState());
   private readonly lifetime = new AbortController();
   private readonly timer = new THREE.Timer();
+  private readonly padCamera = new PadCamera();
+  private away = false;
   private effectClock = 0;
   private strokePending = false;
   private pointerActive = false;
@@ -76,6 +80,15 @@ export class DreamsEditorController {
     this.navigation = new EditorNavigation(this, this.project, this.viewport);
     this.objects = new ObjectEditor(this, this.project, this.viewport);
     this.handles = new TransformHandles(this);
+    // The last reading before the page left the screen may still hold a stick.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) this.padCamera.suspend(this.navigation.flight);
+    }, { signal: this.signal });
+    window.addEventListener('blur', () => {
+      this.away = true;
+      this.padCamera.suspend(this.navigation.flight);
+    }, { signal: this.signal });
+    window.addEventListener('focus', () => { this.away = false; }, { signal: this.signal });
     this.puppet.onUnpossess(() => this.togglePlayPossess(false));
     bindEditorInput(this, this.viewport, this.strokes, this.signal);
     this.loadPreset(initial);
@@ -89,7 +102,13 @@ export class DreamsEditorController {
    * history alive without rendering a second, invisible animation. */
   setGalleryVisible(visible: boolean): void {
     if (this.signal.aborted) return;
-    if (!visible) this.timer.reset();
+    if (visible) {
+      // No frames will run to notice the dialog until it is already closed.
+      this.padCamera.suspend(this.navigation.flight);
+      if (!this.navigation.flight && !this.puppet.isPossessed) this.viewport.stopOrbit();
+    } else {
+      this.timer.reset();
+    }
     this.renderer.setAnimationLoop(visible ? null : this.animate);
   }
 
@@ -491,6 +510,8 @@ export class DreamsEditorController {
       this.splats.setStudioLighting(false);
       this.viewport.setPlaying(true);
       this.puppet.enterPossession(this.camera);
+      this.padCamera.suspend();
+      this.puppet.pollGamepad(this.activeGamepads());
       this.logic.start();
     } else {
       this.puppet.exitPossession();
@@ -555,6 +576,26 @@ export class DreamsEditorController {
     });
   }
 
+  private activeGamepads(): PadList {
+    // WKWebView can retain document focus while its app is inactive.
+    return document.hidden || this.away ? [] : readGamepads();
+  }
+
+  /** Keep the edit camera still during a stroke, a dialog or a game. */
+  private updateGamepads(dt: number): void {
+    const pads = this.activeGamepads();
+    const { padCamera, navigation: { flight } } = this;
+    if (this.puppet.isPossessed) {
+      this.puppet.pollGamepad(pads);
+      return;
+    }
+    if (!pads.length || this.drawing || this.objects.busy || document.querySelector('dialog[open]')) {
+      padCamera.suspend(flight);
+      return;
+    }
+    padCamera.update(dt, pads, this.controls, flight);
+  }
+
   private animate = (time: number): void => {
     this.timer.update(time);
     const dt = this.timer.getDelta();
@@ -568,6 +609,7 @@ export class DreamsEditorController {
     if (this.brush.mode === 'sculpt') this.onSculptPressure?.(this.brush.sculptPressure * this.viewport.pressure);
     overlays.sculpt.sync(this.sdf.getPrimitives(), this.projections.previewFrom);
     if (this.strokePending) this.syncAllStaticSplats();
+    this.updateGamepads(dt);
     if (this.navigation.flight) this.navigation.flight.update(dt);
     else if (!this.puppet.isPossessed) this.controls.update();
     if (!this.objects.draft) this.logic.update(dt, cursor.position, this.effectClock, cursor.inside);

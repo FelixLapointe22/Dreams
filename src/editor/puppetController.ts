@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PuppetMotion } from './puppetMotion.ts';
+import { DEAD_ZONE, playPad, type PadList } from './gamepads.ts';
 import { writePuppetSplats } from '../splats/puppetSplats.ts';
 
 export type WorldDistanceFn = (x: number, y: number, z: number) => number;
@@ -53,10 +54,18 @@ export class PuppetController {
 
   private keys = new Set<string>();
   private jumpedThisStep = false;
-  private prevGamepadJump = false;
-  private prevGamepadExit = false;
+  private readonly padMove = new THREE.Vector2();
+  private readonly padLook = new THREE.Vector2();
+  private padRunning = false;
+  private padMapping?: Gamepad['mapping'];
+  private moveReady = false;
+  private lookReady = false;
+  private prevGamepadJump = true;
+  private prevGamepadExit = true;
+  private prevGamepadPause = true;
 
   private onUnpossessCallback?: () => void;
+  public onPauseToggle?: () => void;
   public onSound?: (effect: 'step' | 'jump') => void;
 
   public onUnpossess(cb: () => void): void {
@@ -109,6 +118,16 @@ export class PuppetController {
     this.jumpedThisStep = false;
     this.stick.set(0, 0);
     this.running = false;
+    this.releaseGamepad();
+  }
+
+  private releaseGamepad(): void {
+    this.padMapping = undefined;
+    this.padMove.set(0, 0);
+    this.padLook.set(0, 0);
+    this.padRunning = this.moveReady = this.lookReady = false;
+    // A button already held when we enter, resume or reconnect is not a press.
+    this.prevGamepadJump = this.prevGamepadExit = this.prevGamepadPause = true;
   }
 
   public handleKeyDown(e: KeyboardEvent): boolean {
@@ -133,6 +152,48 @@ export class PuppetController {
       return true;
     }
     return false;
+  }
+
+  /** Sample once per displayed frame, even during a pause. A short press
+   * between two physics ticks must count once, including at 120 Hz. */
+  public pollGamepad(pads: PadList): void {
+    if (!this.isPossessed) return;
+    const pad = playPad(pads);
+    if (!pad) {
+      this.releaseGamepad();
+      return;
+    }
+    // Unplugging the controller may leave only an accessory. Its resting
+    // axes and buttons may mean something entirely different.
+    if (pad.mapping !== this.padMapping) {
+      this.releaseGamepad();
+      this.padMapping = pad.mapping;
+    }
+    const pause = !!pad.buttons[9]?.pressed;
+    const jump = !!pad.buttons[0]?.pressed;
+    const exit = !!pad.buttons[1]?.pressed;
+    const toggle = pause && !this.prevGamepadPause;
+    const jumped = jump && !this.prevGamepadJump;
+    const exited = exit && !this.prevGamepadExit;
+    this.prevGamepadPause = pause;
+    this.prevGamepadJump = jump;
+    this.prevGamepadExit = exit;
+    if (toggle) this.onPauseToggle?.();
+    if (this.paused) return;
+
+    // Keep the existing per-axis dead zone. A stick carried over from the
+    // editor or a pause must centre before it can drive the puppet.
+    const [lx = 0, ly = 0, rx = 0, ry = 0] = pad.axes;
+    this.moveReady ||= Math.abs(lx) <= DEAD_ZONE && Math.abs(ly) <= DEAD_ZONE;
+    this.lookReady ||= Math.abs(rx) <= DEAD_ZONE && Math.abs(ry) <= DEAD_ZONE;
+    this.padMove.set(this.moveReady && Math.abs(lx) > DEAD_ZONE ? lx : 0,
+      this.moveReady && Math.abs(ly) > DEAD_ZONE ? ly : 0);
+    this.padLook.set(this.lookReady && Math.abs(rx) > DEAD_ZONE ? rx : 0,
+      this.lookReady && Math.abs(ry) > DEAD_ZONE ? ry : 0);
+    this.padRunning = !!(pad.buttons[5]?.pressed || pad.buttons[7]?.pressed);
+    if (toggle) return;
+    if (jumped) this.triggerJump();
+    if (exited) this.onUnpossessCallback?.();
   }
 
   public handleKeyUp(e: KeyboardEvent): void {
@@ -221,47 +282,16 @@ export class PuppetController {
 
     // Read Keyboard (WASD + ZQSD via physical KeyW/KeyA/KeyS/KeyD codes! In browser event.code, physical W/Z on AZERTY is KeyW, physical A/Q is KeyA!)
     // Also support literal Arrow keys
-    let moveRight = this.stick.x;
-    let moveForward = this.stick.y;
+    let moveRight = this.stick.x + this.padMove.x;
+    let moveForward = this.stick.y - this.padMove.y;
     if (this.keys.has('KeyW') || this.keys.has('ArrowUp')) moveForward += 1;
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) moveForward -= 1;
     if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) moveRight += 1;
     if (this.keys.has('KeyA') || this.keys.has('ArrowLeft')) moveRight -= 1;
 
-    let sprinting = this.running || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-
-    // Poll Gamepad API natively (Phase 3 specification)
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    for (const pad of pads) {
-      if (!pad) continue;
-      const lx = Math.abs(pad.axes[0] ?? 0) > 0.14 ? pad.axes[0] : 0;
-      const ly = Math.abs(pad.axes[1] ?? 0) > 0.14 ? pad.axes[1] : 0;
-      const rx = Math.abs(pad.axes[2] ?? 0) > 0.14 ? pad.axes[2] : 0;
-      const ry = Math.abs(pad.axes[3] ?? 0) > 0.14 ? pad.axes[3] : 0;
-
-      moveRight += lx;
-      moveForward -= ly;
-      this.camYaw -= rx * clampedDt * 2.6;
-      this.camPitch = Math.max(0.06, Math.min(1.22, this.camPitch + ry * clampedDt * 2.0));
-
-      const jumpPressed = Boolean(pad.buttons[0]?.pressed);
-      if (jumpPressed && !this.prevGamepadJump) {
-        this.triggerJump();
-      }
-      this.prevGamepadJump = jumpPressed;
-
-      const exitPressed = Boolean(pad.buttons[1]?.pressed);
-      if (exitPressed && !this.prevGamepadExit) {
-        this.onUnpossessCallback?.();
-        return;
-      }
-      this.prevGamepadExit = exitPressed;
-
-      if (pad.buttons[5]?.pressed || pad.buttons[7]?.pressed) {
-        sprinting = true;
-      }
-      break;
-    }
+    const sprinting = this.running || this.padRunning || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    this.camYaw -= this.padLook.x * clampedDt * 2.6;
+    this.camPitch = THREE.MathUtils.clamp(this.camPitch + this.padLook.y * clampedDt * 2, .06, 1.22);
 
     this.jumpedThisStep = false;
 

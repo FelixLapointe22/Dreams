@@ -18,7 +18,7 @@ final class StudioViewController: UIViewController, WKNavigationDelegate, WKUIDe
         exporter.onFailure = { [weak self] in self?.finishExport("failed") }
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(interrupt), name: UIApplication.willResignActiveNotification, object: nil)
-        center.addObserver(self, selector: #selector(resume), name: UIApplication.didBecomeActiveNotification, object: nil)
+        center.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         openStudio()
     }
 
@@ -63,7 +63,14 @@ final class StudioViewController: UIViewController, WKNavigationDelegate, WKUIDe
         web?.evaluateJavaScript("window.dispatchEvent(new Event('blur'))")
     }
 
-    @objc private func resume() {
+    @objc private func becameActive() {
+        // Balance the synthetic blur even when WKWebView kept keyboard focus.
+        // The game still waits for Resume or a fresh Menu press.
+        web?.evaluateJavaScript("window.dispatchEvent(new Event('focus'))")
+        resume()
+    }
+
+    private func resume() {
         guard viewIfLoaded?.window != nil, UIApplication.shared.applicationState == .active,
               presentedViewController == nil, let message = pendingError else { return }
         pendingError = nil
