@@ -1,3 +1,4 @@
+import { workbench } from './fixtures/workbench.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
@@ -235,8 +236,8 @@ test('v4 stores one copy per scan, rebuilds collisions and preserves the graph a
   const child = remix(parent);
   assert.deepEqual(child.ancestors, ['original', parent.id]);
   assert.notEqual(child.id, parent.id);
-  const doc = { ...SCENE_PRESETS[0], version: 4, genealogy: child, scans: [asset],
-    clones: [...SCENE_PRESETS[0].clones, clone(asset.id), { ...clone(asset.id), id: 'c2' }] };
+  const doc = { ...workbench, version: 4, genealogy: child, scans: [asset],
+    clones: [...workbench.clones, clone(asset.id), { ...clone(asset.id), id: 'c2' }] };
   const json = serializeScene(doc);
   assert.equal(JSON.parse(json).scans.length, 1);
   assert.ok(!json.includes('distances'));
@@ -258,7 +259,7 @@ test('legacy JSON and all demo scenes open, invalid objects and broken links are
     assert.deepEqual(migrated.scans, []);
     assert.deepEqual(migrated.clones, preset.clones ?? []);
   }
-  const scene = structuredClone({ ...SCENE_PRESETS[0], version: 4 });
+  const scene = structuredClone({ ...workbench, version: 4 });
   const read = props => parseScene(JSON.stringify({ ...scene, ...props }));
   assert.deepEqual(read({}).logic, scene.logic);
   assert.throws(() => read({ version: 9 }), /version/);
@@ -269,7 +270,7 @@ test('legacy JSON and all demo scenes open, invalid objects and broken links are
 });
 
 test('scene validation catches malformed nested entries before decoding any scan', () => {
-  const base = { ...SCENE_PRESETS[0], version: 4 };
+  const base = { ...workbench, version: 4 };
   const read = fields => parseScene(JSON.stringify({ ...base, ...fields }));
   const broken = { id: 'scan-bad', name: 'broken', sourceCount: 1, encoding: 'splatshaper-f32-v1', data: '%' };
   assert.throws(() => read({ scans: [broken] }), /encodage du scan/);
@@ -281,7 +282,7 @@ test('scene validation catches malformed nested entries before decoding any scan
 });
 
 test('an early v4 project gains a stable ID and saves only the requested slice of a scan buffer', () => {
-  const early = parseScene(JSON.stringify({ ...SCENE_PRESETS[0], version: 4 }));
+  const early = parseScene(JSON.stringify({ ...workbench, version: 4 }));
   const input = chunk(3);
   const data = input.data.subarray(SPLAT_STRIDE, 2 * SPLAT_STRIDE);
   early.scans = [{ id: 'scan-slice', name: 'slice', sourceCount: 3, data }];
@@ -295,7 +296,7 @@ test('an early v4 project gains a stable ID and saves only the requested slice o
 test('scan codecs produce identical multi-chunk JSON and restore the exact typed array slice', () => {
   const input = chunk(1027);
   const data = input.data.subarray(SPLAT_STRIDE, 1026 * SPLAT_STRIDE);
-  const scene = parseScene(JSON.stringify({ ...SCENE_PRESETS[0], version: 4 }));
+  const scene = parseScene(JSON.stringify({ ...workbench, version: 4 }));
   scene.scans = [{ id: 'scan-multi', name: 'multi', sourceCount: input.count, data }];
   const encode = Object.getOwnPropertyDescriptor(Uint8Array.prototype, 'toBase64');
   const decode = Object.getOwnPropertyDescriptor(Uint8Array, 'fromBase64');

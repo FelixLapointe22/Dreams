@@ -1,17 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TIDAL_CLOCK } from '../src/catalog/scenes/tidalClock.ts';
+import { animatedFixture } from './fixtures/animated.mjs';
 import { SceneProject } from '../src/editor/sceneProject.ts';
 import { geometryCount } from '../src/editor/objectGeometry.ts';
 import { LogicEngine } from '../src/logic/logicEngine.ts';
 import { serializeScene, parseScene } from '../src/io/sceneFile.ts';
 
-test('the playable clock contains a real million, with linked editions, five lights and reversible animation', () => {
+test('a million native points survive a round trip, with linked editions, five lights and reversible animation', () => {
   const project = new SceneProject();
   const count = () => geometryCount(project.sdf, project.paintStrokes) + project.assembly.totalSplatCost();
-  project.load(TIDAL_CLOCK);
+  const fixture = animatedFixture();
+  project.load(fixture);
   assert.equal(count(), 1_000_000);
-  const graph = TIDAL_CLOCK.logic;
+  const graph = fixture.logic;
   const saved = serializeScene(project.document({ graph, selectedId: null }));
   const scene = parseScene(saved);
   assert.equal(scene.scans.length, 0);
@@ -21,8 +22,8 @@ test('the playable clock contains a real million, with linked editions, five lig
   assert.equal(scene.logic.gadgets.filter(g => g.kind === 'light').length, 5);
   assert.equal(scene.logic.gadgets.filter(g => g.kind === 'light' && g.shadows).length, 2);
   const engine = new LogicEngine(scene.logic, scene.clones, scene.atmosphere);
-  const initial = scene.clones.find(c => c.id === 'minutes');
-  const lantern = scene.clones.find(c => c.id === 'lampion-0');
+  const initial = scene.clones.find(c => c.id === 'tile-0');
+  const last = scene.clones.find(c => c.id === 'tile-17');
   for (let i = 0; i < 147; i++) engine.stepLogic(scene.spawnPoint);
   assert.equal(engine.targets.size, 18);
   const { assembly } = project;
@@ -31,7 +32,7 @@ test('the playable clock contains a real million, with linked editions, five lig
   assembly.motion.update();
   assert.equal(assembly.motion.ids.size, 18);
   assert.ok(assembly.motion.ids.has(initial.id));
-  assert.ok(assembly.motion.ids.has(lantern.id));
+  assert.ok(assembly.motion.ids.has(last.id));
   const slots = assembly.motion.runs.filter(r => r.slot).map(r => r.slot);
   assert.equal(new Set(slots).size, 18);
   assert.equal(Math.max(...slots), 18);
@@ -44,13 +45,11 @@ test('the playable clock contains a real million, with linked editions, five lig
   assert.equal(retained, n);
   assembly.setMotionTargets();
   assert.equal(serializeScene(project.document({ graph, selectedId: null })), saved);
-  assert.notEqual(engine.targets.get(initial.id).rotationZ, initial.rotationZ);
-  assert.notDeepEqual(engine.targets.get(lantern.id).position, lantern.position);
-  assert.equal(engine.value('coeur'), 0);
-  assert.equal(engine.value('aube') + engine.value('crepuscule'), 1);
+  assert.notEqual(engine.targets.get(initial.id).rotationY, initial.rotationY);
+  assert.notDeepEqual(engine.targets.get(last.id).position, last.position);
   for (const g of scene.logic.gadgets) if (g.kind === 'prize') engine.stepLogic(g.position);
   assert.equal(engine.collected.size, 3);
-  assert.equal(engine.value('coeur'), 1);
+  assert.equal(engine.value('prize-2'), 1);
   assert.equal(serializeScene(scene), saved);
   project.load(scene);
   assert.equal(count(), 1_000_000);

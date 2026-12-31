@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { download, exportProject } from './project.mjs';
+import { openFixture, download, exportProject } from './project.mjs';
 import { observeView, view, viewReady } from './view.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
@@ -9,7 +9,7 @@ const tap = (page, selector) => page.locator(selector).tap();
 const closeSheet = page => tap(page, '#close-sheet');
 const snapshot = (page, info, name) => page.screenshot({ animations: 'disabled', path: info.outputPath(name + '.png') });
 async function tablet(page) {
-  await page.goto('/?scene=jardin-des-orbes');
+  await openFixture(page);
   await tap(page, '#quick-pencil');
   await expect(page.locator('[data-finger=view]')).toHaveAttribute('aria-pressed', 'true');
 }
@@ -47,7 +47,7 @@ test('local gallery restores the saved camera, while recenter returns to the def
 
 test('tablet profile works before first input, all six tools stay accessible and preferences stay local', async ({ page }, info) => {
   await tablet(page);
-  const garden = await exportProject(page);
+  const original = await exportProject(page);
   await page.touchscreen.tap(622, 429);
   await expect(page.locator('#undo-btn')).toBeDisabled();
   for (const [width, height] of [[1194, 834], [834, 1194], [1050, 770], [1024, 768], [911, 748], [880, 758], [800, 1024], [768, 1024], [690, 768], [390, 844], [320, 568], [844, 390]]) {
@@ -93,7 +93,7 @@ test('tablet profile works before first input, all six tools stay accessible and
   await tap(page, '[data-side=right]');
   await closeSheet(page);
   await tap(page, '#tablet-files');
-  expect(JSON.parse(await download(page, 'json'))).toEqual(garden);
+  expect(JSON.parse(await download(page, 'json'))).toEqual(original);
   await tap(page, '#close-files');
   await page.reload();
   await expect(page.locator('#fold-palette')).toHaveAttribute('aria-expanded', 'false');
@@ -639,23 +639,48 @@ async function observePlayer(page) {
   });
 }
 
-test('the clock floor stays still and the real jump button works repeatedly on a tablet', async ({ page }) => {
+test('the desert floor stays still and the real jump button works repeatedly on a tablet', async ({ page }) => {
   test.setTimeout(75_000);
   await observePlayer(page);
-  await page.goto('/?scene=horloge-des-marees');
+  await page.goto('/?scene=pyramide-du-soleil');
   await tap(page, '#quick-pencil');
   await tap(page, '#possess-play-btn');
   const height = () => page.evaluate(() => window.player?.y);
-  await expect.poll(height).toBeCloseTo(.232, 2);
+  await expect.poll(height).toBeCloseTo(0, 2);
   for (let i = 0; i < 2; i++) {
     await page.evaluate(() => { window.topY = 0; });
     await tap(page, '#play-jump');
-    await expect.poll(() => page.evaluate(() => window.topY)).toBeGreaterThan(1.2);
-    await expect.poll(height).toBeCloseTo(.232, 2);
+    await expect.poll(() => page.evaluate(() => window.topY)).toBeGreaterThan(1);
+    await expect.poll(height).toBeCloseTo(0, 2);
     const { x, z } = await page.evaluate(() => window.player);
     expect(x).toBeCloseTo(0, 5);
-    expect(z).toBeCloseTo(2.21, 5);
+    expect(z).toBeCloseTo(36.25, 5);
   }
+});
+
+test('the on-screen stick takes the puppet into the chamber and back without jumping', async ({ page }, info) => {
+  test.setTimeout(75_000);
+  await observePlayer(page);
+  await page.goto('/?scene=pyramide-du-soleil');
+  await tap(page, '#quick-pencil');
+  await tap(page, '#possess-play-btn');
+  await expect.poll(() => page.evaluate(() => window.player?.z)).toBeCloseTo(36.25, 2);
+  const stick = await page.locator('#play-stick').boundingBox();
+  // Press opposite edges of the same DOM control in Chromium and WebKit.
+  for (const forward of [true, false]) {
+    await page.mouse.move(stick.x + stick.width / 2, stick.y + (forward ? 14 : stick.height - 14));
+    await page.mouse.down();
+    try {
+      await page.waitForFunction(inbound => inbound ? window.player.z < -.52 : window.player.z > 21,
+        forward, { timeout: 30_000 });
+    } finally {
+      await page.mouse.up();
+    }
+    if (forward) await snapshot(page, info, 'salle-du-pharaon');
+  }
+  await tap(page, '#unpossess-btn');
+  await expect(page.locator('#undo-btn')).toBeDisabled();
+  await expect(page.locator('#project-btn')).toHaveAccessibleName(/La pyramide du Soleil/);
 });
 
 test('a second finger can jump while the first stays on the stick', { tag: '@cdp' }, async ({ page }) => {
@@ -777,7 +802,7 @@ test.describe('desktop accessories', () => {
   test.use({ hasTouch: false, isMobile: false, viewport: { width: 688, height: 738 } });
   test('right, Alt, middle, Shift and wheel change the camera without editing a narrow desktop project', async ({ page }) => {
     await observeView(page);
-    await page.goto('/?scene=jardin-des-orbes');
+    await openFixture(page);
     await expect(page.locator('#touch-mode')).toBeHidden();
     const original = await exportProject(page);
     const start = await viewReady(page);

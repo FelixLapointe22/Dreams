@@ -16,6 +16,7 @@ export class EditorNavigation {
   private readonly before = new Vector3();
   private hit = false;
   private framedClones?: ReadonlySet<string>;
+  private framedScope?: string;
   private framedParts?: Set<string>;
   spawn?: Vector3;
   flight?: FreeCamera;
@@ -39,7 +40,7 @@ export class EditorNavigation {
   get canFrame(): boolean {
     const { objects, brush, assembly } = this.editor;
     return this.orbiting && (objects.selection ? objects.selection.selected.size > 0 :
-      brush.mode === 'assembly' && brush.assembly.subTool === 'select' && assembly.selection.ids.size > 0);
+      brush.mode === 'assembly' && brush.assembly.subTool === 'select' && (assembly.selection.ids.size > 0 || !!assembly.groups.scope));
   }
 
   get canReturn(): boolean { return this.orbiting && this.view.canReturn; }
@@ -55,6 +56,7 @@ export class EditorNavigation {
       for (const part of selected) if (!this.framedParts.has(part.label)) return false;
     } else {
       const { ids } = assembly.selection;
+      if (!ids.size && assembly.groups.scope?.id !== this.framedScope) return false;
       if (ids === this.framedClones) return true;
       if (this.framedClones?.size !== ids.size) return false;
       for (const id of ids) if (!this.framedClones.has(id)) return false;
@@ -74,6 +76,7 @@ export class EditorNavigation {
       // The clone selection is immutable. Store only the labels of the
       // workshop parts so a closed project can release its paint samples.
       this.framedClones = objects.selection ? undefined : assembly.selection.ids;
+      this.framedScope = assembly.groups.scope?.id;
       this.framedParts = objects.selection ? new Set(Array.from(objects.selection.selected, p => p.label)) : undefined;
       this.view.frameSelection(bounds);
     }

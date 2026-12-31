@@ -37,16 +37,6 @@ export function polar(center: Point3, radius: number, angle: number, lift = 0): 
   return offset(center, Math.cos(angle) * radius, lift, Math.sin(angle) * radius);
 }
 
-/** Map a local drawing plane to a vertical feature with its own heading. */
-export function upright(origin: Point3, yaw: number) {
-  const s = Math.sin(yaw), c = Math.cos(yaw);
-  const normal: Point3 = [s, 0, c];
-  const tangent: Point3 = [c, 0, -s];
-  const point = (u: number, v: number, depth = 0) =>
-    offset(origin, u * c + depth * s, v, -u * s + depth * c);
-  return { point, normal, tangent };
-}
-
 /** A tapered line of overlapping dabs that can still be tinted and animated. */
 export function line(
   target: PaintStroke, from: Point3, to: Point3, size: number, tint: string,

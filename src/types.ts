@@ -91,8 +91,7 @@ export const SPLAT_EFFECTS: SplatEffectMeta[] = [
 
 export type Point3 = [number, number, number];
 
-/** The local gallery remembers how a thumbnail was framed. This is neither
- * a play camera nor part of an exported scene's authored content. */
+/** Camera framing shared by a project's home view and local gallery bookmarks. */
 export interface GalleryView {
   position: Point3;
   target: Point3;
@@ -250,7 +249,7 @@ export interface PlacedCloneInstance extends LocalScale {
   tintAmount: number; // 0 = original blueprint colors, 0..1 = Coat Tint override (zero unique thermo cost!)
 }
 
-export type SkyThemeId = 'dusk' | 'dawn' | 'daylight' | 'biolum';
+export type SkyThemeId = 'dusk' | 'dawn' | 'daylight' | 'biolum' | 'desert';
 
 export interface AtmosphereSettings {
   theme: SkyThemeId;
@@ -271,7 +270,7 @@ export interface CloneGroup {
 }
 
 export interface ScenePreset {
-  /** Initial view for a bundled demonstration. */
+  /** Optional authored home view. Independent of the last gallery thumbnail. */
   view?: GalleryView;
   id: string;
   name: string;

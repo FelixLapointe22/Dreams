@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { fileURLToPath } from 'node:url';
-import { exportProject, openFiles } from './project.mjs';
+import { meshFile } from '../fixtures/imports.mjs';
+import { openFixture, exportProject, openFiles } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 
@@ -13,7 +13,7 @@ const ply = (source = square, name = 'Carré rouge.ply') =>
   ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(source) });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/?scene=jardin-des-orbes');
+  await openFixture(page);
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
   await page.locator('#project-btn').tap();
   await page.locator('#preset-select').selectOption('scene-vierge');
@@ -44,10 +44,10 @@ async function coverage(page) {
   }, 'data:image/png;base64,' + png.toString('base64'));
 }
 
-for (const [name, format] of [['Dirigeable.obj', 'OBJ'], ['Cumuli.stl', 'STL']]) {
+for (const [name, format] of [['grille.obj', 'OBJ'], ['grille.stl', 'STL']]) {
   test(format + ' from disk supports preview, a chosen resolution and undo', async ({ page }) => {
     await openFiles(page);
-    await page.locator('#scene-file').setInputFiles(fileURLToPath(new URL('../../src/assets/airfield/' + name, import.meta.url)));
+    await page.locator('#scene-file').setInputFiles(meshFile(name));
     await expect(page.locator('#scan-source')).toContainText('Maillage ' + format);
     await page.locator('#scan-samples').fill('8391');
     await expect(page.locator('#scan-import')).toBeEnabled();

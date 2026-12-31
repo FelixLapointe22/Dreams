@@ -1,6 +1,6 @@
-import { BLANK_STUDIO, GALLERY_PRESETS } from '../editor/presets';
+import { BLANK_STUDIO, SCENE_PRESETS } from '../editor/presets';
 import type { CreationEntry, CreationLibrary } from '../io/creationLibrary';
-import type { PresetChoice } from '../editor/presets';
+import type { ScenePreset } from '../types';
 import { byId } from './controls';
 
 const covers = import.meta.glob<string>('../assets/gallery/*.webp', { eager: true, query: '?url', import: 'default' });
@@ -20,7 +20,7 @@ function updated(timestamp: number): string {
 }
 
 interface Actions {
-  preset(scene: PresetChoice): void;
+  preset(scene: ScenePreset): void;
   open(entry: CreationEntry): void;
   more(entry: CreationEntry): void;
 }
@@ -47,7 +47,7 @@ export class Gallery {
     };
     byId('gallery-reset').onclick = () => this.reset();
     this.order.onchange = () => this.sort();
-    for (const scene of GALLERY_PRESETS) {
+    for (const scene of SCENE_PRESETS) {
       if (scene === BLANK_STUDIO) continue;
       const card = this.card(scene.name, covers['../assets/gallery/' + scene.id + '.webp'], () => actions.preset(scene));
       card.dataset.scene = scene.id;

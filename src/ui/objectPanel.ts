@@ -72,6 +72,13 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
   for (const b of buttons('[data-group-action]')) {
     const action = b.dataset.groupAction as Parameters<typeof objects.groupAction>[0];
     b.onclick = () => {
+      if (b.id === 'scope-row' && assembly.selection.multiple) {
+        const id = assembly.groups.scope?.id;
+        objects.groupAction('browse');
+        const previous = buttons('#clone-list [data-subgroup]').find(item => item.dataset.subgroup === id);
+        previous?.focus();
+        return;
+      }
       sheet.close();
       objects.groupAction(action);
     };
@@ -259,8 +266,12 @@ export function bindObjectPanel(editor: DreamsEditorController, sheet: ToolSheet
     byId('group-structure').querySelector<HTMLElement>('[data-group-action=enter]')!.hidden = !selectedGroup;
     button('ungroup-selection-btn').hidden = !selectedGroup;
     button('release-members-btn').hidden = !scope || !assembly.selection.ids.size;
-    button('scope-row').hidden = !scope;
-    if (scope) button('scope-row').querySelector('span')!.textContent = 'Sortir de « ' + scope.name + ' »';
+    byId('scope-tools').hidden = !scope;
+    if (scope) {
+      const back = button('scope-row');
+      back.querySelector('span')!.textContent = scope.name;
+      describe(back, 'Sortir de « ' + scope.name + ' »');
+    }
     if (document.activeElement !== groupName) groupName.value = selectedGroup?.name ?? '';
     const resumeSeries = brush.assembly.subTool === 'stamp' && assembly.selection.ids.size > 1;
     start.hidden = button('my-objects-btn').hidden = multiple || resumeSeries;

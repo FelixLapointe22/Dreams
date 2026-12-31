@@ -1,9 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { download, exportProject, openFiles } from './project.mjs';
+import { openFixture, download, exportProject, openFiles } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 test.beforeEach(async ({ page }) => {
-  await page.goto('/?scene=jardin-des-orbes');
+  await openFixture(page);
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
   await page.locator('#project-btn').tap();
   await page.locator('#preset-select').selectOption('scene-vierge');

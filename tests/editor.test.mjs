@@ -1,3 +1,4 @@
+import { workbench } from './fixtures/workbench.mjs';
 import test from 'node:test';
 import { sculptedStudio } from './fixtures/sculptedStudio.mjs';
 import assert from 'node:assert/strict';
@@ -87,7 +88,7 @@ test('each studio has fresh settings and brush orientation agrees with the curre
 });
 
 test('undo isolates graph and clone edits, shares immutable scans and drops abandoned redo branches', () => {
-  const { scene, logic, step } = setup(SCENE_PRESETS[0]);
+  const { scene, logic, step } = setup(workbench);
   const oldName = scene.name;
   const asset = { name: 'scan', id: 'scan-1', sourceCount: 1, data: new Float32Array(SPLAT_STRIDE), radius: 1, grid: null };
   scene.assembly.setScans([asset]);

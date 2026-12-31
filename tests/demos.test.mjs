@@ -1,20 +1,18 @@
+import { workbench } from './fixtures/workbench.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera } from 'three';
 import { AssemblySystem } from '../src/editor/assemblySystem.ts';
 import { PuppetController } from '../src/editor/puppetController.ts';
-import { SCENE_PRESETS } from '../src/editor/presets.ts';
 import { parseScene } from '../src/io/sceneFile.ts';
 import { TICK } from '../src/logic/logicEngine.ts';
 import { compilePrimitive } from '../src/sdf/field.ts';
 import { SdfSurface } from '../src/sdf/surface.ts';
 import { Field, SPLAT_STRIDE } from '../src/splats/layout.ts';
 
-const garden = SCENE_PRESETS.find(s => s.id === 'jardin-des-orbes');
-
 test('ornaments follow the moving lift, keep its collider and leave existing plain pads unchanged', () => {
   const assembly = new AssemblySystem();
-  const lift = garden.clones.find(c => c.id === 'lift');
+  const lift = workbench.clones.find(c => c.id === 'lift');
   const { decorated, ...plain } = lift;
   assert.equal(decorated, true);
   const base = assembly.splatCost(lift.blueprintId);
@@ -47,16 +45,23 @@ test('ornaments follow the moving lift, keep its collider and leave existing pla
 });
 
 test('ornaments are optional in saved scenes and require a boolean value', () => {
-  const preset = { ...garden, version: 4 };
+  const preset = { ...workbench, version: 4 };
   const scene = parseScene(JSON.stringify(preset));
-  assert.deepEqual(scene.clones, garden.clones);
-  const broken = { ...preset, clones: [{ ...garden.clones[0], decorated: 'false' }] };
+  assert.deepEqual(scene.clones, workbench.clones);
+  const broken = { ...preset, clones: [{ ...workbench.clones[0], decorated: 'false' }] };
   assert.throws(() => parseScene(JSON.stringify(broken)), /clone/);
 });
 
-for (const id of ['clairiere-hybride', 'archipel-celeste']) {
-  const preset = SCENE_PRESETS.find(s => s.id === id);
-  test(preset.name + ' can be traversed in order with one jump per platform', () => {
+for (const side of [-1, 1]) {
+  const preset = {
+    spawnPoint: [0, .56, 0],
+    sculptEdits: workbench.sculptEdits.slice(0, 3),
+    clones: [0, 1, 2].map(i => ({
+      ...workbench.clones.find(c => c.id === 'lift'), id: 'pad-' + i,
+      position: [side * (i % 2 ? -1 : 1), .7 + .25 * i, -3.5 - 1.8 * i],
+    })),
+  };
+  test('staggered pads on side ' + side + ' can be traversed in order with one jump per platform', () => {
     const camera = new PerspectiveCamera();
     const assembly = new AssemblySystem();
     assembly.setClones(preset.clones);
@@ -80,7 +85,7 @@ for (const id of ['clairiere-hybride', 'archipel-celeste']) {
       assert.ok(player.isGrounded);
       assert.ok(Math.hypot(player.position.x - x, player.position.z - z) < 0.5);
     }
-    if (id === 'archipel-celeste') reach(0, -1.4); // Walk under the arch before jumping.
+    reach(0, -1.4);
     const pads = preset.clones.filter(c => c.blueprintId === 'floating-pad');
     assert.ok(pads.length > 0);
     for (const pad of pads) {

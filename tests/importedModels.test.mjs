@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { importedFixture } from './fixtures/imports.mjs';
 import test from 'node:test';
 import { PerspectiveCamera } from 'three';
-import { CLOUD_PORT } from '../src/catalog/scenes/cloudPort.ts';
 import { SceneProject } from '../src/editor/sceneProject.ts';
 import { PuppetController } from '../src/editor/puppetController.ts';
 import { parseScene, serializeScene } from '../src/io/sceneFile.ts';
@@ -15,10 +14,10 @@ const options = { fit: false, decimate: false, budget: Infinity };
 const encode = s => new TextEncoder().encode(s).buffer;
 const bytes = data => Buffer.from(data.buffer, data.byteOffset, data.byteLength);
 
-test('the cloud port actually reads four distinct files, animates two and round-trips 1M points', async () => {
+test('the importer reads four distinct files, animates two and round-trips 1M points', async () => {
   const sources = new Map();
-  const scene = await CLOUD_PORT.load(async model => {
-    const file = new File([await readFile(model.url)], model.name);
+  const scene = await importedFixture(async model => {
+    const file = new File([model.buffer], model.name);
     const info = await inspectScan(file, model.format);
     assert.equal(info.kind, model.format === 'splat' ? 'gaussian' : 'mesh');
     const result = importSplats(await file.arrayBuffer(), model.format, file.name, { ...options, samples: model.samples });
@@ -38,7 +37,7 @@ test('the cloud port actually reads four distinct files, animates two and round-
   const saved = parseScene(serializeScene(project.document({ graph: scene.logic, selectedId: null })));
   project.load(saved);
   assert.equal(project.assembly.totalSplatCost(), 1_000_000);
-  assert.deepEqual(saved.logic.gadgets.filter(g => g.kind === 'mover').map(g => g.cloneId), ['dirigeable', 'biplan']);
+  assert.deepEqual(saved.logic.gadgets.filter(g => g.kind === 'mover').map(g => g.cloneId), ['obj', 'splat']);
   assert.equal(saved.scans.length, 4);
   for (const scan of saved.scans) {
     const original = scene.importedScans.find(x => x.id === scan.id);

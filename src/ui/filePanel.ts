@@ -3,8 +3,7 @@ import { CreationLibrary, type CreationEntry } from '../io/creationLibrary';
 import { runFileTask } from '../io/fileTasks';
 import { remix, type SceneDocument } from '../io/sceneFile';
 import type { SplatFormat } from '../io/splatExporter';
-import { SPLAT_STRIDE } from '../types';
-import { preparePreset, type PresetChoice } from '../editor/presets';
+import { SPLAT_STRIDE, type ScenePreset } from '../types';
 import type { DreamsEditorController } from '../editor/editorController';
 import { byId } from './controls';
 import { decide } from './decision';
@@ -292,20 +291,14 @@ export class FilePanel {
     });
   }
 
-  async openPreset(scene: PresetChoice): Promise<void> {
-    if ('load' in scene && !this.dialog.open) {
-      this.open();
-      if (this.dialog.open) await this.run('Ouverture de ' + scene.name + '…', () => this.openPreset(scene));
-      return;
-    }
+  async openPreset(scene: ScenePreset): Promise<void> {
     if (!this.editor.canManageFiles || !await this.confirmReplace()) {
       if (this.dialog.open) this.message('Ouverture annulée.');
       return;
     }
-    const prepared = 'load' in scene ? await preparePreset(scene, this.editor.signal) : scene;
     this.beforeOpen();
     this.localId = null;
-    this.editor.loadPreset(prepared);
+    this.editor.loadPreset(scene);
     if (this.dialog.open) {
       await this.editor.whenSurfaceReady();
       this.dialog.close();

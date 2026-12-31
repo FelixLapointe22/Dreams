@@ -1,10 +1,11 @@
+import { ribbon } from '../fixtures/workbench.mjs';
 import { test, expect } from '@playwright/test';
-import { exportProject, openFiles } from './project.mjs';
+import { openFixture, exportProject, openFiles } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/?scene=jardin-des-orbes');
+  await openFixture(page);
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
 });
 
@@ -102,11 +103,9 @@ test('the workshop isolates its history and applies edits to one or all linked i
   await capture(page, info, 'mes-objets');
 });
 
-test('the sanctuary ribbon and its painted edges become one editable model by touch', async ({ page }, info) => {
+test('a long ribbon and its painted edges become one editable model by touch', async ({ page }, info) => {
+  await openFixture(page, ribbon);
   await page.locator('#quick-pencil').tap();
-  await page.locator('#project-btn').tap();
-  await page.locator('#preset-select').selectOption('sanctuaire-des-vents');
-  await expect(page.locator('#project-btn')).toHaveAccessibleName(/Sanctuaire des vents/);
   const before = await exportProject(page);
   const belongs = item => item.strokeId === 'ruban-du-vent';
   const dabs = before.sculptEdits.filter(belongs);
@@ -114,11 +113,11 @@ test('the sanctuary ribbon and its painted edges become one editable model by to
   expect(dabs.length).toBeGreaterThan(80);
   expect(borders).toHaveLength(2);
   await page.locator('#studio-message').waitFor({ state: 'hidden' });
-  await capture(page, info, 'sanctuaire');
+  await capture(page, info, 'ruban');
   await page.locator('[data-finger=draw]').tap();
   await page.locator('#mode-assembly-btn').tap();
   await page.locator('#group-shapes-btn').tap();
-  await page.touchscreen.tap(842, 238);
+  await page.touchscreen.tap(597, 417);
   await expect(page.locator('#confirm-group-btn')).toContainText('(1)');
   await page.locator('#confirm-group-btn').tap();
   await page.locator('#object-name').fill('Ruban des vents');
@@ -301,9 +300,9 @@ test('the workshop and object controls stay reachable in tablet, portrait and co
   expect(problems).toEqual([]);
 });
 
-test('a native tree with paint can be grouped, duplicated and played without moving the garden or the camera', async ({ page }, info) => {
+test('a native tree with paint can be grouped, duplicated and played without moving the terrain or the camera', async ({ page }, info) => {
   const scene = await exportProject(page);
-  const volumes = ['garden-trunk', 'garden-canopy', 'garden-leaves'];
+  const volumes = ['test-trunk', 'test-canopy', 'test-leaves'];
   const details = ['boughs', 'foliage', 'blossoms', 'petals'];
   await page.locator('#mode-assembly-btn').tap();
   await page.locator('#group-shapes-btn').tap();

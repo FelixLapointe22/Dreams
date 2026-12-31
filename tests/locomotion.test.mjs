@@ -23,7 +23,7 @@ function start(distance, spawn = [0, 0, 0]) {
   return { player, tick, pos: player.position };
 }
 
-test('no hands on the stick means no sideways drift in every demo, even on a rounded island', () => {
+test('releasing the stick prevents sideways drift on the studio floor and desert sand', () => {
   const assembly = new AssemblySystem();
   for (const scene of SCENE_PRESETS) {
     const terrain = new SdfSurface(scene.sculptEdits.map(compilePrimitive));
@@ -38,11 +38,10 @@ test('no hands on the stick means no sideways drift in every demo, even on a rou
     assert.equal(pos.z, scene.spawnPoint[2], scene.id);
     assert.ok(atRest.distanceTo(pos) < 1e-5, scene.id);
     assert.equal(player.velocity.length(), 0);
-    if (scene.id !== 'horloge-des-marees') continue;
+    if (scene.id !== 'pyramide-du-soleil') continue;
 
-    // The very flat mouldings of the distant towers used to trap the
-    // head or the torso in empty air above the flat mosaic.
-    assert.ok(Math.abs(pos.y - .232) < .003);
+    // The giant sand disc must not snag a jump in any direction.
+    assert.ok(Math.abs(pos.y) < .01);
     for (let i = 0; i < 16; i++) {
       player.respawn();
       tick(60);

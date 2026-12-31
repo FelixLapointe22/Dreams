@@ -49,9 +49,9 @@
 
       <header id="studio-topbar" aria-label="Commandes de l’atelier">
         <div class="cluster" id="project-actions">
-          <button id="project-btn" aria-describedby="project-state" data-sheet="project" class="floating" aria-expanded="false" aria-controls="studio-sidebar" aria-label="Projet · Jardin des orbes">
+          <button id="project-btn" aria-describedby="project-state" data-sheet="project" class="floating" aria-expanded="false" aria-controls="studio-sidebar" aria-label="Projet · Atelier vide">
             <svg class="comet" viewBox="0 0 34 34" aria-hidden="true"><use href="#gallery-comet"/></svg>
-            <span>Jardin des orbes</span><svg aria-hidden="true"><use href="#chevron"/></svg>
+            <span>Atelier vide</span><svg aria-hidden="true"><use href="#chevron"/></svg>
           </button>
           <label id="object-identity" class="floating" hidden>
             <i aria-hidden="true"></i>
@@ -418,6 +418,7 @@
                   <button class="sky-theme-btn" data-theme="dusk">Crépuscule</button>
                   <button class="sky-theme-btn" data-theme="dawn">Aube</button>
                   <button class="sky-theme-btn" data-theme="daylight">Jour</button>
+                  <button class="sky-theme-btn" data-theme="desert">Désert</button>
                   <button class="sky-theme-btn" data-theme="biolum">Nuit</button>
                 </div>
                 <label class="slider-field" for="slider-ambient">
@@ -707,7 +708,12 @@
               </label>
             </div>
             <div class="stack" id="selection-options">
-              <button class="row" id="scope-row" data-group-action="exit" hidden><svg aria-hidden="true"><use href="#retour"/></svg><span></span></button>
+              <div id="scope-tools" hidden>
+                <button class="row" id="scope-row" data-group-action="exit"><svg aria-hidden="true"><use href="#retour"/></svg><span></span></button>
+                <button id="scope-hide" aria-label="Masquer le décor" title="Masquer le décor">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/><path class="slash" d="M3 3L21 21"/></svg>
+                </button>
+              </div>
               <label class="field" id="single-clone-field"><span>Objets de la scène</span><select id="clone-select"></select></label>
               <div class="stack tight" id="collective-actions" hidden>
                 <label class="field" id="group-name-field">Nom du groupe

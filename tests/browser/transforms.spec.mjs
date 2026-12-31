@@ -1,10 +1,10 @@
 import { test, expect } from '@playwright/test';
-import { exportProject, openFiles } from './project.mjs';
+import { openFixture, exportProject, openFiles } from './project.mjs';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/?scene=jardin-des-orbes');
+  await openFixture(page);
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
   await page.locator('#mode-assembly-btn').tap();
   await expect(page.locator('#asm-tool-select')).toHaveAttribute('aria-pressed', 'true');

@@ -45,6 +45,11 @@ export class PuppetController {
   public camPitch = 0.36;
   public camDistance = 4.6;
 
+  private readonly aim = new THREE.Vector3();
+  private readonly boom = new THREE.Vector3();
+  private readonly follow = new THREE.Vector3();
+  private reach = Infinity;
+
   private coyoteTimer = 0;
   private jumpsRemaining = 2;
   private jumpBuffer = 0;
@@ -87,7 +92,7 @@ export class PuppetController {
     // Align 3rd-person camera yaw smoothly from current editor camera azimuth
     const offset = camera.position.clone().sub(this.spawnPoint);
     this.camYaw = Math.atan2(offset.x, offset.z);
-    this.camPitch = 0.34;
+    this.camPitch = THREE.MathUtils.clamp(-Math.asin(camera.getWorldDirection(this.aim).y), -.16, .34);
     this.respawn();
   }
 
@@ -109,6 +114,7 @@ export class PuppetController {
     this.jumpsRemaining = 2;
     this.yaw = this.camYaw + Math.PI;
     this.motion.reset(this.yaw);
+    this.reach = Infinity;
     this.spawnBurst(this.position.x, this.position.y + 0.2, this.position.z, [0.98, 0.76, 0.38], 10);
   }
 
@@ -203,7 +209,7 @@ export class PuppetController {
   public handlePointerDrag(movementX: number, movementY: number): void {
     if (!this.isPossessed || this.paused) return;
     this.camYaw -= movementX * 0.0055;
-    this.camPitch = Math.max(0.06, Math.min(1.22, this.camPitch + movementY * 0.0045));
+    this.camPitch = Math.max(-.16, Math.min(1.22, this.camPitch + movementY * 0.0045));
   }
 
   public handleWheel(deltaY: number): void {
@@ -291,7 +297,7 @@ export class PuppetController {
 
     const sprinting = this.running || this.padRunning || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
     this.camYaw -= this.padLook.x * clampedDt * 2.6;
-    this.camPitch = THREE.MathUtils.clamp(this.camPitch + this.padLook.y * clampedDt * 2, .06, 1.22);
+    this.camPitch = THREE.MathUtils.clamp(this.camPitch + this.padLook.y * clampedDt * 2, -.16, 1.22);
 
     this.jumpedThisStep = false;
 
@@ -423,20 +429,42 @@ export class PuppetController {
       if (p.life <= 0) this.puffs.splice(i, 1);
     }
 
-    // Smooth 3rd-person follow camera
-    const lookTarget = new THREE.Vector3(
-      this.position.x,
-      this.position.y + 0.68,
-      this.position.z
-    );
-    const cosP = Math.cos(this.camPitch);
-    const desiredCam = new THREE.Vector3(
-      lookTarget.x + Math.sin(this.camYaw) * cosP * this.camDistance,
-      lookTarget.y + Math.sin(this.camPitch) * this.camDistance,
-      lookTarget.z + Math.cos(this.camYaw) * cosP * this.camDistance
-    );
-    camera.position.lerp(desiredCam, Math.min(1, 12.0 * clampedDt));
-    camera.lookAt(lookTarget);
+    this.followPlayer(clampedDt, distFn, camera);
+  }
+
+  /** Probe from the body towards the camera. Keep the unconstrained orbit
+   * separate, so a wall can shorten the boom without trapping the next turn
+   * or changing the zoom selected by the player. */
+  private followPlayer(dt: number, distance: WorldDistanceFn, camera: THREE.PerspectiveCamera): void {
+    const aim = this.aim.copy(this.position);
+    aim.y += .68;
+    const lift = .56 * (1 - THREE.MathUtils.smoothstep(this.camPitch, -.025, .34));
+    const horizontal = Math.cos(this.camPitch) * this.camDistance;
+    const boom = this.boom.set(Math.sin(this.camYaw) * horizontal, Math.sin(this.camPitch) * this.camDistance + lift,
+      Math.cos(this.camYaw) * horizontal).add(aim);
+    this.follow.lerp(boom, this.reach === Infinity ? 1 : Math.min(1, 12 * dt));
+    boom.subVectors(this.follow, aim);
+    const length = boom.length();
+    if (length < .001) return;
+    boom.multiplyScalar(1 / length);
+
+    // The contact field is capped at 30 cm. This also bounds the stride
+    // across a thin wall. Leave room for the corners of the near plane.
+    const radius = Math.max(.15, camera.near * 1.7);
+    let free = length;
+    for (let s = .06; s <= length; ) {
+      const d = distance(aim.x + s * boom.x, aim.y + s * boom.y, aim.z + s * boom.z);
+      if (d <= radius) {
+        free = Math.max(.05, s - .07);
+        break;
+      }
+      if (s === length) break;
+      s = Math.min(length, s + (d >= .3 ? .26 : Math.max(.03, d - radius)));
+    }
+    this.reach = Math.min(free, this.reach + 7 * dt);
+    camera.position.copy(aim).addScaledVector(boom, this.reach);
+    aim.y += lift * this.reach / length;
+    camera.lookAt(aim);
   }
 
   public writePuppetSplatsToBuffer(

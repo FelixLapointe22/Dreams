@@ -176,16 +176,23 @@ function bindAlignment(editor: DreamsEditorController): () => void {
   const surfaces = buttons('#guide-snap-btn, #placement-surface');
   for (const button of surfaces) button.onclick = () => editor.toggleSurface();
   const levels = buttons('[data-backdrop]');
-  for (const button of levels) button.onclick = () => {
-    guides.backdrop = button.dataset.backdrop as typeof guides.backdrop;
+  const mask = byId('scope-hide');
+  let unmasked: 'visible' | 'dim' = 'dim';
+  function backdrop(value: typeof guides.backdrop): void {
+    if (guides.backdrop !== 'hidden') unmasked = guides.backdrop;
+    guides.backdrop = value;
     editor.objects.updateBackdrop();
     editor.refreshUi();
-  };
+  }
+  mask.onclick = () => backdrop(guides.backdrop === 'hidden' ? unmasked : 'hidden');
+  for (const button of levels) button.onclick = () => backdrop(button.dataset.backdrop as typeof guides.backdrop);
   return () => {
     for (const { button, key } of toggles) pressed(button, guides[key]);
     for (const { button, step } of choices) pressed(button, guides.gridStep === step);
     for (const button of surfaces) pressed(button, editor.followingSurface);
     byId('workshop-backdrop').hidden = !editor.objects.hasBackdrop;
+    pressed(mask, guides.backdrop === 'hidden');
+    mask.title = guides.backdrop === 'hidden' ? 'Afficher le décor' : 'Masquer le décor';
     for (const button of levels) pressed(button, guides.backdrop === button.dataset.backdrop);
   };
 }

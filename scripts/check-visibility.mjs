@@ -18,16 +18,18 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   const measurements = await page.evaluate(async () => {
     const { DreamsEditorController } = await import('/src/editor/editorController.ts');
-    const { GALLERY_PRESETS, BLANK_STUDIO, preparePreset } = await import('/src/editor/presets.ts');
+    const { PYRAMID } = await import('/src/catalog/scenes/pyramid.ts');
+    const { BLANK_STUDIO } = await import('/src/catalog/scenes/blankStudio.ts');
+    const { workbench } = await import('/tests/fixtures/workbench.mjs');
+    const { animatedFixture } = await import('/tests/fixtures/animated.mjs');
     const editor = new DreamsEditorController(document.getElementById('viewport-container'));
     const { camera, renderer, splats, scene } = editor;
     const gl = renderer.getContext(), measurements = [];
     renderer.setAnimationLoop(null);
     editor.timer.getDelta = () => 1 / 60;
-    // The Port's airship and plane set a new depth extreme each frame.
-    // Test real playback with the follow camera at rest. The bottom quarter
-    // covers both the outer gold trim and the front of the compass ring.
-    async function checkPort(pixels, reference, w, h) {
+    // Moving tiles change depth extrema above a stationary floor. With the camera
+    // at rest no pixel in the bottom quarter should flicker during playback.
+    async function checkStability(pixels, reference, w, h) {
       const { PREVIEW_FLAG } = await import('/src/splats/layout.ts');
       const { puppet, logic, viewport } = editor;
       const sample = () => {
@@ -40,8 +42,8 @@ try {
       };
       for (let i = 0; i < 12; i++) sample();
       const eye = camera.position.clone(), rotation = camera.quaternion.clone();
-      const poses = splats.ranges.matrices.slice(0, 2).map(m => m.clone());
-      const moved = [false, false];
+      const poses = splats.ranges.matrices.slice(0, 18).map(m => m.clone());
+      const moved = poses.map(() => false);
       const fixed = new Uint32Array(splats.sceneCount);
       const start = new Uint32Array(reference.buffer), current = new Uint32Array(pixels.buffer);
       const bottom = w * Math.floor(h / 4);
@@ -49,33 +51,32 @@ try {
       for (let frame = 0; frame <= 48; frame++) {
         if (frame) sample();
         if (!puppet.isPossessed || !puppet.isGrounded || eye.distanceToSquared(camera.position) > 1e-14 ||
-            rotation.angleTo(camera.quaternion) > 1e-6) throw Error('Port camera moved');
-        if (w !== gl.drawingBufferWidth || h !== gl.drawingBufferHeight) throw Error('Port resized');
+            rotation.angleTo(camera.quaternion) > 1e-6) throw Error('Motion test camera moved');
+        if (w !== gl.drawingBufferWidth || h !== gl.drawingBufferHeight) throw Error('Motion test resized');
         gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, frame ? pixels : reference);
-        if (gl.getError() || gl.isContextLost()) throw Error('Port WebGL');
+        if (gl.getError() || gl.isContextLost()) throw Error('Motion test WebGL');
         const geometry = splats.mesh.geometry, order = geometry.attributes.aIndex.array;
         let n = 0;
         for (let i = 0; i < geometry.instanceCount; i++) {
           if (order[i] & PREVIEW_FLAG) continue; // Any pose slot
           if (!frame) fixed[n] = order[i];
-          if (order[i] !== fixed[n++]) throw Error('Port scenery reordered, frame ' + frame);
+          if (order[i] !== fixed[n++]) throw Error('Motion test scenery reordered, frame ' + frame);
         }
         if (!frame) fixedCount = n;
-        if (n !== fixedCount || n < 500_000) throw Error('Port scenery changed');
+        if (n !== fixedCount || n < 500_000) throw Error('Motion test scenery changed at frame ' + frame + ', fixed ' + fixedCount + ', now ' + n);
         if (!frame) continue;
-        for (let i = 0; i < 2; i++) moved[i] ||= !poses[i].equals(splats.ranges.matrices[i]);
+        for (let i = 0; i < poses.length; i++) moved[i] ||= !poses[i].equals(splats.ranges.matrices[i]);
         for (let i = 0; i < bottom; i++) if (start[i] !== current[i]) changes++;
         if (frame % 8 === 0) await new Promise(resolve => requestAnimationFrame(resolve));
       }
-      if (!moved.every(Boolean) || splats.sceneCount !== 1_000_000) throw Error('Port animation missing');
-      if (changes) throw Error('Port platform flicker: ' + changes + ' changed pixels');
+      if (!moved.every(Boolean) || splats.sceneCount !== 1_000_000) throw Error('Motion test animation missing');
+      if (changes) throw Error('Motion test platform flicker: ' + changes + ' changed pixels');
       return { frames: 48, fixedCount, rimPixels: bottom, changes };
     }
     try {
-      for (const id of ['horloge-des-marees', 'port-des-nuages', 'jardin-des-orbes']) {
-        const preset = await preparePreset(GALLERY_PRESETS.find(p => p.id === id));
-        // Insert the opaque disc in a transient copy, crossing the garden.
-        const disc = id === 'jardin-des-orbes';
+      for (const preset of [animatedFixture(), PYRAMID, workbench]) {
+        const { id } = preset;
+        const disc = preset === workbench;
         const floor = { ...BLANK_STUDIO.clones[0], id: 'test-disc', position: [0, .6, 0], scale: .25 };
         editor.loadPreset(disc ? { ...preset, clones: [...preset.clones, floor] } : preset);
         await editor.whenSurfaceReady();
@@ -86,7 +87,7 @@ try {
         const pixels = new Uint8Array(w * h * 4), reference = pixels.slice();
         const result = { id, width: w, height: h, views: 0, skipped: 0, changedPixels: 0 };
         if (disc) result.hiddenByDisc = 0;
-        if (id === 'port-des-nuages') result.playback = await checkPort(pixels, reference, w, h);
+        if (id === 'density') result.playback = await checkStability(pixels, reference, w, h);
         const ranges = splats.display ?? splats.ranges.posed;
         const draw = buffer => {
           renderer.render(scene, camera);
@@ -98,8 +99,17 @@ try {
         const output = new Uint32Array(pixels.buffer), expected = new Uint32Array(reference.buffer);
         for (let i = 0; i < 36; i++) {
           const a = i * .31, d = i < 14 ? 4.6 : i < 24 ? 1.65 : 9;
-          camera.position.set(Math.sin(a) * d, .9 + 3.4 * Math.sin(2 * a), Math.cos(a) * d + 1);
-          camera.lookAt(0, .9, 1);
+          if (preset === PYRAMID && i < 12) {
+            camera.position.set(Math.sin(a) * 32, 5 + 4 * Math.cos(a), Math.cos(a) * 32);
+            camera.lookAt(0, 4.6, 0);
+          } else if (preset === PYRAMID) {
+            const z = 22 - (i - 12) * 1.1;
+            camera.position.set(Math.sin(a), 1.6, z);
+            camera.lookAt(0, 2, z - 4);
+          } else {
+            camera.position.set(Math.sin(a) * d, .9 + 3.4 * Math.sin(2 * a), Math.cos(a) * d + 1);
+            camera.lookAt(0, .9, 1);
+          }
           camera.updateMatrixWorld();
           splats.update(camera, i / 60);
           const visible = draw(pixels);

@@ -1,12 +1,12 @@
 import { test, expect } from '@playwright/test';
 import { Vector3 } from 'three';
-import { download, exportProject, openFiles } from './project.mjs';
+import { openFixture, download, exportProject, openFiles } from './project.mjs';
 import { rotationQuaternion } from '../../src/editor/instanceRotation.ts';
 
 test.use({ viewport: { width: 1194, height: 834 }, hasTouch: true });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/?scene=jardin-des-orbes');
+  await openFixture(page);
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
   await page.locator('#mode-assembly-btn').tap();
 });
@@ -47,7 +47,7 @@ async function chroma(page) {
   }, 'data:image/png;base64,' + png.toString('base64'));
 }
 
-test('nested workshop and group isolation leave the active island colourful and restore the garden on exit', async ({ page }) => {
+test('nested workshop and group isolation leave the active island colourful and restore the full scene on exit', async ({ page }) => {
   await pair(page);
   await page.locator('#group-selection-btn').tap();
   const original = await exportProject(page);
@@ -71,6 +71,7 @@ test('nested workshop and group isolation leave the active island colourful and 
 });
 
 async function center(locator) {
+  await expect(locator).toBeVisible();
   const box = await locator.boundingBox();
   return [box.x + box.width / 2, box.y + box.height / 2];
 }
