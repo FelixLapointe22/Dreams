@@ -260,13 +260,11 @@ export class ObjectEditor {
   }
 
   /** Navigation affects the picker only. Every structural change is one edit. */
-  groupAction(action: 'group' | 'join' | 'ungroup' | 'enter' | 'exit' | 'rename' | 'release' | 'browse', value = ''): void {
+  groupAction(action: 'group' | 'join' | 'ungroup' | 'enter' | 'exit' | 'rename' | 'release', value = ''): void {
     const { assembly, brush } = this.project;
     if (!this.editor.canManageFiles || brush.mode !== 'assembly' || this.editor.logic.testing) return;
     const { selectedGroup, groups, selection } = assembly;
-    if (action === 'browse') {
-      assembly.browseGroup(value || undefined);
-    } else if (action === 'exit') {
+    if (action === 'exit') {
       if (!groups.scope) return;
       assembly.leaveGroup();
     } else if (action === 'enter') {

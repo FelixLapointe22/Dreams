@@ -3,6 +3,14 @@ import { sculptedStudio } from '../fixtures/sculptedStudio.mjs';
 import { expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
+export async function selectObject(page, id, panel = 'assembly') {
+  const multi = page.locator('#asm-tool-multi');
+  if (await multi.getAttribute('aria-pressed') === 'true') await multi.tap();
+  await page.locator('#multi-list-btn').tap();
+  await page.locator('[data-unit="' + id + '"]').tap();
+  if (panel !== 'tree') await page.locator(panel === 'move' ? '#move-object-btn' : '#mode-assembly-btn').tap();
+}
+
 export async function openFixture(page, document = workbench) {
   await page.goto('/?scene=scene-vierge');
   await openFiles(page);

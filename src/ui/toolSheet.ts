@@ -5,7 +5,7 @@ import { buttons, byId } from './controls';
 const titles = {
   sculpt: 'Modeler', paint: 'Peindre', coat: 'Teinter', effects: 'Animer',
   assembly: 'Objets', logic: 'Logique', shape: 'Forme', form: 'Régler la forme', profile: 'Texture',
-  color: 'Couleur', movement: 'Mouvement', intensity: 'Effets', catalog: 'Catalogue',
+  color: 'Couleur', movement: 'Mouvement', intensity: 'Effets', catalog: 'Ajouter', tree: 'Objets', move: 'Déplacer',
   lights: 'Lumières', gadget: 'Gadgets', radius: 'Rayon du pinceau', pressure: 'Pression de sculpture', settings: 'Réglages de l’atelier', project: 'Projet',
   library: 'Mes objets', parts: 'Formes et peinture',
   transform: 'Transformer', collective: 'Transformer ensemble',
@@ -49,13 +49,13 @@ export class ToolSheet {
 
     // Consume the dismissing down event before OrbitControls or a brush can take it.
     byId('viewport-container').addEventListener('pointerdown', event => {
-      if (!this.page) return;
+      if (!this.page || this.page === 'tree' || this.page === 'move') return;
       event.preventDefault();
       event.stopImmediatePropagation();
       this.close();
     }, { capture: true, signal });
     window.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !this.page || document.querySelector('dialog[open]')) return;
+      if (event.key !== 'Escape' || this.editor.drawing || !this.page || document.querySelector('dialog[open]')) return;
       if (event.target instanceof HTMLInputElement && event.target.id === 'group-name') return;
       if (this.page !== 'collective' && event.target instanceof HTMLInputElement && event.target.closest('.pose-value')) return;
       event.preventDefault();
@@ -65,7 +65,7 @@ export class ToolSheet {
     this.body.addEventListener('click', event => {
       const button = event.composedPath().find(node => node instanceof HTMLButtonElement);
       if (!button) return;
-      if (button.id === 'reset-view-btn' || button.dataset.gadget === 'light' || button.matches('[data-frame], [data-density]') ||
+      if (button.id === 'asm-tool-stamp' || button.id === 'reset-view-btn' || button.dataset.gadget === 'light' || button.matches('[data-frame], [data-density]') ||
           (this.root.classList.contains('quick') && button.matches('.prim-btn, [data-profile-id], [data-effect-id], [data-bp-id], [data-gadget]'))) {
         this.close(true);
       }
@@ -142,6 +142,11 @@ export class ToolSheet {
   }
 
   open(page: Page, opener: HTMLElement): void {
+    if (page === 'tree' && this.editor.brush.assembly.subTool === 'stamp') {
+      this.editor.brush.assembly.subTool = 'select';
+      this.editor.interaction.selectAfterPlacement = false;
+      this.editor.scheduleStrokePreview();
+    }
     if (page === 'collective' && this.editor.assembly.selection.ids.size < 2) return;
     if (this.page && page !== this.page) this.leavePage();
     this.restoreSections();
@@ -165,8 +170,8 @@ export class ToolSheet {
     this.root.hidden = false;
     this.onOpen?.(page);
     this.updateTriggers();
+    if (page !== 'tree') this.body.scrollTop = 0;
     this.editor.refreshUi();
-    this.body.scrollTop = 0;
     this.closeButton.focus({ preventScroll: true });
   }
 
@@ -178,10 +183,11 @@ export class ToolSheet {
 
   close(restoreFocus = false): void {
     if (!this.page) return;
+    const wasTree = this.page === 'tree';
     this.page = null;
     this.root.hidden = true;
     this.leavePage();
-    if (this.editor.logic.selected?.kind === 'light') this.editor.refreshUi();
+    if (wasTree || this.editor.logic.selected?.kind === 'light') this.editor.refreshUi();
     if (this.opener?.matches('[data-handle]')) this.editor.handles.sync();
     this.restoreSections();
     this.updateTriggers();
@@ -212,6 +218,8 @@ export class ToolSheet {
       byId('section-coat-material').hidden = !applyFinish;
       byId('section-style-flecks').hidden = !applyStyle;
     }
+    if (this.page === 'move' && (!this.editor.assembly.selection.ids.size || brush.assembly.subTool !== 'select')) this.close();
+    if (this.page === 'tree') this.title.textContent = this.editor.assembly.groups.scope?.name ?? 'Objets';
     if (this.page === 'assembly') {
       byId('section-pigment').hidden = brush.assembly.subTool === 'select' && !this.editor.assembly.selectedCloneId;
     }

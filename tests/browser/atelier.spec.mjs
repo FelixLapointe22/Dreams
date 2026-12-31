@@ -1,3 +1,4 @@
+import { selectObject } from './project.mjs';
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { openFixture, download, exportProject, openFiles, loadSculptedStudio } from './project.mjs';
@@ -105,8 +106,13 @@ test('six modes, quick pickers, long press, precise size, escape and a single sh
     paint: 'Peindre', coat: 'Teinter', effects: 'Animer', assembly: 'Objets', logic: 'Logique', sculpt: 'Modeler',
   })) {
     await mode(page, id).tap();
-    await expect(page.locator('#palette')).toHaveAccessibleName('Palette · ' + label);
-    await expect(page.locator('[data-rail]:visible')).toHaveCount(1);
+    if (id === 'assembly') {
+      await expect(page.locator('#palette')).toBeHidden();
+      await expect(page.locator('#object-dock')).toBeVisible();
+    } else {
+      await expect(page.locator('#palette')).toHaveAccessibleName('Palette · ' + label);
+      await expect(page.locator('[data-rail]:visible')).toHaveCount(1);
+    }
     await expect(sheet).toBeHidden();
     await mode(page, id).tap();
     await expect(page.locator('#sheet-title')).toHaveText(label);
@@ -289,9 +295,7 @@ test('place a two-point series, select by name and edit a single clone without t
   await page.locator('#undo-btn').tap();
   expect(await exportProject(page)).toEqual(original);
   await page.locator('#redo-btn').tap();
-  await page.locator('#asm-tool-select').tap();
-  await page.locator('#asm-settings').tap();
-  await page.locator('#clone-select').selectOption(placed.clones.at(-2).id);
+  await selectObject(page, placed.clones.at(-2).id);
   await page.locator('#clone-tag').fill('Lumière du soir');
   await page.locator('[data-axis=Y]').fill('2.35');
   await page.locator('[data-axis=Y]').blur();
@@ -309,7 +313,10 @@ test('place a two-point series, select by name and edit a single clone without t
 async function bridge(page, repeated = false) {
   await loadSculptedStudio(page);
   await mode(page, 'assembly').tap();
-  if (repeated) await page.locator('#asm-tool-stamp').tap();
+  if (repeated) {
+    await page.locator('#catalog-btn').tap();
+    await page.locator('#asm-tool-stamp').tap();
+  }
   else {
     await page.locator('#catalog-btn').tap();
     await page.locator('#bp-floating-pad-btn').tap();
@@ -328,7 +335,7 @@ async function bridge(page, repeated = false) {
     await expect(page.locator('#asm-tool-stamp')).toHaveAttribute('aria-pressed', 'true');
     await page.locator('#select-series-btn').tap();
   }
-  await expect(page.locator('#multi-list-btn')).toHaveText('6 objets');
+  await expect(page.locator('#object-title')).toHaveText('6 objets');
   await expect(page.locator('#asm-tool-multi')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#selection-marks .selection-ticks')).toHaveAttribute('d', /^(M[^M]+){6}$/);
   await expect(page.locator('#rotate-handle')).toBeVisible();
@@ -352,7 +359,7 @@ function translation(before, after, first = 0) {
 test('move a bridge of six by touch, then five, preserving the curve and one undo per gesture', { tag: '@cdp' }, async ({ page }, info) => {
   const original = await bridge(page);
   expect(original.clones).toHaveLength(6);
-  const count = page.locator('#multi-list-btn');
+  const count = page.locator('#object-title');
   const touch = await touches(page);
   const drag = async (preview = false) => {
     const marks = page.locator('.selection-dots');
@@ -407,10 +414,10 @@ test('move a bridge of six by touch, then five, preserving the curve and one und
 
 test('recover repeated placement, refine from the list and return to single-object editing', async ({ page }, info) => {
   const placed = await bridge(page, true);
-  const count = page.locator('#multi-list-btn');
-  await page.locator('#object-dock [data-clones=none]').tap();
-  await expect(count).toHaveText('Liste');
-  await count.tap();
+  const count = page.locator('#object-title');
+  await page.locator('#multi-actions [data-clones=none]').tap();
+  await expect(count).toHaveText('0 objet');
+  await page.locator('#multi-list-btn').tap();
   const checks = page.locator('#clone-list input');
   await expect(checks).toHaveCount(6);
   await page.locator('#multi-options [data-clones=all]').tap();
@@ -422,7 +429,7 @@ test('recover repeated placement, refine from the list and return to single-obje
   await page.screenshot({ path: info.outputPath('pont-liste.png'), animations: 'disabled' });
   await closeSheet(page);
   await expect(count).toHaveText('5 objets');
-  await page.locator('#object-dock [data-clones=none]').tap();
+  await page.locator('#multi-actions [data-clones=none]').tap();
   await page.touchscreen.tap(300, 405);
   await expect(count).toHaveText('1 objet');
   await page.locator('#leave-multi-btn').tap();
@@ -436,14 +443,14 @@ test('recover repeated placement, refine from the list and return to single-obje
 
 test('Shift-click toggles without dragging, fast release moves the selection and Shift-drag keeps the view plane', { tag: '@cdp' }, async ({ page }) => {
   const placed = await bridge(page);
-  await page.locator('#asm-tool-select').click();
+  await page.locator('#asm-tool-multi').click();
   await page.mouse.click(300, 405);
   await page.keyboard.down('Shift');
   await page.mouse.click(890, 405);
   await page.keyboard.up('Shift');
-  await expect(page.locator('#multi-list-btn')).toHaveText('2 objets');
+  await expect(page.locator('#object-title')).toHaveText('2 objets');
   await page.keyboard.press('Control+a');
-  await expect(page.locator('#multi-list-btn')).toHaveText('6 objets');
+  await expect(page.locator('#object-title')).toHaveText('6 objets');
   const device = await page.context().newCDPSession(page);
   await device.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 300, y: 405, button: 'left', buttons: 1 });
   await device.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 350, y: 445, button: 'left', buttons: 0 });
@@ -459,27 +466,27 @@ test('Shift-click toggles without dragging, fast release moves the selection and
   const view = translation(placed, await exportProject(page));
   expect(Math.abs(view[1])).toBeGreaterThan(.1);
   await page.keyboard.press('Escape');
-  await expect(page.locator('#asm-tool-select')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#asm-tool-multi')).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('multiple selection stays compact, excludes the scenery and disappears during play', async ({ page }, info) => {
   const initial = await exportProject(page);
   await mode(page, 'assembly').tap();
   await page.locator('#asm-tool-multi').tap();
-  await page.locator('#object-dock [data-clones=all]').tap();
-  const count = page.locator('#multi-list-btn');
+  await page.locator('#multi-actions [data-clones=all]').tap();
+  const count = page.locator('#object-title');
   await expect(count).toHaveText(initial.clones.length + ' objets');
   await expect(page.locator('#undo-btn')).toBeDisabled();
   await expect(page.locator('#selection-marks')).toBeVisible();
   await openFiles(page);
   const selected = await download(page, 'splat');
   await page.locator('#close-files').tap();
-  await page.locator('#object-dock [data-clones=none]').tap();
+  await page.locator('#multi-actions [data-clones=none]').tap();
   await openFiles(page);
   const unselected = await download(page, 'splat');
   await page.locator('#close-files').tap();
   expect(selected.equals(unselected)).toBe(true);
-  await page.locator('#object-dock [data-clones=all]').tap();
+  await page.locator('#multi-actions [data-clones=all]').tap();
   await page.locator('#possess-play-btn').tap();
   await expect(page.locator('#selection-marks')).toBeHidden();
   await expect(page.locator('#object-dock')).toBeHidden();
@@ -487,12 +494,12 @@ test('multiple selection stays compact, excludes the scenery and disappears duri
   await expect(count).toBeVisible();
   for (const [width, height] of [[1194,834], [834,1194], [1024,768], [390,844], [320,568], [320,520], [844,390]]) {
     await page.setViewportSize({ width, height });
-    const palette = await page.locator('#palette').boundingBox();
+    await expect(page.locator('#palette')).toBeHidden();
     const dock = await page.locator('#object-dock').boundingBox();
     expect(dock.x).toBeGreaterThanOrEqual(0);
     expect(dock.x + dock.width).toBeLessThanOrEqual(width);
-    expect(palette.y + palette.height <= dock.y || palette.x + palette.width <= dock.x).toBe(true);
-    await count.tap();
+    expect(dock.y + dock.height).toBeLessThanOrEqual((await page.locator('#editor-mode-nav').boundingBox()).y);
+    await page.locator('#multi-list-btn').tap();
     await expect(page.locator('#clone-list input:checked')).toHaveCount(initial.clones.length);
     expect(await page.locator('#sheet-body').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await closeSheet(page);
@@ -689,9 +696,7 @@ test('deleting a target or a wired gadget requires confirmation and undo restore
   const mover = original.logic.gadgets.find(g => g.kind === 'mover');
   const modal = page.locator('#decision-dialog');
   await mode(page, 'assembly').tap();
-  await page.locator('#asm-tool-select').tap();
-  await page.locator('#asm-settings').tap();
-  await page.locator('#clone-select').selectOption(mover.cloneId);
+  await selectObject(page, mover.cloneId);
   const deletion = page.locator('#delete-clone-btn');
   await deletion.tap();
   await expect(modal).toContainText(/gadget/);

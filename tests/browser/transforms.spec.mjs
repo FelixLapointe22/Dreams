@@ -1,3 +1,4 @@
+import { selectObject } from './project.mjs';
 import { test, expect } from '@playwright/test';
 import { openFixture, exportProject, openFiles } from './project.mjs';
 
@@ -7,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await openFixture(page);
   await expect(page.locator('#viewport-container canvas')).toBeVisible();
   await page.locator('#mode-assembly-btn').tap();
-  await expect(page.locator('#asm-tool-select')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#asm-tool-multi')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#object-handles')).toBeHidden();
 });
 test.afterEach(async ({ page }) => {
@@ -15,8 +16,7 @@ test.afterEach(async ({ page }) => {
 });
 
 async function selectLight(page) {
-  await page.locator('#asm-settings').tap();
-  await page.locator('#clone-select').selectOption('light');
+  await selectObject(page, 'light', 'tree');
   await page.locator('#close-sheet').tap();
   await expect(page.locator('#rotate-handle')).toBeVisible();
 }
@@ -34,6 +34,7 @@ const capture = (page, info, name) => page.screenshot({ path: info.outputPath(na
 const light = scene => scene.clones.find(clone => clone.id === 'light');
 
 test('handles adjust just the selected copy with a single undo per drag, and cancel restores redo', async ({ page }, info) => {
+  await page.locator('#catalog-btn').tap();
   await page.locator('#new-object-btn').tap();
   await page.mouse.move(567, 413);
   await page.mouse.down();
@@ -269,8 +270,7 @@ test('axis factors and signed angles carry from touch placement to play, JSON an
   });
   await expect(page.locator('#files-dialog')).toBeHidden();
   await page.locator('#mode-assembly-btn').tap();
-  await page.locator('#asm-settings').tap();
-  await page.locator('#clone-select').selectOption(clone.id);
+  await selectObject(page, clone.id, 'tree');
   await page.locator('#close-sheet').tap();
   await page.locator('#rotate-handle').tap();
   for (const [axis, text] of Object.entries(angles)) {
@@ -296,6 +296,7 @@ test('the handles follow the viewport and disappear outside selection', async ({
     }
   }
   await page.setViewportSize({ width: 1194, height: 834 });
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await expect(page.locator('#object-handles')).toBeHidden();
   await page.locator('#close-sheet').tap();
@@ -304,6 +305,7 @@ test('the handles follow the viewport and disappear outside selection', async ({
   await expect(page.locator('#object-handles')).toBeHidden();
   await page.locator('#unpossess-btn').tap();
   await expect(page.locator('#scale-handle')).toBeVisible();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#asm-tool-stamp').tap();
   await expect(page.locator('#object-handles')).toBeHidden();
   await page.locator('#mode-sculpt-btn').tap();

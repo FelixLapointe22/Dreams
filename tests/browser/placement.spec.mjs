@@ -1,3 +1,4 @@
+import { selectObject } from './project.mjs';
 import { test, expect } from '@playwright/test';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { bridgeScene, onRamp } from '../bridges.mjs';
@@ -46,6 +47,7 @@ test.afterEach(async ({ page }) => expect((await page.pageErrors()).map(e => e.m
 
 test('touch placement shows the exact snapped point before confirming, even without a visible lattice', async ({ page }, info) => {
   await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#asm-tool-stamp').tap();
   await page.locator('#asm-settings').tap();
   const settings = page.locator('#assembly-guides');
@@ -84,7 +86,7 @@ test('touch placement shows the exact snapped point before confirming, even with
   expect(box.y + centre).toBeCloseTo(v, 0);
   await shot(page, info, 'pose');
   // The new step applies only when the user aims again.
-  await page.locator('#asm-settings').tap();
+  await page.locator('#mode-assembly-btn').tap();
   await settings.locator('[data-step="1"]').tap();
   await page.locator('#close-sheet').tap();
   await expect(marker).toHaveText('0,25 m');
@@ -100,8 +102,7 @@ test('touch placement shows the exact snapped point before confirming, even with
 test('the slope joins two groups, the live preview survives magnet release, and framing and orbit are reversible', async ({ page }, info) => {
   await openBridges(page);
   const before = await exportProject(page);
-  await page.locator('#asm-settings').tap();
-  await page.locator('#clone-select').selectOption('group-1');
+  await selectObject(page, 'group-1', 'move');
   await page.locator('[data-plane=surface]').tap();
   await page.locator('#assembly-magnet-btn').tap();
   await shot(page, info, 'reglages');
@@ -174,8 +175,7 @@ test('changing selection offers framing again for groups and for ungrouped shape
   const before = await exportProject(page);
   const quick = page.locator('#frame-quick');
   for (const id of ['group-0', 'group-1']) {
-    await page.locator('#asm-settings').tap();
-    await page.locator('#clone-select').selectOption(id);
+    await selectObject(page, id, 'tree');
     await page.locator('#close-sheet').tap();
     await expect(quick).toHaveAccessibleName('Cadrer la sélection');
     await quick.tap();
@@ -185,6 +185,7 @@ test('changing selection offers framing again for groups and for ungrouped shape
   await quick.tap();
   await expect(quick).toHaveAccessibleName('Cadrer la sélection');
   await page.locator('#leave-multi-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#group-shapes-btn').tap();
   const parts = page.locator('#group-dock [data-frame=quick]');
   await expect(parts).toBeHidden();
@@ -201,8 +202,7 @@ test('changing selection offers framing again for groups and for ungrouped shape
   await parts.tap();
   await page.setViewportSize({ width: 1194, height: 834 });
   await page.locator('#cancel-group-btn').tap();
-  await page.locator('#asm-settings').tap();
-  await page.locator('#clone-select').selectOption('group-0');
+  await selectObject(page, 'group-0', 'tree');
   await page.locator('#close-sheet').tap();
   await quick.tap();
   await expect(quick).toHaveAccessibleName('Vue précédente');
@@ -216,8 +216,7 @@ test('changing selection offers framing again for groups and for ungrouped shape
 test('the three levels of workshop context are view-only and leave the orbit and the project intact', async ({ page }, info) => {
   const before = await exportProject(page);
   await page.locator('#mode-assembly-btn').tap();
-  await page.locator('#asm-settings').tap();
-  await page.locator('#clone-select').selectOption('light');
+  await selectObject(page, 'light', 'tree');
   await page.locator('#close-sheet').tap();
   await page.locator('#frame-quick').tap();
   await page.locator('#edit-object-btn').tap();
@@ -244,8 +243,7 @@ test('the three levels of workshop context are view-only and leave the orbit and
 test('a second finger cancels a snapped group drag, and a fast pen lift keeps the last Y tick', { tag: '@cdp' }, async ({ page }, info) => {
   await openBridges(page);
   const before = await exportProject(page);
-  await page.locator('#asm-settings').tap();
-  await page.locator('#clone-select').selectOption('group-1');
+  await selectObject(page, 'group-1', 'move');
   await page.locator('#assembly-magnet-btn').tap();
   await page.locator('#close-sheet').tap();
   const device = await page.context().newCDPSession(page);
@@ -261,7 +259,7 @@ test('a second finger cancels a snapped group drag, and a fast pen lift keeps th
   await expect(page.locator('#grid-point')).toBeHidden();
   await expect(page.locator('#undo-btn')).toBeDisabled();
   expect(await exportProject(page)).toEqual(before);
-  await page.locator('#asm-settings').tap();
+  await page.locator('#move-object-btn').tap();
   await page.locator('[data-plane=height]').tap();
   await page.locator('#close-sheet').tap();
   const pen = (type, height) => device.send('Input.dispatchMouseEvent', {
@@ -290,6 +288,7 @@ test('a second finger cancels a snapped group drag, and a fast pen lift keeps th
 test('a two-point series snaps only the endpoints, and Modeler stamps use the same grid', async ({ page }) => {
   const before = await exportProject(page);
   await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#asm-tool-stamp').tap();
   await page.locator('#asm-settings').tap();
   await page.locator('#assembly-magnet-btn').tap();

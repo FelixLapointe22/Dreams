@@ -24,6 +24,16 @@
     <div id="app" inert>
       <main id="viewport-container" aria-label="Canevas de création et de jeu 3D">
         <div id="grid-point" aria-hidden="true" hidden></div>
+        <svg id="selection-contour" aria-hidden="true" hidden>
+          <defs>
+            <path id="selection-shape"/>
+            <mask id="selection-edge" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+              <rect width="100%" height="100%" fill="white" stroke="none"/>
+              <use href="#selection-shape" fill="black" stroke="black" stroke-width="6"/>
+            </mask>
+          </defs>
+          <use href="#selection-shape" mask="url(#selection-edge)" stroke-width="11"/>
+        </svg>
         <div id="selection-marks" aria-hidden="true" hidden>
           <svg><path class="selection-dots"/><path class="selection-ticks"/></svg>
         </div>
@@ -131,13 +141,6 @@
             <button id="movement-btn" data-sheet="movement" aria-label="Mouvement"><svg aria-hidden="true"><use href="#air"/></svg><svg class="arrow" aria-hidden="true"><use href="#chevron"/></svg></button>
             <button id="effects-pause" class="tool" data-pause><svg aria-hidden="true"><use href="#pause"/></svg><span>Pause</span></button>
             <button id="intensity-btn" class="tool" data-sheet="intensity"><svg aria-hidden="true"><use href="#curseurs"/></svg><span>70 %</span></button>
-          </div>
-          <div data-rail="assembly" hidden>
-            <button id="catalog-btn" data-sheet="catalog" aria-label="Catalogue"><canvas width="112" height="88" aria-hidden="true"></canvas><span hidden></span><svg class="arrow" aria-hidden="true"><use href="#chevron"/></svg></button>
-            <button id="asm-tool-stamp" class="tool" data-assembly="stamp"><svg aria-hidden="true"><use href="#placer"/></svg>Placer</button>
-            <button id="asm-tool-select" class="tool" data-assembly="select" aria-label="Sélectionner"><svg aria-hidden="true"><use href="#selection"/></svg>Sélect.</button>
-            <button id="asm-tool-multi" class="tool" data-assembly="multi" aria-label="Sélectionner plusieurs objets" title="Sélection multiple · Maj + clic"><svg aria-hidden="true"><use href="#multiselect"/></svg>Plusieurs</button>
-            <button class="tool" id="asm-settings" data-sheet="tool" aria-label="Réglages des objets"><svg aria-hidden="true"><use href="#pile"/></svg><span>Série</span></button>
           </div>
           <div data-rail="parts" hidden>
             <button class="tool" data-sheet="parts" aria-label="Liste des formes"><svg aria-hidden="true"><use href="#liste"/></svg>Liste</button>
@@ -271,29 +274,38 @@
         <button id="action-mute" hidden></button>
       </section>
 
-      <button id="scope-exit-btn" class="floating" data-group-action="exit" hidden>
-        <svg aria-hidden="true"><use href="#retour"/></svg>Sortir<span></span>
-      </button>
-      <section id="object-dock" class="floating" aria-label="Actions sur les objets" hidden>
+      <div id="scope-context" class="floating" hidden>
+        <button id="scope-exit-btn" data-group-action="exit" hidden><svg aria-hidden="true"><use href="#chevron"/></svg><span></span></button>
         <button id="frame-quick" data-frame="quick" hidden><svg aria-hidden="true"><use href="#cadrer"/></svg><span>Cadrer</span></button>
-        <button id="select-series-btn" class="object-primary" hidden><svg aria-hidden="true"><use href="#multiselect"/></svg><span>Sélectionner la série</span></button>
+      </div>
+      <section id="object-dock" class="floating" aria-label="Objets" hidden>
+        <button id="catalog-btn" data-sheet="catalog"><svg aria-hidden="true"><use href="#plus"/></svg>Ajouter</button>
+        <button id="multi-list-btn" data-sheet="tree"><svg aria-hidden="true"><use href="#liste"/></svg>Liste</button>
+        <button id="asm-tool-multi" data-assembly="multi" title="Sélection multiple · Maj + clic"><svg aria-hidden="true"><use href="#multiselect"/></svg>Sélection multiple</button>
+      </section>
+      <section id="object-card" class="floating" aria-labelledby="object-title" hidden>
+        <header>
+          <div><strong id="object-title" aria-live="polite"></strong><small id="object-caption"></small></div>
+          <button id="leave-multi-btn" aria-label="Désélectionner"><svg aria-hidden="true"><use href="#croix"/></svg></button>
+        </header>
         <div id="multi-actions" hidden>
-          <button id="multi-list-btn" class="object-primary" data-sheet="tool" title="Objets de la scène"><svg aria-hidden="true"><use href="#liste"/></svg><span aria-live="polite"></span></button>
-          <button data-clones="all">Tout</button>
-          <button data-clones="none">Aucun</button>
-          <button id="join-selection-btn" data-group-action="join" aria-label="Ajouter au groupe" hidden><svg aria-hidden="true"><use href="#plus"/></svg><span>Ajouter<span> au groupe</span></span></button>
+          <button data-clones="all">Tout</button><button data-clones="none">Aucun</button>
           <button id="group-selection-btn" data-group-action="group" hidden><svg aria-hidden="true"><use href="#grouper"/></svg>Grouper</button>
-          <button id="enter-group-btn" data-group-action="enter" hidden><svg aria-hidden="true"><use href="#entrer"/></svg>Entrer</button>
-          <button id="duplicate-selection-btn" data-copy-selection hidden><svg aria-hidden="true"><use href="#dupliquer"/></svg>Dupliquer</button>
-          <button id="dissolve-group-btn" data-group-action="ungroup" hidden>Dissocier</button>
-          <button id="leave-multi-btn" aria-label="Revenir à la sélection simple" title="Revenir à la sélection simple"><svg aria-hidden="true"><use href="#croix"/></svg></button>
+          <button id="join-selection-btn" data-group-action="join" hidden>Ajouter au groupe</button>
         </div>
-        <button id="new-object-btn" class="object-primary"><svg aria-hidden="true"><use href="#plus"/></svg>Nouvel objet</button>
-        <button id="group-shapes-btn" title="Grouper des formes sculptées et des traits de peinture"><svg aria-hidden="true"><use href="#grouper"/></svg>Grouper</button>
-        <button id="edit-object-btn" hidden><svg aria-hidden="true"><use href="#crayon"/></svg><span>Modifier</span><small id="linked-count" hidden></small></button>
+        <button id="enter-group-btn" class="object-primary" data-group-action="enter" hidden><svg aria-hidden="true"><use href="#crayon"/></svg>Modifier les pièces</button>
+        <button id="edit-object-btn" class="object-primary" hidden><svg aria-hidden="true"><use href="#crayon"/></svg>Modifier le modèle<small id="linked-count" hidden></small></button>
         <button id="remove-floor-btn" hidden><svg aria-hidden="true"><use href="#corbeille"/></svg>Retirer le sol</button>
-        <button id="duplicate-object-btn" hidden><svg aria-hidden="true"><use href="#dupliquer"/></svg>Dupliquer</button>
-        <button id="my-objects-btn" data-sheet="library"><svg aria-hidden="true"><use href="#bibliotheque"/></svg>Mes objets</button>
+        <div id="target-actions">
+          <button id="move-object-btn" data-sheet="move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20m-4-4 4 4 4-4M8 6l4-4 4 4M2 12h20m-4-4 4 4-4 4M6 8l-4 4 4 4"/></svg>Déplacer</button>
+          <button id="duplicate-object-btn"><svg aria-hidden="true"><use href="#dupliquer"/></svg>Dupliquer</button>
+          <button id="duplicate-selection-btn" data-copy-selection hidden><svg aria-hidden="true"><use href="#dupliquer"/></svg>Dupliquer</button>
+        </div>
+      </section>
+      <section id="placement-dock" class="floating" aria-label="Pose d’objet" hidden>
+        <button id="asm-tool-select" data-assembly="select" aria-label="Quitter la pose"><svg aria-hidden="true"><use href="#croix"/></svg></button>
+        <button id="asm-settings" data-sheet="tool"><svg aria-hidden="true"><use href="#curseurs"/></svg><span></span></button>
+        <button id="select-series-btn" hidden><svg aria-hidden="true"><use href="#multiselect"/></svg><span>Sélectionner la série</span></button>
       </section>
       <section id="group-dock" class="floating" aria-label="Sélection à regrouper" hidden>
         <button data-frame="quick" hidden><svg aria-hidden="true"><use href="#cadrer"/></svg><span>Cadrer</span></button>
@@ -303,6 +315,7 @@
       </section>
       <section id="studio-sidebar" class="floating" aria-labelledby="sheet-title" hidden>
         <header>
+          <button id="scope-row" data-group-action="exit" hidden><svg aria-hidden="true"><use href="#chevron"/></svg></button>
           <div class="sheet-heading">
             <h2 id="sheet-title"></h2>
             <span id="transform-name"></span>
@@ -556,8 +569,20 @@
             </div>
             <div id="part-list" class="stack tight" role="group" aria-label="Éléments à regrouper"></div>
           </div>
+          <div data-pages="tree" id="object-tree">
+            <div class="multi-heading" id="multi-options" hidden>
+              <strong id="multi-count" aria-live="polite"></strong>
+              <button data-clones="all">Tout</button><button data-clones="none">Aucun</button>
+            </div>
+            <div id="clone-list" role="group" aria-label="Objets de la scène"></div>
+          </div>
           <div data-pages="catalog" class="stack">
-            <button class="row" data-sheet="library"><svg aria-hidden="true"><use href="#bibliotheque"/></svg>Mes objets</button>
+            <div class="object-shortcuts">
+              <button id="my-objects-btn" data-sheet="library"><svg aria-hidden="true"><use href="#bibliotheque"/></svg>Mes objets</button>
+              <button id="new-object-btn"><svg aria-hidden="true"><use href="#plus"/></svg>Nouvel objet</button>
+              <button id="group-shapes-btn"><svg aria-hidden="true"><use href="#grouper"/></svg>Grouper des formes</button>
+            </div>
+            <button class="row" id="asm-tool-stamp" data-assembly="stamp"><svg aria-hidden="true"><use href="#pile"/></svg>Pose en série</button>
             <div id="blueprint-list" class="cards" role="group" aria-label="Catalogue d’objets"></div>
             <p id="catalog-cost"></p>
           </div>
@@ -683,20 +708,8 @@
               <button id="apply-collective">Appliquer</button>
             </div>
           </div>
-          <div class="stack" id="panel-assembly" data-pages="assembly transform">
-            <div class="object-shortcuts">
-              <button data-create-object><svg aria-hidden="true"><use href="#plus"/></svg>Nouvel objet</button>
-              <button data-start-group><svg aria-hidden="true"><use href="#grouper"/></svg>Grouper des formes</button>
-              <button data-sheet="library"><svg aria-hidden="true"><use href="#bibliotheque"/></svg>Mes objets</button>
-            </div>
+          <div class="stack" id="panel-assembly" data-pages="assembly transform move">
             <p id="asm-helper-text" class="advice"></p>
-            <div class="field">Action
-              <div class="segments" role="group" aria-label="Action">
-                <button data-assembly="stamp">Placer</button>
-                <button data-assembly="select">Sélectionner</button>
-                <button data-assembly="multi">Plusieurs</button>
-              </div>
-            </div>
             <div class="stack tight" id="assembly-guides">
               <div class="segments" id="movement-plane" role="group" aria-label="Déplacement">
                 <button data-plane="floor">Sol</button>
@@ -725,19 +738,18 @@
             </div>
             <div class="stack" id="selection-options">
               <div id="scope-tools" hidden>
-                <button class="row" id="scope-row" data-group-action="exit"><svg aria-hidden="true"><use href="#retour"/></svg><span></span></button>
+                <strong id="scope-name"></strong>
                 <button id="scope-hide" aria-label="Masquer le décor" title="Masquer le décor">
                   <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/><path class="slash" d="M3 3L21 21"/></svg>
                 </button>
               </div>
-              <label class="field" id="single-clone-field"><span>Objets de la scène</span><select id="clone-select"></select></label>
               <div class="stack tight" id="collective-actions" hidden>
                 <label class="field" id="group-name-field">Nom du groupe
                   <input type="text" id="group-name" maxlength="60" autocomplete="off" spellcheck="false" />
                 </label>
                 <button id="join-group-btn" data-group-action="join" hidden></button>
                 <div class="segments" id="group-structure">
-                  <button data-group-action="enter">Entrer</button>
+                  <button data-group-action="enter">Modifier les pièces</button>
                   <button data-group-action="ungroup" id="ungroup-selection-btn">Dissocier</button>
                   <button data-group-action="group">Grouper la sélection</button>
                 </div>
@@ -747,21 +759,13 @@
                 </div>
               </div>
               <button id="release-members-btn" data-group-action="release" hidden>Retirer du groupe</button>
-              <div class="stack tight" id="multi-options" hidden>
-                <div class="multi-heading">
-                  <strong id="multi-count" aria-live="polite"></strong>
-                  <button data-clones="all">Tout</button>
-                  <button data-clones="none">Aucun</button>
-                </div>
-                <div class="stack tight" id="clone-list" role="group" aria-label="Objets de la scène"></div>
-              </div>
               <div class="stack" id="remove-selection" hidden>
                 <button class="danger" id="delete-selection-btn">Supprimer la sélection</button>
               </div>
               <div id="selected-clone-bar" class="stack">
                 <p class="advice" id="linked-object-info"></p>
                 <div class="segments">
-                  <button id="edit-model-btn">Modifier</button>
+                  <button id="edit-model-btn">Modifier le modèle</button>
                   <button id="copy-model-btn">Dupliquer</button>
                 </div>
                 <label class="field" id="clone-tag-field">Étiquette

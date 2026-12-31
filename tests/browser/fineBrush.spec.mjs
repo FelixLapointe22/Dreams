@@ -94,6 +94,7 @@ test('a fast 0.01 line survives projection and undo. Air painting also keeps its
 
 test('a touch in the object workshop adds a hairline detail that can also be carved', async ({ page }, info) => {
   await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#new-object-btn').tap();
   await page.locator('#object-name').fill('Médaillon');
   await page.touchscreen.tap(597, 417);

@@ -151,6 +151,7 @@ export function bindToolbar(editor: DreamsEditorController) {
     leave.hidden = !playing;
     playBanner.classList.toggle('hidden', !playing);
     for (const node of editOnly) node.hidden = playing;
+    if (mode === 'assembly' && !editor.objects.selection) byId('palette').hidden = true;
     objects();
     lights();
     for (const tab of tabs) pressed(tab, tab.dataset.mode === mode);

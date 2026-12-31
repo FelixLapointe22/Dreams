@@ -1,3 +1,4 @@
+import { selectObject } from './project.mjs';
 import { ribbon } from '../fixtures/workbench.mjs';
 import { test, expect } from '@playwright/test';
 import { openFixture, exportProject, openFiles } from './project.mjs';
@@ -24,6 +25,7 @@ async function draw(page, x, y, endX) {
 
 async function create(page, name) {
   await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#new-object-btn').tap();
   await expect(page.locator('#finish-object-btn')).toBeDisabled();
   await expect(page.locator('#mode-logic-btn')).toBeDisabled();
@@ -97,6 +99,7 @@ test('the workshop isolates its history and applies edits to one or all linked i
   expect(single.objects.map(o => o.name)).toEqual(['Double galet', 'Galet rose']);
   expect(single.clones.at(-2)).toEqual(linked.clones.at(-2));
   expect(single.clones.at(-1)).toEqual({ ...linked.clones.at(-1), blueprintId: single.objects[1].id });
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await expect(page.locator('.object-entry')).toHaveCount(2);
   await expect(page.locator('.object-entry img')).toHaveCount(2);
@@ -116,6 +119,7 @@ test('a long ribbon and its painted edges become one editable model by touch', a
   await capture(page, info, 'ruban');
   await page.locator('[data-finger=draw]').tap();
   await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#group-shapes-btn').tap();
   await page.touchscreen.tap(597, 417);
   await expect(page.locator('#confirm-group-btn')).toContainText('(1)');
@@ -141,6 +145,7 @@ test('grouping from the canvas or list replaces the selected gestures only, in o
   await page.mouse.click(708, 447);
   const before = await exportProject(page);
   await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#group-shapes-btn').tap();
   await expect(page.locator('#confirm-group-btn')).toBeDisabled();
   await page.touchscreen.tap(525, 420);
@@ -161,6 +166,7 @@ test('grouping from the canvas or list replaces the selected gestures only, in o
   await page.locator('#decision-dialog').getByText('Quitter sans enregistrer', { exact: true }).tap();
   await expect(page.locator('#object-dock')).toBeVisible();
   expect(await exportProject(page)).toEqual(before);
+  await page.locator('#catalog-btn').tap();
   await page.locator('#group-shapes-btn').tap();
   await page.locator('#group-list-btn').tap();
   await inputs.first().check();
@@ -182,12 +188,14 @@ test('Mes objets persists in this browser, and project files can restore a remov
   await create(page, 'Petit nuage');
   await finish(page);
   const saved = await exportProject(page);
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   const place = page.getByRole('button', { name: 'Placer Petit nuage' });
   await expect(place).toBeVisible();
   await page.reload();
   await blank(page);
   await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await place.tap();
   await expect(page.locator('#studio-sidebar')).toBeHidden();
@@ -196,6 +204,7 @@ test('Mes objets persists in this browser, and project files can restore a remov
   const placed = await exportProject(page);
   expect(placed.objects).toEqual(saved.objects);
   expect(placed.clones.at(-1).blueprintId).toEqual(saved.objects[0].id);
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await page.getByRole('button', { name: 'Retirer Petit nuage de Mes objets' }).tap();
   await page.locator('#decision-dialog').getByText('Retirer de la bibliothèque').tap();
@@ -211,6 +220,7 @@ test('Mes objets persists in this browser, and project files can restore a remov
   await expect(page.locator('#files-dialog')).toBeHidden();
   expect(await exportProject(page)).toEqual(saved);
   await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await page.getByRole('button', { name: 'Garder Petit nuage dans Mes objets' }).tap();
   await expect(page.locator('.object-entry img')).toHaveCount(1);
@@ -220,6 +230,7 @@ test('a touch placement stays provisional, and successive linked copies have dis
   await create(page, 'Pierre');
   await finish(page);
   const original = await exportProject(page);
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await page.getByRole('button', { name: 'Placer Pierre' }).tap();
   // The model loads from IndexedDB. A tap while the shelf is open only dismisses it.
@@ -230,14 +241,15 @@ test('a touch placement stays provisional, and successive linked copies have dis
   await expect(page.locator('#object-dock')).toBeHidden();
   await page.locator('#action-cancel').tap();
   expect(await exportProject(page)).toEqual(original);
+  await page.locator('#catalog-btn').tap();
+  await page.locator('#my-objects-btn').tap();
+  await page.getByRole('button', { name: 'Placer Pierre' }).tap();
   await page.touchscreen.tap(705, 416);
   await page.locator('#action-confirm').tap();
   const placed = await exportProject(page);
   expect(placed.clones.at(-1).blueprintId).toBe(original.objects[0].id);
   expect(placed.clones).toHaveLength(original.clones.length + 1);
-  await page.locator('#asm-tool-select').tap();
-  await page.locator('#asm-settings').tap();
-  await page.locator('#clone-select').selectOption(placed.clones.at(-1).id);
+  await selectObject(page, placed.clones.at(-1).id, 'tree');
   await page.locator('#close-sheet').tap();
   for (let i = 0; i < 4; i++) await page.locator('#duplicate-object-btn').tap();
   await expect(page.locator('#linked-count')).toHaveText('×6');
@@ -287,12 +299,15 @@ test('the workshop and object controls stay reachable in tablet, portrait and co
   await check('atelier', ['#object-identity', '#history', '#touch-mode', '#settings-btn', '#cancel-object-btn', '#finish-object-btn']);
   await finish(page);
   await page.locator('#duplicate-object-btn').tap();
-  await check('objets', ['#object-dock', '#editor-mode-nav', '#palette']);
+  await check('objets', ['#object-dock', '#editor-mode-nav', '#object-card']);
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await expect(page.locator('.object-entry img')).toBeVisible();
-  await check('bibliotheque', ['#sheet-body', '#palette', '#editor-mode-nav']);
+  await check('bibliotheque', ['#sheet-body', '#editor-mode-nav']);
   await page.locator('#close-sheet').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#asm-tool-stamp').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#group-shapes-btn').tap();
   await page.locator('#group-list-btn').tap();
   await page.locator('#part-list input').first().check();
@@ -305,6 +320,7 @@ test('a native tree with paint can be grouped, duplicated and played without mov
   const volumes = ['test-trunk', 'test-canopy', 'test-leaves'];
   const details = ['boughs', 'foliage', 'blossoms', 'petals'];
   await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#group-shapes-btn').tap();
   await page.locator('#group-list-btn').tap();
   const inputs = page.locator('#part-list input');
@@ -331,7 +347,7 @@ test('a native tree with paint can be grouped, duplicated and played without mov
   expect(planted.paintStrokes).toEqual(scene.paintStrokes.filter(s => !details.includes(s.id)));
   expect(planted.sculptEdits).toEqual(scene.sculptEdits.filter(e => !volumes.includes(e.id)));
   await page.locator('#duplicate-object-btn').tap();
-  await page.locator('#asm-settings').tap();
+  await page.locator('#mode-assembly-btn').tap();
   for (const [axis, value] of [['X','1.65'], ['Y','0.36'], ['Z','-0.58']]) {
     const field = page.locator('[data-axis=' + axis + ']');
     await field.fill(value);
@@ -352,6 +368,7 @@ test('a native tree with paint can be grouped, duplicated and played without mov
   await expect(page.locator('#object-dock')).toBeHidden();
   await page.locator('#unpossess-btn').tap();
   expect(await exportProject(page)).toEqual(pair);
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await expect(page.locator('.object-entry img')).toBeVisible();
   await capture(page, info, 'bibliotheque-cerisier');
@@ -404,6 +421,7 @@ test('when local storage is unavailable the project still owns its model and can
   await finish(page);
   await expect(page.locator('#studio-message')).toContainText('Bibliothèque indisponible');
   const original = await exportProject(page);
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await expect(page.locator('#object-library-info')).toContainText('Stockage local indisponible');
   await expect(page.locator('#object-library-list')).toContainText('Dans cette scène uniquement');
@@ -418,6 +436,7 @@ test('when local storage is unavailable the project still owns its model and can
 test('edit a library model directly, without placing it or disturbing the current scene and its redo stack', async ({ page }, info) => {
   await create(page, 'Soleil');
   await finish(page);
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await expect(page.getByRole('button', { name: 'Modifier Soleil' })).toBeVisible();
   await page.reload();
@@ -427,6 +446,7 @@ test('edit a library model directly, without placing it or disturbing the curren
   await page.locator('#undo-btn').tap();
   const before = await exportProject(page);
   await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await page.getByRole('button', { name: 'Modifier Soleil' }).tap();
   await expect(page.locator('#object-name')).toHaveValue('Soleil');
@@ -442,6 +462,7 @@ test('edit a library model directly, without placing it or disturbing the curren
   expect(await exportProject(page)).toEqual(stroke);
   await page.reload();
   await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await page.getByRole('button', { name: 'Placer Aurore' }).tap();
   await expect(page.locator('#studio-sidebar')).toBeHidden();
@@ -457,6 +478,7 @@ test('editing in Mes objets offers linked updates or a detached library variant 
   await finish(page);
   await page.locator('#duplicate-object-btn').tap();
   const pair = await exportProject(page);
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await page.getByRole('button', { name: 'Modifier Rosée' }).tap();
   await page.locator('#object-name').fill('Flocon');
@@ -467,6 +489,7 @@ test('editing in Mes objets offers linked updates or a detached library variant 
   await expect(page.locator('.object-entry')).toHaveCount(2);
   await page.locator('#close-sheet').tap();
   expect(await exportProject(page)).toEqual(pair);
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await page.getByRole('button', { name: 'Modifier Rosée' }).tap();
   await page.locator('#object-name').fill('Goutte');
@@ -485,6 +508,7 @@ test('editing in Mes objets offers linked updates or a detached library variant 
 test('failed library writes leave the model editable and keep the last stored version', async ({ page }) => {
   await create(page, 'Version intacte');
   await finish(page);
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   const edit = page.getByRole('button', { name: 'Modifier Version intacte' });
   await expect(edit).toBeVisible();
@@ -493,6 +517,7 @@ test('failed library writes leave the model editable and keep the last stored ve
   });
   await page.reload();
   await page.locator('#mode-assembly-btn').tap();
+  await page.locator('#catalog-btn').tap();
   await page.locator('#my-objects-btn').tap();
   await edit.tap();
   await page.locator('#object-name').fill('Modifications');

@@ -173,7 +173,13 @@ export class DreamsEditorController {
         return;
       }
       this.strokes.finish();
-    } else this.strokes.abort();
+    } else {
+      this.strokes.abort();
+      if (pending.kind === 'stamp' && this.interaction.selectAfterPlacement) {
+        this.brush.assembly.subTool = 'select';
+        this.interaction.selectAfterPlacement = false;
+      }
+    }
     this.viewport.anchor = null;
     this.viewport.pressure = 1;
     this.viewport.syncPreview();
@@ -411,6 +417,7 @@ export class DreamsEditorController {
   sceneDocument(): SceneDocument { return this.project.document(this.logic); }
   exportSceneJson(): string { return serializeScene(this.sceneDocument()); }
   get dirty(): boolean { return this.project.dirty; }
+  get sceneRevision() { return this.project.currentRevision; }
 
   hasUnsavedChanges(): boolean { return this.project.hasUnsavedChanges(this.logic); }
 

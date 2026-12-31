@@ -239,7 +239,7 @@ test('move all placed objects without re-uploading their splats on every pointer
   await load(page, REFERENCE);
   await page.locator('#mode-assembly-btn').click();
   await page.locator('#asm-tool-multi').click();
-  await page.locator('#object-dock [data-clones=all]').click();
+  await page.locator('#multi-actions [data-clones=all]').click();
   const marks = page.locator('.selection-dots');
   for (const snap of [false, true]) {
     if (snap) {
@@ -270,7 +270,7 @@ test('duplicate, undo, turn and scale a large group across the former limit', as
   await load(page, REFERENCE);
   await page.locator('#mode-assembly-btn').click();
   await page.locator('#asm-tool-multi').click();
-  await page.locator('#object-dock [data-clones=all]').click();
+  await page.locator('#multi-actions [data-clones=all]').click();
   await page.locator('#duplicate-selection-btn').click();
   await page.waitForFunction(n => window.meter.frames.at(-1)?.instances > n, REFERENCE + 120);
   await page.locator('#undo-btn').click();

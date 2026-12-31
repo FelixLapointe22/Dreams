@@ -1,3 +1,4 @@
+import { selectObject } from './project.mjs';
 import { test, expect } from '@playwright/test';
 import { openFixture, exportProject, openFiles } from './project.mjs';
 
@@ -119,8 +120,7 @@ test('a single placed object opts out of the shadow pass and still belongs to th
   await tap(page, '#sun-shadows');
   await close(page);
   await tap(page, '#mode-assembly-btn');
-  await tap(page, '#asm-settings');
-  await page.locator('#clone-select').selectOption('light');
+  await selectObject(page, 'light');
   const casters = () => page.evaluate(() => window.cast.at(-1)?.[1] ?? 0);
   await expect.poll(casters).toBeGreaterThan(100);
   const full = await casters();

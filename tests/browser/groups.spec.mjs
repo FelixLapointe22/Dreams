@@ -1,3 +1,4 @@
+import { selectObject } from './project.mjs';
 import { test, expect } from '@playwright/test';
 import { Vector3 } from 'three';
 import { openFixture, download, exportProject, openFiles } from './project.mjs';
@@ -17,7 +18,7 @@ async function pair(page) {
   await page.locator('#multi-list-btn').tap();
   for (const id of ['lookout', 'light']) await page.locator('#clone-list input[value=' + id + ']').check();
   await page.locator('#close-sheet').tap();
-  await expect(page.locator('#multi-list-btn')).toHaveText('2 objets');
+  await expect(page.locator('#object-title')).toHaveText('2 objets');
   await expect(page.locator('#rotate-handle')).toBeVisible();
 }
 
@@ -57,6 +58,7 @@ test('nested workshop and group isolation leave the active island colourful and 
   expect(focus.sky).toBeLessThan(full.sky * .5);
   expect(focus.tree).toBeLessThan(full.tree * .3);
   expect(focus.island).toBeGreaterThan(focus.tree * 2);
+  await page.locator('#catalog-btn').tap();
   await page.locator('#new-object-btn').tap();
   await expect(page.locator('#object-name')).toBeVisible();
   expect((await chroma(page)).sky).toBeLessThan(full.sky * .5);
@@ -85,7 +87,7 @@ async function touches(page) {
 }
 
 async function checkGroup(page, name = 'Groupe 1') {
-  await expect(page.locator('#multi-list-btn')).toContainText(name);
+  await expect(page.locator('#object-title')).toContainText(name);
   await expect(page.locator('#enter-group-btn')).toBeVisible();
   await expect(page.locator('#group-selection-btn')).toBeHidden();
   await expect(page.locator('#duplicate-object-btn')).toBeHidden();
@@ -192,7 +194,7 @@ test('group, name, enter, edit an individual, reselect, duplicate and dissolve w
   await pair(page);
   await page.locator('#group-selection-btn').tap();
   await checkGroup(page);
-  await page.locator('#multi-list-btn').tap();
+  await page.locator('#mode-assembly-btn').tap();
   await page.locator('#group-name').fill('Île au cristal');
   await page.locator('#group-name').press('Enter');
   await page.screenshot({ path: info.outputPath('fiche-groupe.png'), animations: 'disabled' });
@@ -205,9 +207,7 @@ test('group, name, enter, edit an individual, reselect, duplicate and dissolve w
   await page.locator('#enter-group-btn').tap();
   const exit = page.locator('#scope-exit-btn');
   await expect(exit).toContainText('Île au cristal');
-  await page.locator('#asm-settings').tap();
-  await expect(page.locator('#clone-select option')).toHaveCount(3);
-  await page.locator('#clone-select').selectOption('light');
+  await selectObject(page, 'light');
   await page.locator('[data-axis=Y]').fill('2.5');
   await page.locator('[data-axis=Y]').blur();
   await page.locator('#close-sheet').tap();
@@ -227,7 +227,7 @@ test('group, name, enter, edit an individual, reselect, duplicate and dissolve w
   const shift = pos(copied.clones.at(-2)).sub(pos(edited.clones[4]));
   expect(shift.length()).toBeGreaterThan(.1);
   expect(pos(copied.clones.at(-1)).sub(pos(edited.clones[5])).distanceTo(shift)).toBeLessThan(1e-6);
-  await page.locator('#multi-list-btn').tap();
+  await page.locator('#mode-assembly-btn').tap();
   await page.locator('#ungroup-selection-btn').tap();
   const ungrouped = await exportProject(page);
   expect(ungrouped.groups).toEqual(edited.groups);
@@ -302,8 +302,7 @@ test('one selection can absorb a neighbour, release an item and form a named sub
   const joined = await exportProject(page);
   expect(joined.groups).toEqual([{ ...original.groups[0], members: [...original.groups[0].members, 'gate'] }]);
   await page.locator('#enter-group-btn').tap();
-  await page.locator('#asm-settings').tap();
-  await page.locator('#clone-select').selectOption('gate');
+  await selectObject(page, 'gate');
   await page.locator('#release-members-btn').tap();
   expect(await exportProject(page)).toEqual(original);
   await page.locator('#undo-btn').tap();
@@ -347,7 +346,7 @@ test('copying a temporary selection leaves the original logic alone. Removal con
   await expect(dialog).toContainText('2 gadgets');
   await dialog.locator('[value=cancel]').tap();
   expect(await exportProject(page)).toEqual(grouped);
-  await page.locator('#multi-list-btn').tap();
+  await page.locator('#mode-assembly-btn').tap();
   await page.locator('#delete-selection-btn').tap();
   await dialog.locator('[value=accept]').tap();
   const deleted = await exportProject(page);
@@ -369,7 +368,7 @@ test('selection controls fit tablet, portrait, narrow layouts and long names wit
   expect((await checks.first().boundingBox()).y).toBeCloseTo(y, 0);
   await page.locator('#close-sheet').tap();
   await page.locator('#group-selection-btn').tap();
-  await page.locator('#multi-list-btn').tap();
+  await page.locator('#mode-assembly-btn').tap();
   await page.locator('#group-name').fill('Saisie à abandonner');
   await page.locator('#group-name').press('Escape');
   await expect(page.locator('#group-name')).toHaveValue('Groupe 1');
@@ -391,7 +390,7 @@ test('selection controls fit tablet, portrait, narrow layouts and long names wit
   for (const [width, height] of [[1194,834], [1024,768], [834,1194], [768,1024], [390,844], [320,568], [320,520], [844,390]]) {
     await page.setViewportSize({ width, height });
     await bounds();
-    await page.locator('#multi-list-btn').tap();
+    await page.locator('#mode-assembly-btn').tap();
     const body = page.locator('#sheet-body');
     expect(await body.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     await page.locator('#transform-selection-btn').tap();
@@ -403,7 +402,7 @@ test('selection controls fit tablet, portrait, narrow layouts and long names wit
     }
   }
   await page.locator('#multi-list-btn').tap();
-  await page.locator('#panel-assembly [data-assembly=multi]').tap();
+  await page.locator('#asm-tool-multi').tap();
   await page.locator('#clone-list input:not(:checked)').first().check();
   await page.locator('#close-sheet').tap();
   await expect(page.locator('#join-selection-btn')).toBeVisible();

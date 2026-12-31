@@ -16,7 +16,7 @@
   #studio-topbar #nav-quick { display: none; }
 }
 
-#app.navigating :is(#studio-topbar, #editor-mode-nav, #palette, #object-dock, #scope-exit-btn, #live-stats) {
+#app.navigating :is(#studio-topbar, #editor-mode-nav, #palette, #object-dock, #placement-dock, #scope-context, #object-card, #live-stats) {
   display: none;
 }
 #app.placing-start #viewport-container canvas { cursor: crosshair; }
