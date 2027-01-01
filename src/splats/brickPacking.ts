@@ -39,8 +39,9 @@ export class BrickPacking {
       const preferred = current ? slot.start : written + Math.floor(written / GROUP_SIZE) * padding;
       // Reserve enough room for every following sample, even at capacity.
       const start = Math.min(written + spare, Math.max(cursor, preferred));
-      if (!current || slot.start !== start || slot.count !== count ||
-          chunk.revision === undefined || slot.revision !== chunk.revision) {
+      const changed = !current || slot.start !== start || slot.count !== count ||
+        chunk.revision === undefined || slot.revision !== chunk.revision;
+      if (changed) {
         const size = count * SPLAT_STRIDE;
         atlas.data.set(size === chunk.data.length ? chunk.data : chunk.data.subarray(0, size), start * SPLAT_STRIDE);
         atlas.changed(start, count);
@@ -51,10 +52,13 @@ export class BrickPacking {
       if (last && cursor === start) last.count += count;
       else {
         last = ranges[runs] ??= { start, count };
+        if (last.start !== start) last.bounds = undefined;
         last.start = start;
         last.count = count;
         runs++;
       }
+      // The renderer can reuse the projected blocks of unmodified bricks.
+      if (changed) last.bounds = undefined;
       cursor = start + count;
       written += count;
     }

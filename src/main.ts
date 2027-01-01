@@ -1,4 +1,5 @@
 import { DreamsEditorController } from './editor/editorController';
+import { prepareObjects } from './editor/prepareObjects';
 import { SCENE_PRESETS } from './editor/presets';
 import { bindActionBanner } from './ui/actionBanner';
 import { bindAssemblyPanel } from './ui/assemblyPanel';
@@ -15,13 +16,14 @@ import { bindThermometer } from './ui/thermometer';
 import { bindToolbar } from './ui/toolbar';
 import { bindVisualViewport } from './ui/visualViewport';
 
-function bootstrap(): void {
+async function bootstrap(): Promise<void> {
   // Known demo links can still take a browser straight to a specific example.
   const requested = new URLSearchParams(location.search).get('scene');
   const initial = SCENE_PRESETS.find(scene => scene.id === requested);
   let editor: DreamsEditorController;
   try {
-    editor = new DreamsEditorController(byId('viewport-container'), initial);
+    const projected = initial && await prepareObjects(initial.objects);
+    editor = new DreamsEditorController(byId('viewport-container'), initial, projected);
   } catch (error) {
     void offerRecovery();
     if (!(error instanceof Error && /WebGL/i.test(error.message))) throw error;
@@ -55,4 +57,4 @@ function bootstrap(): void {
   if (!initial) toolbar.files.open('welcome');
 }
 
-bootstrap();
+void bootstrap();

@@ -205,6 +205,16 @@ Les projets enregistrés conservent leur multiplicateur. La grille plus fine peu
 
 **Tous les réglages → Points** indique le nombre de points de sculpture, de peinture et d’objets, la cadence et le temps de tri. **Afficher dans la scène** garde le compteur visible en jeu. L’indicateur affiche **Scène dense** à partir de 800 000 points, puis **Au-delà de 1 M** si vous dépassez le million. Ces avertissements laissent continuer la création et l’ouverture des projets existants. La mémoire disponible et les dimensions de texture du GPU restent des contraintes physiques. Les points du personnage et les repères d’édition sont exclus du compteur.
 
+Dans **Tous les réglages → Points → Détail en édition**, choisissez la fluidité voulue sur cet appareil. **Auto** est le réglage de départ.
+
+| Réglage | Pendant un déplacement, un zoom ou un coup de pinceau |
+| --- | --- |
+| **Fluide** | Allège plus tôt le décor et peut conserver un point sur huit dans les zones très denses à l’écran. |
+| **Auto** | Allège le décor dans les grandes scènes ou quand la cadence ralentit. Il conserve au moins un point sur quatre dans les blocs visibles. |
+| **Intégral** | Conserve la densité normale même pendant le geste. |
+
+La taille à l’écran détermine le niveau de détail, bloc par bloc. Des points un peu plus larges couvrent les intervalles. Le trait en cours reste à pleine précision. Quand vous peignez sur un objet, les surfaces jusqu’à la pointe du pinceau gardent leur détail. En mode **Air**, le plan de dessin reste précis même si vous tracez loin de la caméra. Le décor reprend progressivement son détail environ 0,3 seconde après le dernier mouvement. Le passage à **Jouer** rétablit immédiatement le rendu du jeu. Ce réglage reste local et ne change ni le projet, ni les fichiers exportés, ni les vignettes.
+
 **La forêt des veilleuses** compte 569 121 points avec ses deux détours. **La pyramide du Soleil** compte environ 665 000 points, dont 2 048 pour le sol. **La pyramide au couchant** en compte 2 527 374. Les objets répétés partagent leurs modèles, mais chaque exemplaire visible ajoute des points à dessiner.
 
 Le **Disque de sol** de l’atelier vide utilise 2 048 points, même si vous l’agrandissez. Il se déplace, se colore et se retire comme un objet. Pour en poser un autre, ouvrez **Objets → Ajouter**. Les projets déjà enregistrés gardent leur sol d’origine.
@@ -213,7 +223,7 @@ En mode **Jouer**, le moteur évite de dessiner les blocs hors champ, ceux que l
 
 Pour éclairer une création, ouvrez **Tous les réglages → Ciel et lumière → Lumières**. Le [guide des lumières](./docs/lumieres.md) décrit les sources, les ombres, les motifs et les signaux.
 
-Chaque point d’un trait libre ajoute un splat par copie de symétrie. Changer la couleur ou le mouvement conserve le nombre de splats. La précision de la sculpture et la densité d’une texture peuvent le modifier. Pour garder les gestes fluides, le studio adapte la résolution de la vue 3D au nombre de splats et à leur superposition à l’écran. Les gros plans très denses peuvent donc paraître plus doux. Ce réglage conserve tous les points de la scène et ne modifie ni le projet ni les exports 3D.
+Dans l’air, les nouvelles touches conservent l’orientation du plan de la première touche du trait. Chaque point d’un trait libre ajoute un splat par copie de symétrie. Changer la couleur ou le mouvement conserve le nombre de splats. La précision de la sculpture et la densité d’une texture peuvent le modifier. Pour garder les gestes fluides, le studio adapte la résolution de la vue 3D au nombre de splats et à leur superposition à l’écran. Les gros plans très denses peuvent donc paraître plus doux. Ce réglage conserve tous les points de la scène et ne modifie ni le projet ni les exports 3D.
 
 ### Phase 4 — Logique, animation et son spatial
 
@@ -276,6 +286,12 @@ Pour le parcours tablette, installez WebKit avec `npx playwright install webkit`
 Pour vérifier le coût des animations à un million de points, lancez `IPAD_MOTION=1 PLAYWRIGHT_CHANNEL=chrome npm run test:performance -- --project=2x --grep @motion`. Deux scènes réservées aux tests sollicitent les quatre formats d’import et les copies liées en mouvement. Le contrôle suit le nombre de points, les changements de pose et les transferts de texture. Les [mesures iPad](./docs/validation-ipad.md) restent distinctes des chiffres d’un navigateur sur Mac.
 
 Pour tester la forêt en jeu, lancez `npm run test:forest` avec WebKit, puis `PLAYWRIGHT_CHANNEL=chrome npm run test:forest` pour comparer avec Chrome. La commande mesure trois passages sous le premier chapeau, sur la rive et devant le lotus. Elle contrôle ensuite 416 angles de caméra. Les [mesures sur iPad](docs/validation-ipad.md#foret-014) sont séparées des résultats sur Mac.
+
+Pour tester **La pyramide au couchant**, lancez `npm run test:editing -- --dusk`. Ce test compare les données de chaque modèle sculpté préparé en parallèle à celles d’un calcul en série, puis rejoue le même trait dans les trois réglages. `npm run test:visibility -- --dusk --editor` contrôle les huit plans et 28 positions entre les bassins et le sanctuaire. Retirez `--editor` pour tester le jeu.
+
+Pour tester une scène de **5 122 089 splats**, lancez `npm run test:forest -- --nine-zones`, puis `npm run test:visibility -- --nine-zones`. Huit copies du décor entourent la forêt jouable et partagent ses modèles. La logique et les lumières restent celles de la zone centrale. Le premier test indique le total du projet (`points`) et la médiane des splats envoyés par image dans la passe principale (`drawn`). Le second vérifie 72 vues, dont un mouvement de caméra devant les troncs. Ces essais Web sont facultatifs et demandent plus de mémoire que la forêt seule.
+
+Pour vérifier l’édition, lancez `npm run test:editing`, puis ajoutez `-- --nine-zones` pour la grande forêt ou `-- --layers` pour un décor peint et sculpté sans objets répétés. Ce test rejoue un geste de stylet avec les trois réglages, compare les touches, vérifie l’annulation et passe directement de la navigation au jeu. `npm run test:visibility -- --nine-zones --editor` compare aussi les pixels du décor au repos au rendu intégral. Pour les volumes et les traits libres, utilisez `npm run test:visibility -- --editor --layers`. Les commandes utilisent WebKit par défaut et acceptent `PLAYWRIGHT_CHANNEL=chrome`.
 
 Pour détecter un point retiré à tort, lancez `npm run test:visibility` avec WebKit ou `PLAYWRIGHT_CHANNEL=chrome npm run test:visibility` avec Chrome. Le test compare les pixels avec et sans filtrage sur 36 vues de chacune des quatre scènes de test. Pour la forêt, il contrôle aussi l’ordre des touches conservées et demande au GPU si une seule des touches écartées aurait produit un fragment visible. Cette vérification distingue un point manquant d’un léger écart d’arrondi dans la superposition des couleurs. Il vérifie aussi la stabilité du décor à caméra fixe pendant 48 images avec des pièces en mouvement.
 

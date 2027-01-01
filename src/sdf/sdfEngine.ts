@@ -209,7 +209,9 @@ export class SdfEngine extends SdfSurface {
   // During a history step, tiles that use a source from this index on still
   // hold the previous numbering. They wait for their replacement as they are.
   private renumbered = Infinity;
-  private readonly changedMaterials = new Set<number>();
+  // A source is safe to recolor only if every edit since its last packing
+  // affected the pigment or finish. Undo, style and effects require full shading.
+  private readonly changedMaterials = new Map<number, 'coat' | 'full'>();
   private baseStep = DEFAULT_STEP;
   private queue?: ProjectionQueue;
 
@@ -266,10 +268,11 @@ export class SdfEngine extends SdfSurface {
     // A single displayed frame may contain several pointer events, mirrored
     // dabs and radial copies. Shade their union only once when packing it.
     if (this.changedMaterials.size) {
+      const finishes = ![...this.changedMaterials.values()].includes('full');
       for (const [key, brick] of this.bricks) {
         for (const index of brick.sources) {
           if (!this.changedMaterials.has(index)) continue;
-          if (!this.outdated(brick)) brick.shade(this.compiled, this.index.get(key), this.distanceAt);
+          if (!this.outdated(brick)) brick.shade(this.compiled, this.index.get(key), this.distanceAt, finishes);
           break;
         }
       }
@@ -309,7 +312,7 @@ export class SdfEngine extends SdfSurface {
         if (this.primitives[i] === next[i]) continue;
         this.primitives[i] = structuredClone(next[i]);
         this.compiled[i] = compilePrimitive(this.primitives[i]);
-        this.changedMaterials.add(i);
+        this.changedMaterials.set(i, 'full');
       }
     } else {
       const cached = this.previous;
@@ -368,9 +371,9 @@ export class SdfEngine extends SdfSurface {
       this.rebuildAllBricks();
       return true;
     }
-    for (const index of this.changedMaterials) if (index >= from) this.changedMaterials.delete(index);
+    for (const index of this.changedMaterials.keys()) if (index >= from) this.changedMaterials.delete(index);
     for (let i = 0; i < from; i++) {
-      if (!painted[i] || !sameCompiled(painted[i], compiled[i])) this.changedMaterials.add(i);
+      if (!painted[i] || !sameCompiled(painted[i], compiled[i])) this.changedMaterials.set(i, 'full');
     }
     const marks = sharedPrefix(shown.density, density, (a, b) => a === b);
     const undone: Undone = {
@@ -422,7 +425,8 @@ export class SdfEngine extends SdfSurface {
     center: THREE.Vector3,
     radius: number,
     scope: 'all' | 'additive',
-    edit: (primitive: SculptPrimitive, distance: number) => boolean
+    edit: (primitive: SculptPrimitive, distance: number) => boolean,
+    finishOnly = false,
   ): boolean {
     let changed = false;
     for (let i = 0; i < this.compiled.length; i++) {
@@ -435,7 +439,7 @@ export class SdfEngine extends SdfSurface {
       if (!edit(primitive, distance)) continue;
       this.primitives[i] = primitive;
       this.compiled[i] = compilePrimitive(primitive);
-      this.changedMaterials.add(i);
+      this.changedMaterials.set(i, finishOnly && this.changedMaterials.get(i) !== 'full' ? 'coat' : 'full');
       changed = true;
     }
     return changed;
@@ -474,7 +478,7 @@ export class SdfEngine extends SdfSurface {
         prim.ruffle = prim.ruffle * (1 - falloff) + target.ruffle * falloff;
       }
       return channels.applyTint || channels.applyFinish || channels.applyStyle;
-    });
+    }, !channels.applyStyle);
   }
 
   public applyEffectsToPrimitives(

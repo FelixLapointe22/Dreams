@@ -169,6 +169,24 @@ test('the final paint samples respect symmetry and leave space for existing obje
   assert.equal(scene.paintStrokes[0].samples.length, 2);
 });
 
+test('brushing the same saturated tint over a copy does not schedule a redundant edit', () => {
+  const clone = { ...workbench.clones[0], position: [0, 0, 0], tintAmount: .7 };
+  const { scene, tools, begin } = setup({ ...blank, clones: [clone] });
+  scene.brush.mode = 'coat';
+  scene.brush.colorHex = '#038ee3';
+  const apply = () => {
+    begin(point());
+    tools.finish();
+    return tools.changed;
+  };
+  assert.ok(apply());
+  assert.equal(scene.assembly.getClones()[0].tintAmount, .85);
+  assert.equal(apply(), false);
+  scene.brush.colorHex = '#ee5533';
+  assert.ok(apply());
+  assert.equal(scene.assembly.getClones()[0].tintHex, '#ee5533');
+});
+
 test('coat and effects respect the selected channels and only affect touched strokes', () => {
   const { scene, tools, begin, step } = setup();
   const { brush } = scene;

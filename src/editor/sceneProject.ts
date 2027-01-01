@@ -11,7 +11,7 @@ import { SCENE_APP, SCENE_VERSION, versioned, newGenealogy, type LoadedScene, ty
 import { SdfEngine } from '../sdf/sdfEngine.ts';
 import type { ProjectionQueue } from '../sdf/projectionQueue.ts';
 import { createDraft, prepareObject, type ObjectDraft, type ObjectRequest } from './objectDraft.ts';
-import { geometryCount } from './objectGeometry.ts';
+import { geometryCount, type PreparedObjects } from './objectGeometry.ts';
 import { AssemblySystem } from './assemblySystem.ts';
 import { insertMembers, type CloneSelection } from './cloneGroups.ts';
 import { createAtmosphereSettings, createBrushSettings, createGuideSettings } from './editorSettings.ts';
@@ -178,9 +178,9 @@ export class SceneProject {
     return result;
   }
 
-  load(scene: (ScenePreset & { importedScans?: readonly ScanAsset[] }) | LoadedScene): void {
+  load(scene: (ScenePreset & { importedScans?: readonly ScanAsset[] }) | LoadedScene, projected?: PreparedObjects): void {
     if (this.studio) throw new Error('Terminez votre objet avant d’ouvrir une scène.');
-    this.assembly.setObjects(scene.objects ?? []);
+    this.assembly.setObjects(scene.objects ?? [], undefined, projected);
     this.name = scene.name;
     this.initialView = scene.view;
     this.visuals = structuredClone(scene.visuals ?? {});

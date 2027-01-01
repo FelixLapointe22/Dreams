@@ -60,7 +60,12 @@ export class EditorCursor implements BrushPoint {
     if (drag?.dragPlane) {
       // Beyond the horizon, hold the last position on this plane. Picking
       // the scenery instead would teleport a horizontal drag onto the sky.
-      if (ray.intersectPlane(drag.dragPlane, this.position)) this.normal.copy(UP);
+      // Air paint stays in its initial view plane. Resetting the normal
+      // to world up after the first dab turns the rest of the stroke
+      // edge-on, or away from the camera when looking slightly upward.
+      if (ray.intersectPlane(drag.dragPlane, this.position)) {
+        this.normal.copy(mode === 'paint' ? drag.dragPlane.normal : UP);
+      }
       return;
     }
 

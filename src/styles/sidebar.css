@@ -90,6 +90,9 @@
 #thermometer-hud canvas { font-size: 13px; font-weight: 550; color: var(--accent); }
 #thermometer-hud #stat-fps { color: var(--text-secondary); }
 #sheet-body .scene-stats { gap: 4px; color: var(--text-secondary); font-size: 13px; }
+#sheet-body .scene-stats .slider-field { margin: 8px 0 4px; row-gap: 4px; }
+#sheet-body .scene-stats .slider-field > span:first-child { color: var(--text-primary); font-weight: 550; }
+#edit-quality-hint { line-height: 1.4; }
 #sheet-body .scene-stats strong { color: var(--text-primary); }
 @media (hover: hover) {
   #sheet-body button:hover:not(:disabled), #close-sheet:hover, #files-dialog button:hover { filter: brightness(1.16); }

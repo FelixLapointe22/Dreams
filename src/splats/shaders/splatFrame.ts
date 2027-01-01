@@ -1,4 +1,4 @@
-import { INDEX_BITS, INDEX_MASK, MOTION_SLOTS, POSE_MASK, SPLAT_STRIDE } from '../layout.ts';
+import { INDEX_BITS, INDEX_MASK, MOTION_SLOTS, POSE_MASK, RIBBON_DETAIL, SPLAT_STRIDE } from '../layout.ts';
 
 export const MOTION_UNIFORM = `uniform mat4 uMotion[${MOTION_SLOTS}];`;
 
@@ -17,6 +17,12 @@ export const SPLAT_FRAME = /* glsl */ `
     vec4 aAxisU = odd ? vec4(b.zw, c.xy) : b;
     vec4 aAxisV = odd ? vec4(c.zw, d.xy) : c;
     int slot = int((aIndex >> ${INDEX_BITS}u) & ${POSE_MASK}u);
+    #ifdef EDIT_PREVIEW
+      // Playback and editor density tags never share a draw. Selection
+      // previews retain their dedicated slot even while editing.
+      int detail = !uPlay && slot <= ${RIBBON_DETAIL} ? slot : 0;
+      if (detail != 0) slot = 0;
+    #endif
     if (slot > 0 && slot <= ${MOTION_SLOTS}) {
       mat4 pose = uMotion[slot - 1];
       aCenter.xyz = (pose * vec4(aCenter.xyz, 1.)).xyz;

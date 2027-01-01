@@ -166,6 +166,7 @@ export function coatDab(
     if (!brush.coatChannels.applyTint) continue;
     for (const clone of assembly.getClones()) {
       if (distanceSq(clone.position, position) > (radius + 0.65) ** 2) continue;
+      if (clone.tintHex === brush.colorHex && clone.tintAmount === .85) continue;
       clone.tintHex = brush.colorHex;
       clone.tintAmount = Math.min(0.85, clone.tintAmount + 0.35);
       changed = true;

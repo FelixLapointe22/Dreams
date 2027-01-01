@@ -220,6 +220,56 @@ test('tint, finish, flow and density replay the original blends without projecti
   assert.deepEqual(chunks(), initial);
 });
 
+test('successive coats preserve the full projection, including blends, local strokes and polished highlights', () => {
+  const field = new SdfEngine();
+  const recipe = { secondary: 2, mix: .25, size: .12, value: .38, impasto: .1, seed: 193 };
+  const shapes = [
+    sphere('red', -.25, { roughness: .77, ruffle: .32, recipe }),
+    sphere('blue', .25, { color: [0, 0, 1], roughness: .68, blend: .41, ruffle: .4 }),
+    sphere('cut', .35, { op: 'sub', scale: [.2, .24, .3], roughness: .7 }),
+  ];
+  // A full-strength contact inside all three shapes is idempotent.
+  const center = new Vector3(.2, 0, 0);
+  const marks = [{ id: 'local', action: 'apply', hardness: .6, values: { glow: .88 },
+    samples: [{ anchor: 'red', position: [-.75, 0, 0], normal: [-1, 0, 0], radius: .2, strength: 1 }] }];
+  const coat = (roughness, color, style = false) => field.applyCoatToPrimitives(center, 1.3,
+    { applyTint: true, applyFinish: true, applyStyle: style },
+    { color, roughness, glow: .24, waxMetal: -.16, profile: 2, looseness: 1.6, ruffle: .4 }, 1);
+  const verify = (strokes = []) => {
+    const full = new SdfEngine();
+    full.setPrimitives(structuredClone(field.getPrimitives()));
+    if (strokes.length) full.setSurfaceStrokes(strokes);
+    const data = sdf => Array.from(sdf.getBrickChunks(), c => c.data.slice(0, c.count * SPLAT_STRIDE));
+    assert.deepEqual(data(field), data(full));
+  };
+  field.setPrimitives(shapes);
+  const color = [.12, .81, .37];
+  coat(.81, color);
+  verify();
+  const revisions = () => Array.from(field.getBrickChunks(), c => c.revision);
+  const before = revisions();
+  coat(.81, color);
+  assert.deepEqual(revisions(), before);
+  coat(.03, [.5, .4, .3]);
+  verify();
+  coat(.92, color);
+  verify();
+  assert.ok(field.setSurfaceStrokes(marks));
+  coat(.8, [.1, .6, .3]);
+  verify(marks);
+  field.setSurfaceStrokes([]);
+  field.applyEffectsToPrimitives(center, 1.3, 3, .7, .1);
+  coat(.89, color);
+  verify();
+  coat(.84, color, true);
+  coat(.91, [.08, .32, .44]);
+  verify();
+  coat(.75, color);
+  verify();
+  field.setPrimitives(shapes);
+  verify();
+});
+
 test('smooth static tips curve their highlights without changing the scan stride or animation seeds', () => {
   const field = new SdfEngine();
   const seeds = () => [...field.getBrickChunks()].flatMap(chunk =>

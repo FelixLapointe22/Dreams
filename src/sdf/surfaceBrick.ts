@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SPLAT_STRIDE, type SplatBufferChunk } from '../types.ts';
 import { Field } from '../splats/layout.ts';
-import { createSample, sampleMaterial, type CompiledPrimitive } from './field.ts';
+import { createSample, sampleMaterial, type CompiledPrimitive, type SdfSampleResult } from './field.ts';
 import type { Projection } from './brickSampler.ts';
 
 import { footprints, grain, profileAt, resolveMaterial, varyPigment } from '../splats/surfaceMaterial.ts';
@@ -20,6 +20,16 @@ function curvature(p: CompiledPrimitive, n: THREE.Vector3): number {
   const z = (p.m20 * n.x + p.m21 * n.y + p.m22 * n.z) ** 2;
   const a = p.sx ** 2, b = p.sy ** 2, c = p.sz ** 2;
   return .5 * Math.sqrt(a * x + b * y + c * z) * ((1 - x) / a + (1 - y) / b + (1 - z) / c);
+}
+
+function writeFinish(data: Float32Array, offset: number, sample: SdfSampleResult, noise: number) {
+  const jitter = 1 + (noise - .5) * .08;
+  data[offset + Field.red] = Math.min(1, Math.max(0, sample.r * jitter));
+  data[offset + Field.green] = Math.min(1, Math.max(0, sample.g * jitter));
+  data[offset + Field.blue] = Math.min(1, Math.max(0, sample.b * jitter));
+  data[offset + Field.roughness] = sample.roughness;
+  data[offset + Field.glow] = sample.glow;
+  data[offset + Field.waxMetal] = sample.waxMetal;
 }
 
 export class SurfaceBrick implements SplatBufferChunk {
@@ -42,8 +52,33 @@ export class SurfaceBrick implements SplatBufferChunk {
 
   get sources(): ReadonlySet<number> { return this.projection.weights.sources; }
 
+  /** A plain coat on a matte surface preserves positions, tangents and
+   * coverage. Sparse styles and local masks need the complete shading path.
+   * Crossing into a polished finish can alter the normal and reflection seed. */
+  private recoat(primitives: readonly CompiledPrimitive[]): boolean {
+    const { samples, weights } = this.projection;
+    if (this.count * POINT_STRIDE !== samples.length) return false;
+    const { data } = this;
+    const sample = createSample();
+    let changed = false;
+    for (let i = 0; i < this.count; ++i) {
+      const offset = i * SPLAT_STRIDE, at = i * POINT_STRIDE;
+      sampleMaterial(weights, i, primitives, sample);
+      if (data[offset + Field.roughness] <= .5 || sample.roughness < .5) return false;
+      const r = data[offset + Field.red], g = data[offset + Field.green], b = data[offset + Field.blue];
+      const roughness = data[offset + Field.roughness], glow = data[offset + Field.glow], wax = data[offset + Field.waxMetal];
+      writeFinish(data, offset, sample, samples[at + 7]);
+      if (sample.recipe?.value) varyPigment(data, offset, sample.recipe, (samples[at + 6] * 4294967296) >>> 0);
+      changed ||= r !== data[offset + Field.red] || g !== data[offset + Field.green] || b !== data[offset + Field.blue]
+        || roughness !== data[offset + Field.roughness] || glow !== data[offset + Field.glow] || wax !== data[offset + Field.waxMetal];
+    }
+    if (changed) this.#revision++;
+    return true;
+  }
+
   shade(primitives: readonly CompiledPrimitive[], strokes?: readonly SurfaceStroke[],
-    distance?: (x: number, y: number, z: number) => number): void {
+    distance?: (x: number, y: number, z: number) => number, finishOnly = false): void {
+    if (finishOnly && !strokes?.length && this.recoat(primitives)) return;
     const { samples, cellStep, levels, weights, limits } = this.projection;
     const data = this.data;
     const nVec = new THREE.Vector3();
@@ -106,11 +141,6 @@ export class SurfaceBrick implements SplatBufferChunk {
       const rx = baseRadius * width;
       const ry = baseRadius * height;
 
-      const shadeJitter = 1.0 + (h2 - 0.5) * 0.08;
-      const cr = Math.min(1, Math.max(0, sampleOut.r * shadeJitter));
-      const cg = Math.min(1, Math.max(0, sampleOut.g * shadeJitter));
-      const cb = Math.min(1, Math.max(0, sampleOut.b * shadeJitter));
-
       if (this.zones) this.zones[count] = this.projection.zones![i / POINT_STRIDE];
       const offset = count++ * SPLAT_STRIDE;
       data[offset + Field.x] = px;
@@ -137,13 +167,8 @@ export class SurfaceBrick implements SplatBufferChunk {
         }
       }
       data[offset + Field.seed] = seed;
-      data[offset + Field.red] = cr;
-      data[offset + Field.green] = cg;
-      data[offset + Field.blue] = cb;
-      data[offset + Field.roughness] = sampleOut.roughness;
-      data[offset + Field.glow] = sampleOut.glow;
+      writeFinish(data, offset, sampleOut, h2);
       data[offset + Field.thickness] = thickness;
-      data[offset + Field.waxMetal] = sampleOut.waxMetal;
       data[offset + Field.hueCycle] = sampleOut.hueCycle;
       data[offset + Field.effect] = sampleOut.effect;
       data[offset + Field.effectAmount] = sampleOut.effectAmount;

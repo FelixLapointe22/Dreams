@@ -506,6 +506,13 @@
                 <span id="stat-sort"></span>
                 <span id="density-advice" hidden>Ralentissements possibles. Maximum conseillé sur iPad · 1 000 000 de points.</span>
                 <label><input id="show-stats" type="checkbox" /> Afficher dans la scène</label>
+                <label class="slider-field" for="slider-edit-quality">
+                  <span>Détail en édition<output id="val-edit-quality" for="slider-edit-quality" aria-hidden="true"></output></span>
+                  <input id="slider-edit-quality" type="range" min="0" max="2" step="1" value="1"
+                    aria-describedby="edit-quality-hint" />
+                  <span aria-hidden="true"><span>Fluide</span><span>Intégral</span></span>
+                </label>
+                <span id="edit-quality-hint">Dans les scènes denses, le décor peut s’alléger pendant vos gestes. Le détail revient à l’arrêt et en jeu.</span>
               </div>
             </details>
             <details id="controls-hint">

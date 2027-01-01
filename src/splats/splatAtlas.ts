@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { SplatRange } from './splatRanges.ts';
+import { drawnCount, type SplatRange } from './splatRanges.ts';
 import { FacingFilter } from './facing.ts';
 import { DepthSorter } from './depthSorter.ts';
 import { atlasRowSize, SPLAT_STRIDE } from './layout.ts';
@@ -16,6 +16,7 @@ export class SplatAtlas {
   private readonly ranges: (SplatRange & { shift?: number })[] = [];
   private needsSort = true;
   private submitted = 0;
+  private appendStart = -1;
   private facing?: FacingFilter;
   private fullUpload = true;
   private pending = 0;
@@ -65,8 +66,9 @@ export class SplatAtlas {
     this.indices.needsUpdate = true;
   }
 
-  changed(first: number, count: number): void {
+  changed(first: number, count: number, append = false): void {
     if (!count) return;
+    this.appendStart = append && !this.needsSort && !this.facing ? first : -1;
     if (this.facing) {
       // Streamed poses no longer share the baked normal. Particle slots
       // already contain zero, so they need no separate filter invalidation.
@@ -142,35 +144,47 @@ export class SplatAtlas {
     // existing angular tolerance when only the moving objects need sorting.
     const turned = direction.distanceToSquared(this.direction) >= 1e-10;
     if (turned) this.direction.copy(direction);
-    let count = 0;
+    const startAt = this.appendStart;
+    this.appendStart = -1;
+    let inserting = startAt >= 0 && !turned && this.ranges.length === ranges.length;
+    let count = 0, extra = 0;
     for (let i = 0; i < ranges.length; i++) {
-      const { start, count: size, translation, linear, slot, culled, muted } = ranges[i];
+      const { start, count: size, translation, linear, slot, culled, muted, detail } = ranges[i];
       // A move parallel to the screen needs only the uniform update.
       const shift = translation?.dot(this.direction);
       const previous = this.ranges[i];
       if (!previous || previous.start !== start || previous.count !== size ||
-          previous.slot !== slot || previous.culled !== culled || previous.muted !== muted || previous.shift !== shift ||
+          previous.detail !== detail || previous.slot !== slot || previous.culled !== culled || previous.muted !== muted || previous.shift !== shift ||
           (linear ? !previous.linear?.equals(linear) : previous.linear)) {
+        if (inserting && previous && !extra && previous.start === start && start + previous.count === startAt &&
+            size > previous.count && !detail && !slot && !translation && !linear && !muted && !culled) {
+          extra = size - previous.count;
+        } else inserting = false;
         const saved = previous ?? (this.ranges[i] = { start, count: size });
         saved.start = start;
         saved.count = size;
         saved.shift = shift;
+        saved.detail = detail;
         saved.slot = slot;
         saved.culled = culled;
         saved.muted = muted;
         saved.linear = linear ? saved.linear?.copy(linear) ?? linear.clone() : undefined;
         this.needsSort = true;
       }
-      if (!culled) count += size;
+      if (!culled) count += drawnCount(size, detail);
     }
     this.ranges.length = ranges.length;
     if (!this.needsSort && !turned && count === this.submitted) return false;
+    const offset = inserting && extra && this.geometry.instanceCount > 0 && count === this.geometry.instanceCount + extra
+      ? this.sorter.insert(this.direction, ranges, startAt, extra) : undefined;
     this.submitted = count;
     this.needsSort = false;
-    const drawn = this.geometry.instanceCount = count ? this.sorter.sort(this.direction, ranges) : 0;
+    const drawn = this.geometry.instanceCount = !count || offset !== undefined ? count : this.sorter.sort(this.direction, ranges);
     if (drawn) {
+      // Preserve a pending full upload if several edits precede one render.
+      const first = this.indices.updateRanges.length ? 0 : offset ?? 0;
       this.indices.clearUpdateRanges();
-      this.indices.addUpdateRange(0, drawn);
+      this.indices.addUpdateRange(first, drawn - first);
       this.indices.needsUpdate = true;
     }
     return true;
