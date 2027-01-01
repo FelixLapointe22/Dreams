@@ -141,6 +141,13 @@ async function tabletRun(page, count, label) {
   expect(Math.max(...paint)).toBeGreaterThan(paint[0]);
   await page.locator('#undo-btn').click();
   await page.mouse.move(690, 547);
+  // Only the two largest fixtures have an indexed layer. The 144°
+  // orbit crops the last row of pads, and the wheel's effective zoom
+  // depends on the device scale. Check both visible and authored totals.
+  const retina = await page.evaluate(() => devicePixelRatio === 2);
+  const wide = count === 495_000 ? 493_000 : count || 10_000;
+  const zoom = count === 495_000 ? (retina ? 469_000 : 424_000)
+    : count === 250_000 && !retina ? 232_000 : wide;
   for (const close of [false, true]) {
     if (close) await page.mouse.wheel(0, -1050);
     await page.waitForTimeout(400);
@@ -148,7 +155,8 @@ async function tabletRun(page, count, label) {
       await page.mouse.down({ button: 'right' });
       await page.mouse.move(close ? 690 : 1050, close ? 547 : 490, { steps: 100 });
       await page.mouse.up({ button: 'right' });
-    }, count || 10_000);
+    }, close ? zoom : wide);
+    if (count) await expect(page.locator('#stat-splats')).toHaveText(new Intl.NumberFormat('fr-FR').format(count) + ' splats');
   }
   await expect(page.locator('#undo-btn')).toBeDisabled();
 }
@@ -325,10 +333,21 @@ test('start placement and free flight keep a full scene intact', async ({ page }
   await expect(page.locator('#flight-panel')).toBeVisible();
   await page.waitForTimeout(300);
   await page.keyboard.down('w');
-  await measure(page, 'Free flight', () => stroke(page), REFERENCE);
+  // The turn briefly faces away from the workbench, then comes back.
+  // The same 100-step path at 55–61 Hz leaves ~55k instances at its
+  // narrowest view. Forward travel varies slightly with input timing.
+  const flight = await measure(page, 'Free flight', () => stroke(page), 50_000);
   await page.keyboard.up('w');
+  expect(flight[0]).toBeGreaterThanOrEqual(REFERENCE);
+  expect(Math.min(...flight)).toBeLessThan(80_000);
+  expect(flight.at(-1)).toBeGreaterThan(300_000);
   await page.keyboard.press('f');
+  await expect(page.locator('#stat-splats')).toHaveText(new Intl.NumberFormat('fr-FR').format(REFERENCE) + ' splats');
   await expect(page.locator('#undo-btn')).toBeDisabled();
+  await openSettings(page);
+  await page.locator('#camera-settings summary').click();
+  await page.locator('#reset-view-btn').click();
+  await page.waitForFunction(n => window.meter.frames.at(-1)?.instances >= n, REFERENCE);
 });
 
 test('orbit, colour, effects, play and carving at 500k points', async ({ page }) => {
@@ -344,26 +363,33 @@ test('orbit, colour, effects, play and carving at 500k points', async ({ page })
   }
   await page.mouse.wheel(0, -1050);
   await page.waitForTimeout(400);
-  await measure(page, 'Orbit', async () => {
+  const counter = page.locator('#stat-splats');
+  const total = new Intl.NumberFormat('fr-FR').format(REFERENCE) + ' splats';
+  await expect(counter).toHaveText(total);
+  // The zoom takes some tiles outside the frustum. A 240° sweep of the
+  // fixture in 1° steps gives minima of 380,904 and 460,780 visible splats.
+  // Chrome delivers half the CSS wheel delta at 2x device scale.
+  const orbitFloor = await page.evaluate(() => devicePixelRatio === 2 ? 460_000 : 380_000);
+  const orbit = await measure(page, 'Orbit', async () => {
     await page.mouse.down({ button: 'right' });
     // Play inherits editor pitch and retracts the camera against nearby
     // walls. Starting at (650, 588), orbit through 2/3 of the 900 px
     // viewport height to frame the open side of the workbench at .34 rad.
     await page.mouse.move(1250, 588, { steps: 120 });
     await page.mouse.up({ button: 'right' });
-  }, REFERENCE);
+  }, orbitFloor);
+  expect(Math.min(...orbit)).toBeLessThan(REFERENCE);
+  await expect(counter).toHaveText(total);
   await page.keyboard.press('Tab');
   await expect(page.locator('#play-hud-banner')).toBeVisible();
   await page.waitForTimeout(350);
   // This play view looks away from much of the workbench. The visible draw
-  // must shrink without changing the scene total or the editor draw.
-  const counter = page.locator('#stat-splats');
-  const total = new Intl.NumberFormat('fr-FR').format(REFERENCE) + ' splats';
+  // must shrink without changing the scene total.
   await expect(counter).toHaveText(total);
   const visible = await measure(page, 'Play', () => page.waitForTimeout(2000), 130_000);
   expect(Math.max(...visible)).toBeLessThan(160_000);
   await page.keyboard.press('Tab');
-  await page.waitForFunction(n => window.meter.frames.at(-1)?.instances >= n, REFERENCE);
+  await page.waitForFunction(n => window.meter.frames.at(-1)?.instances >= n, orbitFloor);
   await expect(counter).toHaveText(total);
   await openSettings(page);
   await page.locator('#camera-settings summary').click();

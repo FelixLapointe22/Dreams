@@ -19,10 +19,13 @@ import { BLANK_STUDIO } from './presets.ts';
 import { WoodenPuppet } from './viewport/woodenPuppet.ts';
 import { PuppetController } from './puppetController.ts';
 import { SceneProject } from './sceneProject.ts';
+import type { PreparedObjects } from './objectGeometry.ts';
 import { ObjectEditor } from './objectEditor.ts';
 import { MAX_RADIUS, MIN_RADIUS } from './tools/brushGeometry.ts';
 import { StrokeTool } from './tools/strokeTool.ts';
 import { SurfacePreview } from './viewport/surfacePreview.ts';
+import { EditPreview } from './viewport/editPreview.ts';
+import { EDIT_LAYER_MIN } from '../splats/visibility.ts';
 import { EditorViewport } from './viewport/editorViewport.ts';
 import { PadCamera } from './viewport/padCamera.ts';
 import { TransformHandles } from './viewport/transformHandles.ts';
@@ -55,7 +58,9 @@ export class DreamsEditorController {
   showEdges = false;
   private surfacePreview?: SurfacePreview;
   private readonly zoneLabel = document.getElementById('zone-target-label')!;
+  private readonly editPreview = new EditPreview();
   private strokePending = false;
+  private onlyPaint = false;
   private pointerActive = false;
   private restoreTool?: () => void;
   private cloneDraft?: PlacedCloneInstance;
@@ -90,7 +95,7 @@ export class DreamsEditorController {
   private onStatsCallback?: (stats: ThermometerStats) => void;
   private onMixerTickCallback?: (angle: number) => void;
 
-  constructor(container: HTMLElement, initial: ScenePreset = BLANK_STUDIO) {
+  constructor(container: HTMLElement, initial: ScenePreset = BLANK_STUDIO, projected?: PreparedObjects) {
     // Parse the projection module in parallel with WebGL setup and the
     // first, synchronous surface. Both paths start from the same edits.
     this.projections.prepare(initial.sculptEdits);
@@ -131,6 +136,7 @@ export class DreamsEditorController {
       this.onMessage?.('Affichage interrompu. Le projet est conservé.', 5000);
     }, { signal: this.signal });
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.viewport.prepareBrush();
       this.timer.reset();
       this.contextLost = false;
       this.onMessage?.('Affichage rétabli.', 1800);
@@ -146,7 +152,7 @@ export class DreamsEditorController {
     window.addEventListener('focus', () => { this.away = false; }, { signal: this.signal });
     this.puppet.onUnpossess(() => this.togglePlayPossess(false));
     bindEditorInput(this, this.viewport, this.strokes, this.signal);
-    this.loadPreset(initial);
+    this.loadPreset(initial, undefined, projected);
     this.project.useProjectionQueue(this.projections);
     this.timer.connect(document);
     this.timer.reset();
@@ -251,11 +257,17 @@ export class DreamsEditorController {
       const { ids, multiple } = this.assembly.selection;
       this.restoreTool = () => this.assembly.selectClones(ids, multiple);
     } else if (this.brush.mode === 'logic') this.restoreTool = this.logic.preserveTool();
+    // These tools raycast the same stationary copies throughout the drag.
+    // Coating changes their pigment, never their transforms.
+    const { mode, zone, detailLevel } = this.brush;
+    const snapped = this.guides.surfaceSnap && (mode === 'paint' || (mode === 'coat' && !zone.active));
+    if (snapped || (mode === 'sculpt' && detailLevel !== undefined)) this.assembly.beginPaint();
     this.project.beginGesture();
   }
 
   endGesture(status: 'commit' | 'empty' | 'cancel'): void {
     this.pointerActive = false;
+    this.assembly.endPaint();
     if (this.brush.mode !== 'logic') this.splats.lighting.postpone();
     const changed = this.project.endGesture(status, this.logic);
     if (status === 'cancel') this.restoreTool?.();
@@ -530,7 +542,7 @@ export class DreamsEditorController {
   get selectionPreview() { return this.strokes.translation ?? this.handles.collectivePreview; }
   get canManageFiles(): boolean { return !this.editingLocked && !this.objects.draft; }
 
-  loadPreset(preset: ScenePreset | LoadedScene, view?: GalleryView): void {
+  loadPreset(preset: ScenePreset | LoadedScene, view?: GalleryView, projected?: PreparedObjects): void {
     if (this.navigation.active || this.strokes.active || this.drawing || this.objects.draft || this.objects.selection || this.objects.busy) return;
     if (this.puppet.isPossessed) this.togglePlayPossess(false);
     this.setInterfaceHidden(false);
@@ -538,7 +550,7 @@ export class DreamsEditorController {
     this.bounce.invalidate();
     this.image.reset();
     this.showMask = this.showDirections = this.showEdges = false;
-    this.project.load(preset);
+    this.project.load(preset, projected);
     this.logic.load(preset.logic);
     this.project.markSaved(this.logic);
     this.syncAllStaticSplats();
@@ -619,6 +631,7 @@ export class DreamsEditorController {
     const studio = this.splats.finishLighting.uStudioLighting.value;
     try {
       this.splats.setStudioLighting(false);
+      this.splats.update(this.camera, this.effectClock);
       this.image.render(this.renderer, this.scene, this.camera, this.splats, helpers,
         { contact: { strength: .001, radius: .1 } });
       const depth = this.image.depthAt(this.renderer, this.camera, this.splats, uv);
@@ -690,7 +703,10 @@ export class DreamsEditorController {
   }
 
   /** Keep all brush samples, but only repack the scene once per displayed frame. */
-  scheduleStrokePreview(): void { this.strokePending = true; }
+  scheduleStrokePreview(paintOnly = false): void {
+    this.onlyPaint = paintOnly && (!this.strokePending || this.onlyPaint);
+    this.strokePending = true;
+  }
 
   syncAllStaticSplats(highlight = true): void {
     if (highlight && (this.bounceRevision !== this.sceneRevision || this.strokePending || this.sdf.pending)) {
@@ -698,22 +714,26 @@ export class DreamsEditorController {
       this.bounceRevision = this.sceneRevision;
     }
     this.surfacePreview?.invalidate();
+    const extend = highlight && this.strokePending && this.onlyPaint && this.brush.mode === 'paint';
     this.strokePending = false;
+    if (extend && !this.sdf.pending && this.splats.extendPaint(this.project.paintStrokes, this.strokes.paintPreview)) return;
     const selecting = highlight && this.brush.mode === 'assembly' && !this.logic.engine && !this.navigation.active;
     const group = selecting && !!this.assembly.groups.scope;
     const draft = this.handles.preview ?? this.cloneDraft;
+    const cloneCount = this.assembly.totalSplatCost(this.strokes.clonePreview);
     this.splats.syncSplats(
       this.sdf.getBrickChunks(), this.project.paintStrokes, this.strokes.paintPreview,
       (buf, start, max, retained) => this.assembly.writeCloneSplatsToBuffer(
         buf, start, max, this.strokes.clonePreview, false,
         selecting && !this.observing, retained, draft,
       ),
-      this.assembly.totalSplatCost(this.strokes.clonePreview),
+      cloneCount,
       this.assembly.motion?.runs,
     );
     const backdrop = this.guides.backdrop;
     const isolate = group && backdrop !== 'visible';
-    this.splats.setContext(!!this.objects.draft, isolate, this.assembly.displayMarks(isolate, draft), backdrop === 'hidden');
+    const marks = this.assembly.displayMarks(isolate, draft, cloneCount >= EDIT_LAYER_MIN);
+    this.splats.setContext(!!this.objects.draft, isolate, marks, backdrop === 'hidden');
     const reflections = this.assembly.getClones().some(c =>
       reflectionStrength(draft?.id === c.id ? draft : c) > 0 && (!isolate || this.assembly.groups.unitOf(c.id)));
     this.splats.setReflections(reflections, this.player.root);
@@ -847,7 +867,12 @@ export class DreamsEditorController {
     if (!this.objects.draft) this.logic.update(dt, cursor.position, this.effectClock, cursor.inside);
     if (this.puppet.isPossessed) this.syncPuppet();
     this.reportStats(dt);
-    this.splats.update(this.camera, this.effectClock, this.selectionPreview);
+    const preview = this.editPreview.update(this.camera, this.renderer.domElement.height, this.splats.sceneCount, time,
+      this.puppet.isPossessed || this.observing || this.logic.engine || this.diagnostic ? 'full' : this.interaction.editQuality,
+      this.drawing && this.strokes.active && this.brush.mode !== 'assembly' ? cursor.position : undefined,
+      !!(this.selectionPreview || this.handles.preview || this.cloneDraft || this.strokes.clonePreview),
+      this.brush.mode === 'paint' ? this.strokes.dragPlane : undefined);
+    this.splats.update(this.camera, this.effectClock, this.selectionPreview, preview);
     this.splats.updateLights(this.renderer, this.assembly, this.objects.draft ? undefined : this.logic,
       this.sdf.pending || (this.drawing && this.brush.mode !== 'logic'));
     this.viewport.updateResolution(this.splats.sceneCount, this.splats.coverage);

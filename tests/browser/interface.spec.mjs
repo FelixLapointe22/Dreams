@@ -171,3 +171,31 @@ test('logic selection, lights and connections survive observation', async ({ pag
   await capture(page, info, 'logique-apres');
   expect(await exportProject(page)).toEqual(before);
 });
+
+test('editing detail is a local preference and does not modify the open scene', async ({ page }, info) => {
+  await page.goto('/?scene=scene-vierge');
+  const slider = page.locator('#slider-edit-quality');
+  const open = async () => {
+    await openSettings(page);
+    if (!await page.locator('#thermometer-hud').evaluate(node => node.open)) await tap(page, '#thermometer-hud summary');
+    await expect(slider).toBeVisible();
+  };
+  await open();
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Auto');
+  await slider.focus();
+  await slider.press('Home');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Fluide');
+  await tap(page, '#close-sheet');
+  await expect(page.locator('#undo-btn')).toBeDisabled();
+  await page.reload();
+  await open();
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Fluide');
+  await slider.press('End');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Intégral');
+  await slider.press('ArrowLeft');
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Auto');
+  await slider.scrollIntoViewIfNeeded();
+  await capture(page, info, 'detail-edition');
+  await tap(page, '#close-sheet');
+  await expect(page.locator('#undo-btn')).toBeDisabled();
+});

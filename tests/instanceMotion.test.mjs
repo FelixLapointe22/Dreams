@@ -10,6 +10,7 @@ import { Field, SPLAT_STRIDE, INDEX_BITS, INDEX_MASK, PREVIEW_FLAG, POSE_MASK, M
 import { SplatRanges } from '../src/splats/splatRanges.ts';
 import { SplatAtlas } from '../src/splats/splatAtlas.ts';
 import { ShadowAtlas } from '../src/splats/shadowAtlas.ts';
+import { HybridSplatRenderer } from '../src/splats/splatRenderer.ts';
 import { DepthSorter } from '../src/splats/depthSorter.ts';
 import { SplatBounds, VisibleRanges } from '../src/splats/visibility.ts';
 
@@ -142,6 +143,85 @@ test('camera culling drops only complete off-screen blocks and retains full-dept
   camera.position.x = 90;
   camera.updateMatrixWorld();
   assert.ok(visible.collect(camera, ranges).at(0).culled);
+});
+
+test('small static scenery keeps its onscreen edge, distant copy and unbounded effects', () => {
+  const count = 128;
+  const data = new Float32Array(count * SPLAT_STRIDE);
+  for (let i = 0; i < count; i++) {
+    const p = i * SPLAT_STRIDE;
+    data.set([i < 64 ? 0 : 3, 0, 0, 1], p);
+    data[p + Field.ux] = data[p + Field.vy] = .15;
+  }
+  const fixed = { ...pose, rotationX: 0, rotationY: 0, rotationZ: 0, scaleX: 1, scaleY: 1, scale: 1 };
+  const copies = [
+    { ...fixed, id: 'near', position: [5.09, 0, -5] },
+    { ...fixed, id: 'far', position: [50.9, 0, -50], scale: 10 },
+    { ...fixed, id: 'drift', position: [100, 0, -5] },
+  ];
+  const effects = data.slice();
+  effects[Field.effect] = 4;
+  effects[Field.effectAmount] = 1;
+  const motion = new InstanceMotion(copies, new Map(), empty, c => ({ count, data: c.id === 'drift' ? effects : data }));
+  const painted = values => new InstanceMotion([{ ...copies[0], surfaceStrokes: [{ values, samples: [] }] }], new Map(), empty,
+    () => ({ count, data }));
+  assert.equal(painted({ profile: 0 }).runs.length, 0);
+  assert.equal(painted({ comb: { alignment: .7, spread: 5 } }).runs.length, 0);
+  const tinted = painted({ color: [1, .6, .2], roughness: .4, glow: .1, waxMetal: .2 });
+  assert.equal(tinted.runs[0].bounds.blocks, motion.runs[0].bounds.blocks);
+  const camera = new PerspectiveCamera(90, 1, .1, 100);
+  const visible = new VisibleRanges();
+  const spans = x => {
+    camera.position.x = x;
+    camera.updateMatrixWorld();
+    return visible.collect(camera, motion.runs).map(r => r.culled ? -r.count : r.count);
+  };
+  assert.deepEqual(spans(0), [64, -64, 64, -64, 64, -64]);
+  assert.deepEqual(spans(-4), [-128, -128, 64, -64]);
+  assert.deepEqual(spans(0), [64, -64, 64, -64, 64, -64]);
+});
+
+test('editor visibility follows the packed pose, preserves selections and keeps every record for export', () => {
+  const assembly = new AssemblySystem();
+  const renderer = new HybridSplatRenderer();
+  const camera = new PerspectiveCamera(90, 1, .1, 120);
+  const copy = (id, x) => ({ ...pose, id, blueprintId: 'floating-pad', scale: .2, position: [x, 0, -4] });
+  assembly.setClones([copy('a', 0), copy('b', 40)]);
+  const count = assembly.totalSplatCost(), size = count / 2;
+  const write = (buf, start, end, kept) => assembly.writeCloneSplatsToBuffer(buf, start, end, null, false, false, kept);
+  const sync = () => {
+    renderer.syncSplats([].values(), [], null, write, count);
+    renderer.setContext(false, false, assembly.displayMarks(false, undefined, true));
+  };
+  const draw = preview => {
+    renderer.update(camera, 0, preview);
+    return renderer.mesh.geometry.instanceCount;
+  };
+  sync();
+  assert.equal(draw(), size);
+  assert.equal(renderer.mesh.material.uniforms.uPlay.value, false);
+  assert.equal(renderer.sceneCount, count);
+  const full = new Float32Array(count * SPLAT_STRIDE);
+  write(full, 0, count);
+  const saved = renderer.captureScene(write).data;
+  assert.equal(saved.length, full.length);
+  assert.ok(saved.every((v, i) => v === full[i]));
+  assert.equal(draw({ delta: new Vector3(-40, 0, 0), runs: [{ start: size, count: size }] }), count);
+  assert.equal(draw(), size);
+  const b = assembly.getClones()[1];
+  b.position[0] = 1;
+  sync();
+  assert.equal(draw(), count);
+  b.position[0] = 40;
+  sync();
+  assert.equal(draw(), size);
+  camera.position.x = 40;
+  assert.equal(draw(), size);
+  assert.ok(renderer.mesh.geometry.attributes.aIndex.array[0] >= renderer.ranges.clones.start + size);
+  camera.position.x = 0;
+  renderer.setContext(false, false, assembly.displayMarks(false, b, true));
+  assert.equal(draw(), count);
+  renderer.dispose();
 });
 
 test('rotated scan copies sharing a source keep every visible patch through a full orbit', () => {

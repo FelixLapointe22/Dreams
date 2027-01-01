@@ -48,6 +48,25 @@ export class EditorViewport {
   private readonly projected = new THREE.Vector3();
   private readonly lastAim = new THREE.Vector2();
 
+  /** Seed Three's pixel-store cache on a fresh context. Otherwise the
+   * first partial atlas upload calls getParameter while a dense frame
+   * is in flight and the pen waits for the entire GPU queue. */
+  prepareBrush(): void {
+    const gl = this.renderer.getContext() as WebGL2RenderingContext;
+    for (const key of [gl.UNPACK_ROW_LENGTH, gl.UNPACK_IMAGE_HEIGHT, gl.UNPACK_SKIP_PIXELS,
+      gl.UNPACK_SKIP_ROWS, gl.UNPACK_SKIP_IMAGES]) this.renderer.state.pixelStorei(key, 0);
+
+    // compileAsync alone defers the first shader status and uniform
+    // queries. Warm the shared cursor material behind the camera, before
+    // loading the scene, so this draw cannot cover any pixels.
+    const cursor = this.overlays.footprint.clone();
+    cursor.frustumCulled = false;
+    cursor.position.copy(this.camera.position);
+    cursor.quaternion.copy(this.camera.quaternion);
+    cursor.translateZ(1);
+    this.renderer.render(cursor, this.camera);
+  }
+
   constructor(container: HTMLElement, project: SceneProject, lighting: FinishLighting) {
     this.project = project;
     this.renderer = new THREE.WebGLRenderer({
@@ -74,6 +93,7 @@ export class EditorViewport {
     this.cursor = new EditorCursor(project);
     this.overlays = new EditorGuides(project.brush, project.guides, lighting);
     this.scene.add(this.overlays.root);
+    this.prepareBrush();
     void this.renderer.compileAsync(this.overlays.sculpt, this.camera, this.scene);
 
     const resize = () => {

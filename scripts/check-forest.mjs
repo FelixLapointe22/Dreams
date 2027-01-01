@@ -23,10 +23,11 @@ try {
   });
   await page.route('**/src/main.ts*', route => route.fulfill({ contentType: 'text/javascript', body: '' }));
   await page.goto(server.resolvedUrls.local[0]);
-  const summary = await page.evaluate(async () => {
+  const nineZones = process.argv.includes('--nine-zones');
+  const summary = await page.evaluate(async nineZones => {
     const { DreamsEditorController } = await import('/src/editor/editorController.ts');
-    const { FOREST } = await import('/src/catalog/scenes/forest.ts');
-    const editor = new DreamsEditorController(document.getElementById('viewport-container'), FOREST);
+    const { forestFixture } = await import('/tests/fixtures/forestGrid.mjs');
+    const editor = new DreamsEditorController(document.getElementById('viewport-container'), forestFixture(nineZones));
     const { renderer, splats, puppet, logic } = editor;
     const gl = renderer.getContext();
     const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
@@ -69,14 +70,14 @@ try {
       for (const [name, x, z, yaw, pitch] of poses) {
         stop(x, z, yaw, pitch);
         await wait(name === 'etang' ? 84 : 28);
-        const intervals = [],
-          sort = [];
+        const intervals = [], sort = [], drawn = [];
         let previous = await sample();
         for (let i = 1; i <= 150; i++) {
           puppet.camYaw = yaw + 0.28 * Math.sin((i * 2 * Math.PI) / 150);
           const now = await sample();
           intervals.push(now - previous);
           sort.push(splats.lastSortMs);
+          drawn.push(splats.mesh.geometry.instanceCount);
           previous = now;
         }
         const fps = (1000 * intervals.length) / intervals.reduce((sum, ms) => sum + ms);
@@ -87,6 +88,7 @@ try {
           p95: percent(intervals, 0.95),
           sort: percent(sort, 0.5),
           p95Sort: percent(sort, 0.95),
+          drawn: percent(drawn, 0.5),
           frameMax: Math.max(...intervals),
           buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight],
           passes: editor.image.passes,
@@ -163,15 +165,16 @@ try {
     editor.togglePlayPossess(false);
     editor.dispose();
     return summary;
-  });
+  }, nineZones);
   console.log(JSON.stringify({ channel: channel ?? 'webkit', version: browser.version(), ...summary }, null, 2));
   assert.deepEqual(errors, []);
-  assert.ok(summary.points > 0 && summary.points <= 570000 && summary.bounce > 0);
+  assert.ok(summary.points > (nineZones ? 5_000_000 : 0) && summary.points <= 570000 * (nineZones ? 9 : 1) && summary.bounce > 0);
   assert.equal(summary.orbit.views, 416);
   assert.ok(summary.orbit.samples >= 2 * summary.orbit.views);
   assert.deepEqual(summary.orbit.occluded, []);
   assert.equal(summary.runs.length, 9);
   for (const result of summary.runs) {
+    assert.ok(result.drawn > 0);
     assert.equal(result.error, 0);
     assert.equal(result.lost, false);
     if (result.name === 'etang') {

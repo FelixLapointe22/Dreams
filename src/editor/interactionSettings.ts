@@ -1,3 +1,5 @@
+export const EDIT_QUALITY = ['fast', 'auto', 'full'] as const;
+export type EditQuality = typeof EDIT_QUALITY[number];
 export type WorkspaceProfile = 'classic' | 'tablet';
 export const SETTINGS_KEY = 'splatshaper.controls.v1';
 const switches = [
@@ -11,6 +13,7 @@ export class InteractionSettings {
   paletteRight = false;
   paletteFolded = false;
   sensitivity = 1;
+  editQuality: EditQuality = 'auto';
   showHints = true;
   showCursor = true;
   tabToPlay = true;
@@ -48,6 +51,7 @@ export class InteractionSettings {
       if (!data || typeof data !== 'object') return;
       if (data.profile === 'tablet' || data.profile === 'classic') this.profile = data.profile;
       if (['draw', 'view', 'auto'].includes(data.touchProfile)) this.touchProfile = data.touchProfile;
+      if (EDIT_QUALITY.includes(data.editQuality)) this.editQuality = data.editQuality;
       if (Number.isFinite(data.sensitivity) && data.sensitivity >= .5 && data.sensitivity <= 2) {
         this.sensitivity = data.sensitivity;
       }
@@ -56,8 +60,8 @@ export class InteractionSettings {
   }
 
   preferences(): string {
-    const { profile, touchProfile, sensitivity } = this;
-    return JSON.stringify({ profile, touchProfile, sensitivity,
+    const { profile, touchProfile, sensitivity, editQuality } = this;
+    return JSON.stringify({ profile, touchProfile, sensitivity, editQuality,
       ...Object.fromEntries(switches.map(key => [key, this[key]])),
     });
   }

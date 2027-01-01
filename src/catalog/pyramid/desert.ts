@@ -4,14 +4,14 @@ import { piece, right, shape, type PyramidBuilder } from './kit.ts';
 import { ruins } from './ruins.ts';
 
 const sand = '#f3ac60';
-const dune = piece('dune', 'Crête de sable', .44, [
+export const dune = piece('dune', 'Crête de sable', .44, [
   shape('Versant', 'sphere', [-.17, 0, 0], [1.704, .439, 1.04], sand,
     { rotate: [0, 0, .113], roughness: 1, blend: .25 }),
   shape('Revers', 'sphere', [.741, -.013, .21], [.785, .353, .88], '#f4a051',
     { rotate: [0, .124, -.22], roughness: 1, blend: .147 }),
 ]);
 
-const mesa = piece('mesa', 'Plateau de grès', .46, [
+export const mesa = piece('mesa', 'Plateau de grès', .46, [
   shape('Éperon', 'box', [0, .15, 0], [.893, .544, .594], '#ae5c4c'),
   shape('Couche', 'box', [.03, .723, -.01], [.902, .127, .607], '#f08948'),
   shape('Plateau', 'box', [-.046, .976, -.02], [.778, .175, .521], '#cf6440'),
@@ -20,7 +20,7 @@ const mesa = piece('mesa', 'Plateau de grès', .46, [
 
 // The floor takes 2,048 splats whatever its diameter. Keep the wind marks
 // in small, separate patches so they can be picked up and reused elsewhere.
-function ripples() {
+export function ripples() {
   const strokes = stroke('Rides du sable', { anisotropy: 2.36, roughness: 1 });
   const rng = randomSequence(491);
   for (let i = 0; i < 12; i++) {
@@ -36,7 +36,7 @@ function ripples() {
   return piece('ripples', 'Rides du sable', 1, [], [strokes]);
 }
 
-function gravel() {
+export function gravel() {
   const grains = stroke('Éclats de grès', { profile: 1, ruffle: .2 });
   const rng = randomSequence(4596);
   for (let i = 0; i < 283; i++) {
@@ -47,7 +47,7 @@ function gravel() {
   return piece('grains', 'Éclats de grès', 1, [], [grains]);
 }
 
-const rocks = piece('rocks', 'Rochers érodés', .62, [
+export const rocks = piece('rocks', 'Rochers érodés', .62, [
   shape('Grès', 'box', [0, .067, 0], [.58, .37, .42], '#c96c40', { rotate: [.213, .157, .167] }),
   shape('Écaille', 'sphere', [.41, .039, .227], [.34, .254, .421], '#ed9c52'),
   shape('Galet', 'sphere', [-.574, 0, -.238], [.32, .225, .38], '#e68948'),

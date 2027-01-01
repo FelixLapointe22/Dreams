@@ -13,7 +13,9 @@ export interface PackedStroke {
 interface PaintReuse {
   entries: PackedStroke[];
   retained: number;
-  changed(first: number, count: number): void;
+  /** Previous strokes are untouched during a brush gesture. */
+  from?: number;
+  changed?(first: number, count: number): void;
 }
 
 /** Reuse each stroke independently. A tint at the beginning of the list
@@ -28,7 +30,8 @@ export function writePaintSplats(
   indexBase = 0,
 ): number {
   const limit = Math.min(end, Math.floor(target.length / SPLAT_STRIDE));
-  let cursor = start;
+  const from = reuse?.from ?? 0;
+  let cursor = start + (from ? reuse!.entries[from].offset : 0);
   const length = strokes.length + (activeStroke ? 1 : 0);
   if (reuse) reuse.entries.length = length;
   const uVec = new Vector3();
@@ -36,7 +39,7 @@ export function writePaintSplats(
   const nVec = new Vector3();
   const tVec = new Vector3();
 
-  for (let sIdx = 0; sIdx < length; sIdx++) {
+  for (let sIdx = from; sIdx < length; sIdx++) {
     const stroke = sIdx < strokes.length ? strokes[sIdx] : activeStroke!;
     const samples = stroke.samples;
     const count = Math.min(samples.length, limit - cursor);
@@ -138,7 +141,7 @@ export function writePaintSplats(
       if (path) resolveMaterial(target, baseOffset, stroke.id, nVec, stroke.surfaceStrokes!, i, undefined, path, i);
       cursor++;
     }
-    reuse?.changed(cursor - (count - begin), count - begin);
+    reuse?.changed?.(cursor - (count - begin), count - begin);
   }
 
   return cursor - start;

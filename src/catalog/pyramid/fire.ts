@@ -31,7 +31,7 @@ function burningCoals() {
   return piece('flame', 'Flamme et étincelles', 1, [], [heart, fire, sparks]);
 }
 
-const flame = burningCoals();
+export const flame = burningCoals();
 
 // Keep the emissive strokes separate from the shadow-casting bronze and
 // put the actual point source just above the embers, never in the bowl.

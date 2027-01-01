@@ -29,7 +29,58 @@ async function openProject(page, button) {
   await expect(page.locator('#project-btn')).toBeEnabled();
 }
 
-test('launch shows both bundled covers and a fresh studio without drawing a hidden WebGL scene', async ({ page }, info) => {
+test('the sunset pyramid survives play, a new stroke, undo, redo and a gallery reload', async ({ page }, info) => {
+  test.setTimeout(90_000);
+  await page.goto('/');
+  await page.locator('#gallery-query').fill('pyramide couchant');
+  const card = page.locator('#demo-list .open-card:visible');
+  await expect(card).toHaveCount(1);
+  await expect(card).toHaveAccessibleName(/La pyramide au couchant/);
+  await openProject(page, card);
+  await expect(page.locator('#project-btn')).toHaveAccessibleName(/La pyramide au couchant/);
+  const count = page.locator('#stat-splats');
+  await expect(count).toHaveText(/^2\s5\d\d\s\d{3} splats$/, { timeout: 35_000 });
+  const initial = await count.innerText();
+  await page.screenshot({ path: info.outputPath('couchant.png') });
+  await tap(page, '#possess-play-btn');
+  await expect(page.locator('#play-score')).toHaveText('En jeu');
+  await expect(page.locator('#density-alert')).toBeHidden();
+  await page.screenshot({ path: info.outputPath('couchant-jeu.png') });
+  await tap(page, '#unpossess-btn');
+  await expect(count).toHaveText(initial);
+  await expect(page.locator('#project-btn')).not.toHaveClass(/dirty/);
+
+  // The bundled scene has no loose strokes. A reduced preview should
+  // produce one complete, reversible edit that survives local storage.
+  await tap(page, '#mode-paint-btn');
+  await page.mouse.move(525, 460);
+  await page.mouse.down();
+  await page.mouse.move(685, 475, { steps: 24 });
+  await page.mouse.up();
+  const total = Number(initial.replace(/\D/g, ''));
+  // The HUD is throttled. Read the committed stroke before comparing
+  // the final count, never a partial count reported during the gesture.
+  const strokes = (await exportProject(page)).paintStrokes;
+  const added = strokes.reduce((sum, stroke) => sum + stroke.samples.length, 0);
+  expect(added).toBeGreaterThan(0);
+  const painted = new Intl.NumberFormat('fr-FR').format(total + added) + ' splats';
+  await expect(count).toHaveText(painted);
+  await tap(page, '#undo-btn');
+  await expect(count).toHaveText(initial);
+  await tap(page, '#redo-btn');
+  await expect(count).toHaveText(painted);
+  await folder(page);
+  await save(page, 'Couchant peint');
+  await page.reload();
+  await openProject(page, page.locator('.creation-row .open-card'));
+  await expect(count).toHaveText(painted);
+  const doc = await exportProject(page);
+  expect(doc.paintStrokes).toEqual(strokes);
+  expect(doc.visuals.plans).toHaveLength(8);
+  expect(doc.clones).toHaveLength(1166);
+});
+
+test('launch shows all three bundled covers and a fresh studio without drawing a hidden WebGL scene', async ({ page }, info) => {
   await page.addInitScript(() => {
     window.draws = 0;
     const proto = WebGL2RenderingContext.prototype, draw = proto.drawElementsInstanced;
@@ -45,10 +96,10 @@ test('launch shows both bundled covers and a fresh studio without drawing a hidd
   await expect(page.locator('#project-name')).toBeHidden();
   await expect(page.locator('#gallery-query')).not.toBeFocused();
   const covers = page.locator('#demo-list img');
-  await expect(covers).toHaveCount(2);
+  await expect(covers).toHaveCount(3);
   await expect.poll(() => covers.evaluateAll(images => images.every(image =>
     image.naturalWidth === 640 && image.naturalHeight === 400 && new URL(image.src).origin === location.origin))).toBe(true);
-  expect(await covers.evaluateAll(images => new Set(images.map(img => img.src)).size)).toBe(2);
+  expect(await covers.evaluateAll(images => new Set(images.map(img => img.src)).size)).toBe(3);
   await page.screenshot({ path: info.outputPath('galerie-accueil.png') });
   await page.keyboard.press('Escape');
   await expect(gallery(page)).toBeVisible();
@@ -193,7 +244,11 @@ test('a million-point document survives play, a saved gallery reload and a new s
   await expect(page.locator('#density-alert')).toHaveText('Scène dense');
   await expect(page.locator('#live-values')).toHaveText(/^1\s000\s000 pts\s+·\s+\d+ i\/s$/);
   await expect(count).toHaveText(/^1\s000\s000 splats$/);
-  await expect.poll(() => page.evaluate(() => window.largeFrames.at(-1))).toBe(1_000_012);
+  // This fixed opening view excludes 29,320 marks outside the frustum.
+  // The twelve spawn ring marks remain separate from the authored total.
+  const editorDraw = 1_000_012 - 29_320;
+  const expectEditorDraw = () => expect.poll(() => page.evaluate(() => window.largeFrames.at(-1))).toBe(editorDraw);
+  await expectEditorDraw();
   await page.screenshot({ path: info.outputPath('charge.png') });
   await tap(page, '#possess-play-btn');
   await expect(page.locator('#play-score')).toContainText('0 / 2');
@@ -207,19 +262,20 @@ test('a million-point document survives play, a saved gallery reload and a new s
   await expect(page.locator('#density-alert')).toBeHidden();
   await page.screenshot({ path: info.outputPath('charge-jeu.png') });
   await tap(page, '#unpossess-btn');
-  await expect.poll(() => page.evaluate(() => window.largeFrames.at(-1))).toBe(1_000_012);
+  await expectEditorDraw();
   await folder(page);
   await save(page, 'Test million');
   await page.goto('/');
   await openProject(page, page.locator('.creation-row .open-card'));
   await expect(count).toHaveText(/^1\s000\s000 splats$/);
-  await expect.poll(() => page.evaluate(() => window.largeFrames.at(-1))).toBe(1_000_012);
+  await expectEditorDraw();
   await page.mouse.click(590, 411);
   await expect.poll(async () => Number((await count.textContent()).replace(/\D/g, ''))).toBeGreaterThan(1_000_000);
   await expect(page.locator('#density-alert')).toHaveText('Au-delà de 1 M');
   await tap(page, '#undo-btn');
   await expect(page.locator('#density-alert')).toHaveText('Scène dense');
   await expect(count).toHaveText(/^1\s000\s000 splats$/);
+  await expectEditorDraw();
 });
 
 test('search by name and author, order, rotate, then reopen a creation from its actual thumbnail', async ({ page }, info) => {

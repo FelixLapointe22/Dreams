@@ -1,4 +1,5 @@
 import { BLANK_STUDIO } from '../editor/presets';
+import { prepareObjects } from '../editor/prepareObjects';
 import { iPadApp } from './platform';
 import { CreationLibrary, type CreationEntry } from '../io/creationLibrary';
 import { runFileTask } from '../io/fileTasks';
@@ -308,9 +309,11 @@ export class FilePanel {
       if (this.dialog.open && !this.status.classList.contains('file-error')) this.message('Ouverture annulée.');
       return;
     }
+    const projected = scene.objects === this.editor.assembly.objects ? undefined :
+      await prepareObjects(scene.objects, this.editor.signal);
     this.beforeOpen();
     this.localId = null;
-    this.editor.loadPreset(scene);
+    this.editor.loadPreset(scene, undefined, projected);
     if (this.dialog.open) {
       await this.editor.whenSurfaceReady();
       this.dialog.close();
@@ -342,7 +345,8 @@ export class FilePanel {
       this.message('Ouverture annulée.');
       return;
     }
-    this.editor.loadPreset(scene, local?.view);
+    const projected = await prepareObjects(scene.objects, this.editor.signal);
+    this.editor.loadPreset(scene, local?.view, projected);
     this.localId = local ? scene.genealogy.id : null;
     await this.editor.whenSurfaceReady();
     this.dialog.close();

@@ -1,6 +1,6 @@
 import { Matrix4, type Matrix3, type Vector3 } from 'three';
 import type { SplatBounds } from './visibility.ts';
-import { MOTION_SLOTS } from './layout.ts';
+import { detailShift, MOTION_SLOTS } from './layout.ts';
 import { AVATAR_SPLATS, SPLAT_STRIDE, type PlacedCloneInstance } from '../types.ts';
 
 export interface SplatRange {
@@ -10,9 +10,15 @@ export interface SplatRange {
   linear?: Matrix3;
   slot?: number;
   bounds?: SplatBounds;
+  /** A negative detail code also draws the fading neighbours. */
+  detail?: number;
   culled?: boolean;
   muted?: boolean;
   floor?: PlacedCloneInstance;
+}
+
+export function drawnCount(count: number, level = 0): number {
+  return level > 0 ? ((count & ~7) >> detailShift(level)) + (count & 7) : count;
 }
 
 export type PlaybackRun = MotionRun | (SplatRange & { slot?: undefined });
@@ -33,11 +39,11 @@ export interface ClonePreview {
 }
 
 /** Keep each layer in place until it runs into the next one. Redistribute
- * free slots only when a layer grows past its allocation. Physical padding
+ * free slots on resize or when a layer outgrows its allocation. Physical padding
  * never counts against the scene budget or appears in an export. */
 export class SplatRanges {
   readonly sculpt = { start: 0, count: 0 };
-  readonly paint = { start: 0, count: 0 };
+  readonly paint: SplatRange = { start: 0, count: 0 };
   readonly clones = { start: 0, count: 0 };
   readonly avatar = { start: 0, count: 0 };
   readonly drawOrder: SplatRange[] = [this.paint, this.clones, this.avatar];
@@ -50,7 +56,10 @@ export class SplatRanges {
 
   place(capacity: number, sculpture: number, paint: number, clones: number): void {
     const { sculpt, paint: strokes, clones: objects, avatar } = this;
-    const hadPaint = strokes.count > 0, hadClones = objects.count > 0;
+    // A resize already copies every layer. Share the new free space now,
+    // so a small stroke cannot immediately relocate the entire backdrop.
+    const resized = avatar.start !== capacity - AVATAR_SPLATS;
+    const hadPaint = !resized && strokes.count > 0, hadClones = !resized && objects.count > 0;
     sculpt.count = sculpture;
     strokes.count = paint;
     objects.count = clones;
@@ -75,6 +84,16 @@ export class SplatRanges {
     this.drawOrder.length = 0;
     for (const run of runs) this.drawOrder.push(run);
     this.drawOrder.push(this.paint, this.clones, this.avatar);
+  }
+
+  /** Until a first stroke reserves its own span, sculpture padding may
+   * occupy the nominal paint start. Never grow into an adjacent layer. */
+  canGrowPaint(count: number): boolean {
+    const { paint, clones, avatar, drawOrder } = this;
+    if (count < paint.count || paint.start + count > (clones.count ? clones.start : avatar.start)) return false;
+    if (paint.count) return true;
+    const last = drawOrder[drawOrder.indexOf(paint) - 1];
+    return !last || last.start + last.count <= paint.start;
   }
 
   setMotion(runs?: readonly PlaybackRun[]): void {
@@ -128,8 +147,10 @@ export class SplatRanges {
         if (limit <= cursor) { i++; continue; }
         if (start > cursor) out.push({ ...run, start: cursor, count: start - cursor });
         cursor = Math.max(cursor, start);
+        // Baked bounds only describe the complete stationary instance.
+        const intact = !run.translation && !run.linear && cursor === start && limit <= end;
         out.push({ ...run, start: cursor, count: Math.min(limit, end) - cursor, muted: mark.muted,
-          floor: mark.floor, culled: !!mark.floor });
+          bounds: intact && mark.bounds ? mark.bounds : run.bounds, floor: mark.floor, culled: !!mark.floor });
         cursor = limit;
       }
       if (cursor < end) out.push(cursor === run.start ? run : { ...run, start: cursor, count: end - cursor });

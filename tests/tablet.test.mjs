@@ -11,6 +11,8 @@ test('device choices persist separately from the project and reject transient or
   const device = new InteractionSettings();
   assert.equal(device.profile, 'classic');
   assert.equal(device.fingerMode, 'draw');
+  assert.equal(device.editQuality, 'auto');
+  device.editQuality = 'fast';
   device.hasPen = true;
   assert.equal(device.profile, 'classic');
   device.chooseProfile('tablet');
@@ -20,6 +22,9 @@ test('device choices persist separately from the project and reject transient or
   device.touchProfile = 'draw';
   const other = new InteractionSettings();
   other.restore(device.preferences());
+  assert.equal(other.editQuality, 'fast');
+  other.restore('{"editQuality":"bad"}');
+  assert.equal(other.editQuality, 'fast');
   assert.equal(other.profile, 'tablet');
   assert.equal(other.fingerMode, 'draw');
   assert.equal(other.hasPen, false);

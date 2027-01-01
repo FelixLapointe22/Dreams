@@ -77,7 +77,7 @@ export function bindEditorInput(
   function preview(): void {
     // SDF projection schedules the full repack. Immediate previews for
     // everything else are coalesced into a single repack per displayed frame.
-    if (!strokes.detailStroke && !strokes.dragSurface && strokes.placement?.kind !== 'imprint') editor.scheduleStrokePreview();
+    if (!strokes.detailStroke && !strokes.dragSurface && strokes.placement?.kind !== 'imprint') editor.scheduleStrokePreview(!!strokes.paintPreview);
   }
 
   function begin(): void {

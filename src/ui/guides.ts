@@ -1,5 +1,5 @@
 import type { DreamsEditorController } from '../editor/editorController';
-import { SETTINGS_KEY, type WorkspaceProfile } from '../editor/interactionSettings';
+import { EDIT_QUALITY, SETTINGS_KEY, type WorkspaceProfile } from '../editor/interactionSettings';
 import { iPadApp } from './platform';
 import { gridLabel } from '../editor/tools/placementGrid';
 import { GRID_STEPS, type SkyThemeId } from '../types';
@@ -43,6 +43,10 @@ function bindCamera(editor: DreamsEditorController): () => void {
   }
   const profiles = buttons('[data-workspace]');
   const pen = buttons('[data-pen]');
+  const quality = bindSlider('edit-quality', () => EDIT_QUALITY.indexOf(interaction.editQuality), value => {
+    interaction.editQuality = EDIT_QUALITY[value];
+    remember();
+  }, value => ['Fluide', 'Auto', 'Intégral'][value]);
   const sensitivity = bindSlider('sensitivity', () => interaction.sensitivity, value => {
     interaction.sensitivity = value;
     remember();
@@ -129,6 +133,7 @@ function bindCamera(editor: DreamsEditorController): () => void {
       ? 'Le Pencil conserve la pression de la palette dans Modeler et le rayon choisi dans les autres modes.'
       : 'Dans Modeler, l’appui règle le relief sur la surface et la taille dans le vide. Une sensibilité élevée demande moins de force.';
     sensitivity();
+    quality();
     for (const [id, key] of options) byId(id, 'input').checked = interaction[key];
     remember();
     profile.value = interaction.touchProfile;

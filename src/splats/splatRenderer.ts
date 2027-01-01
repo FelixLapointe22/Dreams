@@ -12,7 +12,7 @@ import {
 import { SceneLighting, lightUniforms, type LightSources } from './sceneLighting.ts';
 import type { Casters } from './shadowAtlas.ts';
 import { MOTION_SLOTS } from './layout.ts';
-import { SplatBounds, VisibleRanges } from './visibility.ts';
+import { EDIT_LAYER_MIN, SplatBounds, VisibleRanges, type EditDetail } from './visibility.ts';
 import { screenCoverage } from './coverage.ts';
 import { BrickPacking } from './brickPacking.ts';
 import { SplatAtlas } from './splatAtlas.ts';
@@ -119,6 +119,7 @@ export function createSplatMaterial(texture: THREE.DataTexture, lighting = creat
       uTime: { value: 0 },
       uWindStrength: { value: 0.85 },
       uPlay: { value: false },
+      uEditPreview: { value: 0 },
       ...lighting,
       uFogColor: { value: SKY_THEMES.dusk.fog.clone() },
       uFogDensity: { value: 0.28 },
@@ -147,11 +148,19 @@ export class HybridSplatRenderer {
   private readonly ranges = new SplatRanges();
   private visible?: VisibleRanges;
   private readonly packedStrokes: PackedStroke[] = [];
+  private readonly strokeBounds = new WeakMap<PackedStroke, SplatBounds>();
+  private paintRuns?: SplatRange[];
 
   private readonly cameraDirection = new THREE.Vector3();
   private readonly lastView = new THREE.Matrix4();
   private readonly lastProjection = new THREE.Matrix4();
   private reusableView = false;
+  private paintChanged = false;
+  private lastVisible: readonly SplatRange[] = [];
+  private detailStage = 0;
+  private detailDepth = 0;
+  private detailFrom = 0;
+  private detailFocal = 0;
   public lastSortMs = 0;
   public coverage = 0;
   get sceneCount(): number { return this.ranges.sceneCount; }
@@ -277,6 +286,56 @@ export class HybridSplatRenderer {
     this.packedBricks = new BrickPacking();
   }
 
+  /** Only new paint enters this path. A gap may close the last ribbon
+   * and start several more in the same frame. All their samples append
+   * contiguously, without touching the existing marks or clone layer. */
+  extendPaint(strokes: PaintStroke[], active: PaintStroke | null): boolean {
+    if (this.group || this.material.uniforms.uPlay.value) return false;
+    const { paint } = this.ranges;
+    const last = this.packedStrokes.at(-1);
+    const index = Math.max(0, this.packedStrokes.length - 1);
+    if (last && (last.stroke !== (strokes[index] ?? active) || last.count > last.stroke.samples.length ||
+        last.offset + last.count !== paint.count)) return false;
+    let next = (last?.offset ?? 0) + (active?.samples.length ?? 0);
+    for (let i = index; i < strokes.length; i++) next += strokes[i].samples.length;
+    if (!this.ranges.canGrowPaint(next)) return false;
+    if (next === paint.count) return true;
+    writePaintSplats(this.atlas.data, paint.start, paint.start + next, strokes, active, {
+      entries: this.packedStrokes, retained: paint.count, from: index,
+    });
+    this.atlas.changed(paint.start + paint.count, next - paint.count, true);
+    if (this.paintRuns) this.paintRuns.at(-1)!.count += next - paint.count;
+    paint.count = next;
+    this.lighting.invalidate();
+    this.paintChanged = true;
+    return true;
+  }
+
+  /** Bound finished ribbons individually so a small accent never gets
+   * sampled as part of a long stroke. The final, unfiltered run grows in
+   * place while painting, including breaks in the current ribbon. */
+  private finishedPaint(active: PaintStroke | null): SplatRange[] | undefined {
+    const { paint } = this.ranges;
+    if (paint.count < EDIT_LAYER_MIN) return;
+    const runs: SplatRange[] = [];
+    let cursor = paint.start;
+    for (const entry of this.packedStrokes) {
+      if (entry.stroke === active || entry.count < 128) continue;
+      const start = paint.start + entry.offset;
+      if (cursor < start) runs.push({ start: cursor, count: start - cursor });
+      cursor = start + entry.count;
+      let bounds = this.strokeBounds.get(entry);
+      if (bounds?.count !== entry.count) {
+        bounds = new SplatBounds(this.atlas.data.subarray(start * SPLAT_STRIDE, cursor * SPLAT_STRIDE), true);
+        this.strokeBounds.set(entry, bounds);
+      }
+      runs.push({ start, count: entry.count, bounds });
+    }
+    if (!runs.length) return;
+    runs.push({ start: cursor, count: paint.start + paint.count - cursor });
+    return runs;
+  }
+
   public syncSplats(
     bricks: IterableIterator<SplatBufferChunk>,
     strokes: PaintStroke[],
@@ -327,14 +386,19 @@ export class HybridSplatRenderer {
     this.display = undefined;
     this.material.uniforms.uPlay.value = !!motion;
     this.atlas.preparePlayback(motion ? this.ranges.posed : undefined, avatar.start);
-    // The sculpt and paint layers are immutable during play. Scope their
-    // bounds to this packing, including gaps left between sculpt bricks.
-    this.visible = motion && this.sceneCount >= 16_384 ? this.visible ?? new VisibleRanges() : undefined;
-    for (const range of this.ranges.drawOrder) {
-      if (range === clones) break;
-      range.bounds = this.visible && range.count >= 64
-        ? new SplatBounds(data.subarray(range.start * SPLAT_STRIDE, (range.start + range.count) * SPLAT_STRIDE))
-        : undefined;
+    // Only playback freezes the whole paint layer. In the editor, keep
+    // the moving tip independent from the bounds of finished strokes.
+    const playback = !!motion && this.sceneCount >= 16_384;
+    this.paintRuns = motion ? undefined : this.finishedPaint(activeStroke);
+    paint.bounds = playback && paint.count >= 64
+      ? new SplatBounds(data.subarray(paint.start * SPLAT_STRIDE, (paint.start + paint.count) * SPLAT_STRIDE)) : undefined;
+    const filterClay = playback || !motion && sculpture >= EDIT_LAYER_MIN;
+    this.visible = playback ? this.visible ?? new VisibleRanges() : undefined;
+    for (const range of runs) {
+      if (!filterClay || range.count < 64) range.bounds = undefined;
+      else if (range.bounds?.count !== range.count) {
+        range.bounds = new SplatBounds(data.subarray(range.start * SPLAT_STRIDE, (range.start + range.count) * SPLAT_STRIDE));
+      }
     }
   }
 
@@ -343,6 +407,10 @@ export class HybridSplatRenderer {
   // The same mask applies to the main pass and a live transform. Never
   // remove the hidden geometry from the project, the shadow atlas or exports.
   private displayRanges(ranges: readonly SplatRange[]): readonly SplatRange[] {
+    if (!this.group && this.paintRuns) {
+      const i = ranges.indexOf(this.ranges.paint);
+      if (i >= 0) ranges = ranges.slice(0, i).concat(this.paintRuns, ranges.slice(i + 1));
+    }
     const decorated = this.ranges.decorate(ranges, this.marks, this.group);
     return this.hideSurroundings ? decorated.filter(range => !range.muted) : decorated;
   }
@@ -360,6 +428,11 @@ export class HybridSplatRenderer {
     }
     this.marks = marks;
     this.hideSurroundings = group && hide;
+    // Only the main editor opts in. Standalone renderers, including
+    // material previews and exports, retain the complete authored order.
+    if (!this.visible && (this.paintRuns || this.ranges.sculpt.count >= EDIT_LAYER_MIN || marks.some(mark => mark.bounds))) {
+      this.visible = new VisibleRanges();
+    }
     this.display = this.displayRanges(this.ranges.posed);
     this.floorCount = this.display.reduce((n, mark) => n + (mark.floor ? 1 : 0), 0);
   }
@@ -395,7 +468,7 @@ export class HybridSplatRenderer {
     this.atlas.changed(avatar.start, avatar.count);
   }
 
-  public update(camera: THREE.Camera, elapsedSeconds: number, preview?: ClonePreview): void {
+  public update(camera: THREE.Camera, elapsedSeconds: number, preview?: ClonePreview, editing?: EditDetail): void {
     this.material.uniforms.uCameraPos.value.copy(camera.position);
     this.material.uniforms.uTime.value = elapsedSeconds;
     this.skyDome.position.copy(camera.position);
@@ -403,17 +476,31 @@ export class HybridSplatRenderer {
     const direction = camera.getWorldDirection(this.cameraDirection);
     // A static play view keeps its draw list, including the footprint
     // estimate. Time, the puppet mesh, lighting and effects still advance.
-    const blocks = !preview && Math.abs(this.material.uniforms.uWindStrength.value) <= 2 ? this.visible : undefined;
-    if (blocks && this.reusableView && this.lastView.equals(camera.matrixWorldInverse) &&
-        this.lastProjection.equals(camera.projectionMatrix)) return;
-    this.reusableView = !!blocks;
+    const blocks = Math.abs(this.material.uniforms.uWindStrength.value) <= 2 ? this.visible : undefined;
+    const detail = blocks && !this.material.uniforms.uPlay.value && !this.group &&
+      camera.projectionMatrix.elements[11] === -1 ? editing : undefined;
+    const stage = !detail ? 0 : (detail.amount === 1 ? 1 : -1) * (detail.fast ? 2 : 1);
+    this.material.uniforms.uEditPreview.value = detail?.amount ?? 0;
+    if (stage !== this.detailStage || detail && (this.detailDepth !== detail.protect ||
+        this.detailFrom !== (detail.protectFrom ?? 0) || this.detailFocal !== detail.focal)) {
+      this.reusableView = false;
+      this.detailStage = stage;
+      this.detailDepth = detail?.protect ?? 0;
+      this.detailFrom = detail?.protectFrom ?? 0;
+      this.detailFocal = detail?.focal ?? 0;
+    }
+    const same = blocks && !preview && this.reusableView && this.lastView.equals(camera.matrixWorldInverse) &&
+      this.lastProjection.equals(camera.projectionMatrix);
+    if (same && !this.paintChanged) return;
+    this.paintChanged = false;
+    this.reusableView = !!blocks && !preview;
     if (blocks) {
       this.lastView.copy(camera.matrixWorldInverse);
       this.lastProjection.copy(camera.projectionMatrix);
     }
     const ranges = preview ? this.displayRanges(this.ranges.preview(preview))
       : this.display ?? this.ranges.posed;
-    this.floors.update(ranges, this.atlas.data, this.floorCount);
+    if (!same) this.floors.update(ranges, this.atlas.data, this.floorCount);
     if (preview) {
       this.material.uniforms.uTranslation.value.copy(preview.delta);
       const basis: THREE.Matrix3 = this.material.uniforms.uSelectionLinear.value;
@@ -422,7 +509,11 @@ export class HybridSplatRenderer {
     }
     this.coverage = screenCoverage(camera, this.atlas.data, ranges, this.sceneCount);
     const t0 = performance.now();
-    const visible = blocks ? blocks.collect(camera, ranges, this.floors.occluders) : ranges;
+    // The paint range is shared by reference. Growing it does not change
+    // the frustum, floor mask or detail of any immutable background copy.
+    const visible = same ? this.lastVisible
+      : blocks ? blocks.collect(camera, ranges, this.floors.occluders, detail) : ranges;
+    this.lastVisible = visible;
     const perspectiveEye = camera.projectionMatrix.elements[11] === -1 ? camera.position : undefined;
     if (this.atlas.update(direction, visible, perspectiveEye)) {
       this.lastSortMs = performance.now() - t0;

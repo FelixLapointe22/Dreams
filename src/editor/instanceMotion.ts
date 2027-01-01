@@ -11,6 +11,25 @@ function matrix(pose: PlacedCloneInstance, out: Matrix4, size: Vector3) {
   return rotationMatrix(pose, out).scale(localScale(pose, size)).setPosition(...pose.position);
 }
 
+function position(bounds: SplatBounds, pose: PlacedCloneInstance, size: Vector3) {
+  matrix(pose, bounds.world, size);
+  const smallest = Math.min(size.x, size.y, size.z);
+  bounds.stretch = Math.max(size.x, size.y, size.z) / smallest;
+  // The shader keeps a minimum axis length in world space.
+  bounds.padding = .0001 / smallest;
+}
+
+/** Even one static block can be repeated across the whole scene.
+ * Pigment and gloss leave the shared bounds intact. A private brush
+ * profile or comb can extend the footprint beyond the original model. */
+export function instanceBounds(pose: PlacedCloneInstance, count: number, data: Float32Array, size: Vector3, moving = false) {
+  if (count < (moving ? 512 : 64) ||
+      pose.surfaceStrokes?.some(({ values }) => values.profile !== undefined || values.comb)) return;
+  const bounds = new SplatBounds(data);
+  position(bounds, pose, size);
+  return bounds;
+}
+
 /** Shared playback state for visible blocks and moving objects. The texture keeps the original world
  * pose. The CPU depth sort, visible pass and shadow pass share the same
  * relative transform. Collision queries still use the live physics poses. */
@@ -35,11 +54,8 @@ export class InstanceMotion {
       const entry = source(clone);
       if (!entry?.count) continue;
       const current = animated.get(clone.id), { count, data } = entry;
-      const bounds = count >= 512 ? new SplatBounds(data) : undefined;
-      if (bounds) {
-        this.position(bounds, current ?? clone);
-        if (current) this.movingBounds.push({ current, bounds });
-      }
+      const bounds = instanceBounds(current ?? clone, count, data, this.size, !!current);
+      if (current && bounds) this.movingBounds.push({ current, bounds });
       if (current && !tint.has(clone.id)) candidates.push({ clone, current, start, count, bounds });
       else if (bounds) this.runs.push({ start, count, bounds });
       start += count;
@@ -59,17 +75,8 @@ export class InstanceMotion {
     this.runs.sort((a, b) => a.start - b.start);
   }
 
-  private position(bounds: SplatBounds, pose: PlacedCloneInstance): void {
-    matrix(pose, bounds.world, this.size);
-    const { x, y, z } = this.size;
-    const smallest = Math.min(x, y, z);
-    bounds.stretch = Math.max(x, y, z) / smallest;
-    // The shader keeps a minimum axis length in world space.
-    bounds.padding = .0001 / smallest;
-  }
-
   update(): void {
-    for (const { bounds, current } of this.movingBounds) this.position(bounds, current);
+    for (const { bounds, current } of this.movingBounds) position(bounds, current, this.size);
     for (const { current, inverse, run } of this.entries) {
       const { transform, linear, translation } = run;
       matrix(current, transform, this.size).multiply(inverse);

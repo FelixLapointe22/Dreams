@@ -4,7 +4,7 @@ import { LOCAL_LIGHTS } from './lights.ts';
 import { MOTION_UNIFORM, SPLAT_FRAME } from './splatFrame.ts';
 import { ISOLATION } from './isolation.ts';
 import { REFLECTION_SURFACE } from './reflections.ts';
-import { MUTED_FLAG, POSE_MASK, SURFACE_PROFILE } from '../layout.ts';
+import { FADING_DETAIL, MUTED_FLAG, POSE_MASK, RIBBON_DETAIL, SURFACE_PROFILE } from '../layout.ts';
 
 export const FOG = /* glsl */ `
   uniform vec3 uFogColor;
@@ -45,6 +45,8 @@ export const VERTEX_SHADER = /* glsl */ `
   uniform float uTime;
   uniform float uWindStrength;
   uniform bool uPlay;
+  #define EDIT_PREVIEW
+  uniform float uEditPreview;
   ${FINISH_GLSL}
   ${FOG}
   ${PATCHES}
@@ -223,6 +225,17 @@ export const VERTEX_SHADER = /* glsl */ `
       return;
     }
 
+    if (detail > 0) {
+      if (detail == ${FADING_DETAIL}) opacityMul *= 1. - uEditPreview;
+      else if (detail == ${RIBBON_DETAIL}) finalU *= 1. + uEditPreview;
+      else {
+        // Limit the extra footprint of already broad painted accents.
+        float margin = .0015 * length(uCameraPos - center) / max(lenU, lenV);
+        float wider = 1. + uEditPreview * min(margin, detail == 1 ? .36 : detail == 2 ? .84 : 1.45);
+        finalU *= wider;
+        finalV *= wider;
+      }
+    }
     vec3 worldPos = center + finalU * position.x + finalV * position.y;
 
     #ifdef ISOLATE_GROUP

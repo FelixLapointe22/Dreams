@@ -14,6 +14,11 @@ export const POSE_MASK = 31;
 export const MOTION_SLOTS = POSE_MASK - 1;
 export const PREVIEW_FLAG = POSE_MASK << INDEX_BITS;
 export const MUTED_FLAG = 0x80000000;
+// The editor reuses the playback field. 1–3 thin surfaces by powers
+// of two. Ribbons have only a half-rate mode, along the stroke tangent.
+export const FADING_DETAIL = 4;
+export const RIBBON_DETAIL = 5;
+export function detailShift(level: number) { return level === RIBBON_DETAIL ? 1 : level; }
 // Imported surface patches have smooth shading, separate from paint styles.
 export const SURFACE_PROFILE = 5;
 export const Field = {

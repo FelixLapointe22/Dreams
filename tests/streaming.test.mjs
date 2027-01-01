@@ -137,6 +137,36 @@ test('a local edit preserves remote bricks, stroke seeds and clone data through 
   renderer.dispose();
 });
 
+test('a resized atlas leaves room for the next stroke without moving the new backdrop', () => {
+  const renderer = new HybridSplatRenderer(1024);
+  const strokes = [paint(2, 20)];
+  function pack(clay, clones) {
+    const chunk = brick(1, clay);
+    const backdrop = brick(3, clones);
+    const expected = new Float32Array((clay + 20 + clones) * SPLAT_STRIDE);
+    expected.set(chunk.data);
+    writePaintSplats(expected, clay, clay + 20, strokes, null);
+    expected.set(backdrop.data, (clay + 20) * SPLAT_STRIDE);
+    renderer.syncSplats([chunk].values(), strokes, null, (data, start, limit, reuse) => {
+      if (reuse.count === clones) reuse.keep(start, clones);
+      else data.set(backdrop.data, start * SPLAT_STRIDE);
+      return clones;
+    }, clones);
+    return expected;
+  }
+
+  let gpu = draw(renderer, pack(760, 90));
+  gpu = draw(renderer, pack(760, 20_000), gpu);
+  const { paint: marks, clones } = renderer.ranges;
+  const starts = [marks.start, clones.start];
+  const next = pack(824, 20_000);
+  assert.deepEqual([marks.start, clones.start], starts);
+  const dirty = gpu.texture.updateRanges.reduce((n, r) => n + r.count, 0);
+  assert.ok(dirty > 0 && dirty <= 824 * SPLAT_STRIDE);
+  draw(renderer, next, gpu);
+  renderer.dispose();
+});
+
 test('paint picking includes the sample radius and follows an append without touching history', () => {
   const original = paint(0, 1);
   const ray = new Ray(new Vector3(0.54, 0, 1), new Vector3(0, 0, -1));
@@ -164,4 +194,148 @@ test('the viewport budget reacts to projected coverage and leaves small Retina p
   assert.equal(ratio(30_000, 32), 2);
   assert.ok(ratio(500_000, 850) < ratio(500_000, 50));
   assert.ok(ratio(500_000, 850) > 0);
+});
+
+test('a growing ribbon keeps the exact full depth order and uploads only the changed suffix', () => {
+  const renderer = new HybridSplatRenderer(), full = new HybridSplatRenderer();
+  const camera = new PerspectiveCamera();
+  const clay = [brick(3, 2048)];
+  const scene = brick(4, 3271);
+  for (let i = 0; i < scene.count; i++) scene.data[i * SPLAT_STRIDE + 2] = -(i % 87);
+  const prior = [paint(8, 4)], active = paint(4, 1);
+  active.samples[0].position[2] = -7;
+  const sync = r => {
+    r.syncSplats(clay.values(), prior, active, (data, start) => {
+      data.set(scene.data, start * SPLAT_STRIDE);
+      return scene.count;
+    }, scene.count);
+    r.setContext(false, false, []);
+  };
+  const gpu = new Uint32Array(renderer.atlas.sorter.order.length);
+  const check = () => {
+    sync(full);
+    renderer.update(camera, 0);
+    full.update(camera, 0);
+    const index = renderer.mesh.geometry.getAttribute('aIndex');
+    const n = renderer.mesh.geometry.instanceCount;
+    const first = index.updateRanges[0]?.start;
+    for (const { start, count } of index.updateRanges) gpu.set(index.array.subarray(start, start + count), start);
+    index.clearUpdateRanges();
+    assert.equal(n, full.mesh.geometry.instanceCount);
+    assert.deepEqual(gpu.subarray(0, n), full.atlas.sorter.order.subarray(0, n));
+    assert.deepEqual(renderer.captureScene(() => {}).data, full.captureScene(() => {}).data);
+    return first;
+  };
+  sync(renderer);
+  assert.equal(check(), 0);
+  let furthest = -86;
+  for (const depth of [-7, -3, -7, -.5, -75, -50, -3, -9, -90, -90, -7]) {
+    const sample = paint(1, 1).samples[0];
+    sample.position[2] = depth;
+    active.samples.push(sample, sample);
+    assert.ok(renderer.extendPaint(prior, active));
+    const first = check();
+    if (depth >= furthest) assert.ok(first > 0, 'a stable prefix was not retained');
+    else assert.equal(first, 0);
+    furthest = Math.min(depth, furthest);
+  }
+  camera.rotateY(.4);
+  active.samples.push(...paint(3, 2).samples);
+  assert.ok(renderer.extendPaint(prior, active));
+  assert.equal(check(), 0);
+  active.samples.push(...paint(2, 77).samples);
+  assert.ok(renderer.extendPaint(prior, active));
+  assert.equal(check(), 0);
+  assert.equal(renderer.extendPaint(prior, paint(8, 1)), false);
+  active.samples.push(...paint(4, 20_000).samples);
+  assert.equal(renderer.extendPaint(prior, active), false);
+  renderer.dispose(); full.dispose();
+});
+
+test('append keeps the stroke seeds and the first untouched sample across several surface gaps', () => {
+  const renderer = new HybridSplatRenderer();
+  const prior = [paint(1, 3), paint(2, 4)], first = paint(3, 3), last = paint(6, 3);
+  renderer.syncSplats([].values(), prior, first);
+  first.samples.push(...paint(3, 2).samples);
+  prior.push(first, paint(4, 4), paint(5, 1));
+  const compare = active => {
+    assert.ok(renderer.extendPaint(prior, active));
+    const expected = new Float32Array(renderer.sceneCount * SPLAT_STRIDE);
+    writePaintSplats(expected, 0, renderer.sceneCount, prior, active);
+    assert.deepEqual(renderer.captureScene(() => {}).data, expected);
+  };
+  compare(last);
+  last.samples.push(...paint(6, 24).samples);
+  prior.push(last);
+  compare(null);
+  compare(paint(7, 11));
+  renderer.dispose();
+});
+
+test('a first brush mark never writes into a gap occupied by the last sculpt brick', () => {
+  const renderer = new HybridSplatRenderer();
+  const clay = [brick(2, 512), brick(3, 256)];
+  renderer.syncSplats(clay.values(), [], null);
+  const before = renderer.captureScene(() => {}).data;
+  assert.equal(renderer.extendPaint([], paint(4, 2)), false);
+  assert.deepEqual(renderer.captureScene(() => {}).data, before);
+  renderer.dispose();
+});
+
+test('a background of direct paint protects small marks and grows the live, unfiltered ribbon', () => {
+  const renderer = new HybridSplatRenderer(), camera = new PerspectiveCamera();
+  const n = 131_072, unit = paint(0, 1), active = paint(0, 1);
+  unit.samples[0].position = [0, 0, -40];
+  unit.samples[0].radius = .009;
+  const mural = { ...unit, samples: Array(n).fill(unit.samples[0]) };
+  active.samples[0].position = [0, 0, -4];
+  const past = [mural, unit];
+  const draw = (amount = 1, protect = 0) => {
+    renderer.update(camera, 0, undefined, amount ? { amount, focal: 600, protect } : undefined);
+    return renderer.mesh.geometry.instanceCount;
+  };
+  const sync = () => {
+    renderer.syncSplats([].values(), past, active);
+    renderer.setContext(false, false, []);
+  };
+  sync();
+  assert.equal(draw(), n / 2 + 2);
+  active.samples.push(...Array(42).fill(unit.samples[0]));
+  assert.ok(renderer.extendPaint(past, active));
+  assert.equal(draw(), n / 2 + 44);
+  assert.equal(draw(1, 41), n + 44);
+  assert.equal(draw(), n / 2 + 44);
+  assert.equal(draw(0), n + 44);
+  assert.equal(renderer.sceneCount, n + 44);
+  const side = { ...unit.samples[0], position: [800, 0, -40] };
+  past[0] = { ...mural, samples: Array(n).fill(side) };
+  sync();
+  assert.equal(draw(), 44);
+  past[0] = mural;
+  sync();
+  assert.equal(draw(), n / 2 + 44);
+  renderer.dispose();
+});
+
+test('a changed sculpture refreshes just its affected visibility bounds without moving the brush', () => {
+  const renderer = new HybridSplatRenderer(), camera = new PerspectiveCamera();
+  const chunks = [brick(0, 65_536), brick(0, 65_536)];
+  for (const c of chunks) {
+    for (let j = 0; j < c.count; j++) c.data[j * SPLAT_STRIDE + 2] = -45;
+  }
+  const sync = () => {
+    renderer.syncSplats(chunks.values(), [], null);
+    renderer.setContext(false, false, []);
+    renderer.update(camera, 0, undefined, { amount: 1, focal: 800, protect: 3 });
+    return renderer.mesh.geometry.instanceCount;
+  };
+  assert.equal(sync(), 32_768);
+  for (let j = 0; j < chunks[0].count; j++) chunks[0].data[j * SPLAT_STRIDE + 2] = -2;
+  chunks[0].revision++;
+  assert.equal(sync(), 81_920);
+  for (let j = 0; j < chunks[0].count; j++) chunks[0].data[j * SPLAT_STRIDE] = 35;
+  chunks[0].revision++;
+  assert.equal(sync(), 16_384);
+  assert.equal(renderer.sceneCount, 131_072);
+  renderer.dispose();
 });

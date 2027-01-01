@@ -3,8 +3,10 @@ import { writePaintSplats } from '../splats/paintSplats.ts';
 import type { SurfaceStroke } from '../quality.ts';
 import { resolveMaterial } from '../splats/surfaceMaterial.ts';
 import { pickStroke } from '../splats/paintBounds.ts';
-import { compileObject, type CompiledObject } from './objectGeometry.ts';
-import { InstanceMotion } from './instanceMotion.ts';
+import { compileObject, type CompiledObject, type PreparedObjects } from './objectGeometry.ts';
+import { instanceBounds, InstanceMotion } from './instanceMotion.ts';
+import { BrushTrace } from './brushTrace.ts';
+import { ContactGrid } from './contactGrid.ts';
 import type { LogicGraph } from '../logic/logicTypes.ts';
 import { rotationMatrix, sameRotation } from './instanceRotation.ts';
 import { localScale, sameScale } from './instanceScale.ts';
@@ -41,6 +43,13 @@ interface CachedBlueprint {
   contactRadius?: number;
 }
 
+const TRACE_MARGIN = 1.2;
+const CONTACT_RANGE = .3;
+
+function contactRadius(entry: CachedBlueprint, maxScale: number): number {
+  return (entry.contactRadius ?? entry.blueprint.boundingRadius) * maxScale + .1;
+}
+
 function splatCountFor(entry: CachedBlueprint, decorated = false): number {
   return decorated ? entry.localSplats.length / SPLAT_STRIDE : entry.baseSplatCount;
 }
@@ -50,6 +59,7 @@ interface PackedClone {
   offset: number;
   pose: PlacedCloneInstance;
   selected: boolean;
+  bounds?: SplatRange['bounds'];
 }
 
 function matchesPose(previous: PlacedCloneInstance, next: PlacedCloneInstance): boolean {
@@ -73,6 +83,8 @@ export class AssemblySystem {
   private clones: PlacedCloneInstance[] = [];
   motion?: InstanceMotion;
   private animated = new Map<string, PlacedCloneInstance>();
+  private contacts?: ContactGrid;
+  private brushTrace?: BrushTrace;
   private index = new CloneGroups([]);
   private picked = this.index.select([], false);
 
@@ -215,6 +227,8 @@ export class AssemblySystem {
   }
 
   private rebuildCatalog(): void {
+    this.contacts = undefined;
+    this.brushTrace = undefined;
     this.elements = [
       ...ELEMENT_CATALOG,
       ...this.assets.map(scan => this.cache.get(scan.id)!.blueprint),
@@ -224,12 +238,13 @@ export class AssemblySystem {
 
   /** Compile once per edition, before replacing anything in the live scene.
    * History holds the source records, not old meshes or collision fields. */
-  setObjects(sources: readonly ObjectSource[], prepared?: CompiledObject): void {
+  setObjects(sources: readonly ObjectSource[], prepared?: CompiledObject, projected?: PreparedObjects): void {
     if (this.models === sources) return;
     const next = new Map<ElementCatalogId, CompiledObject>();
     for (const source of sources) {
       const old = this.personal.get(source.id);
-      const compiled = old?.source === source ? old : prepared?.source === source ? prepared : compileObject(source);
+      const compiled = old?.source === source ? old : prepared?.source === source ? prepared :
+        compileObject(source, undefined, projected?.get(source));
       next.set(source.id, compiled);
     }
     for (const id of this.personal.keys()) this.cache.delete(id);
@@ -281,6 +296,8 @@ export class AssemblySystem {
   }
 
   private reindex(groups: readonly CloneGroup[], scope: string | undefined, selected: Iterable<string>, multiple = false) {
+    this.contacts = undefined;
+    this.brushTrace = undefined;
     this.index = new CloneGroups(this.clones, groups, scope);
     this.selectClones(selected, multiple);
   }
@@ -375,16 +392,23 @@ export class AssemblySystem {
   }
 
   /** No editor colour or ground-mesh substitution enters the saved records. */
-  displayMarks(group: boolean, draft?: PlacedCloneInstance): SplatRange[] {
+  displayMarks(group: boolean, draft?: PlacedCloneInstance, filterStatic = false): SplatRange[] {
     const marks: SplatRange[] = [];
-    if (!group && !this.clones.some(c => c.blueprintId === STUDIO_FLOOR.id)) return marks;
+    const editing = filterStatic && !this.motion && !this.animated.size;
+    if (!editing && !group && !this.clones.some(c => c.blueprintId === STUDIO_FLOOR.id)) return marks;
     let start = 0;
-    for (const c of this.clones) {
+    for (let i = 0; i < this.clones.length; i++) {
+      const c = this.clones[i];
       const count = this.splatCost(c.blueprintId, c.decorated);
       const muted = group && !this.index.unitOf(c.id);
       const floor = c.blueprintId === STUDIO_FLOOR.id ?
         this.animated.get(c.id) ?? (draft?.id === c.id ? draft : c) : undefined;
-      if (count && (muted || floor)) marks.push({ start, count, muted, floor });
+      // Replacing a packed pose also invalidates its cached bounds.
+      // New placements and live transforms keep their entire preview.
+      const packed = editing && !floor && draft?.id !== c.id && this.packed[i];
+      const bounds = packed && packed.offset === start && packed.pose.id === c.id
+        ? packed.bounds ??= instanceBounds(packed.pose, count, packed.source.localSplats, this.size) : undefined;
+      if (count && (muted || floor || bounds)) marks.push({ start, count, muted, floor, bounds });
       start += count;
     }
     return marks;
@@ -450,6 +474,16 @@ export class AssemblySystem {
     for (const c of this.clones) {
       if (targets?.has(c.id)) this.animated.set(c.id, structuredClone(c));
     }
+    // Editing and small scenes keep the direct scan. A contact probe can
+    // reach at most the sphere below plus the initial distance budget.
+    this.brushTrace = undefined;
+    this.contacts = graph && this.clones.length >= 64 ? new ContactGrid(this.clones, c => {
+      if (this.animated.has(c.id)) return Infinity;
+      const entry = this.cache.get(c.blueprintId);
+      if (!entry || (entry.sdf instanceof SdfSurface && !entry.blueprint.primitives.length)) return;
+      const size = localScale(c, this.size);
+      return contactRadius(entry, Math.max(size.x, size.y, size.z)) + CONTACT_RANGE + 1e-5;
+    }) : undefined;
     this.motion = graph ? new InstanceMotion(this.clones, this.animated, graph, c => {
       const entry = this.cache.get(c.blueprintId);
       return entry && { count: splatCountFor(entry, c.decorated), data: entry.localSplats };
@@ -507,10 +541,23 @@ export class AssemblySystem {
     }
   }
 
+  /** The clone transforms cannot change during a paint gesture. */
+  beginPaint(): void {
+    if (this.clones.length < 64 || this.motion || this.animated.size) return;
+    this.brushTrace = new BrushTrace(this.clones, c => {
+      const entry = this.cache.get(c.blueprintId);
+      if (!entry) return Infinity;
+      const { x, y, z } = localScale(c, this.size);
+      return entry.blueprint.boundingRadius * Math.max(x, y, z) + TRACE_MARGIN;
+    });
+  }
+
+  endPaint(): void { this.brushTrace = undefined; }
+
   /** Only the capsule and its normal probes need contact within 30 cm.
    * Skip the rest of a large scene, including paint-only decorations. */
   public contactDistance(x: number, y: number, z: number, contact?: { id: string }): number {
-    return this.evaluateClonesDistance(x, y, z, contact, undefined, undefined, .3);
+    return this.evaluateClonesDistance(x, y, z, contact, undefined, undefined, CONTACT_RANGE);
   }
 
   /** Physics needs a distance along the surface normal. A tracing ray
@@ -520,8 +567,16 @@ export class AssemblySystem {
     contactRange?: number,
   ): number {
     let bestD = contactRange ?? 1e5;
-    for (let i = 0; i < this.clones.length; i++) {
-      const inst = this.animated.get(this.clones[i].id) ?? this.clones[i];
+    const indices = contactRange === CONTACT_RANGE ? this.contacts?.candidates(wx, wz) : undefined;
+    const count = indices?.length ?? this.clones.length;
+    const brush = trace && !contactRange ? this.brushTrace : undefined;
+    for (let i = 0; i < count; i++) {
+      if (brush) {
+        i = brush.next(i, wx, wy, wz, bestD);
+        if (i >= count) break;
+      }
+      const clone = this.clones[indices ? indices[i] : i];
+      const inst = this.animated.get(clone.id) ?? clone;
       if (exclude?.has(inst.id)) continue;
       const entry = this.cache.get(inst.blueprintId);
       if (!entry) continue;
@@ -534,8 +589,8 @@ export class AssemblySystem {
       const dz = wz - inst.position[2];
 
       // Quick bounding sphere cull before entering blueprint SDF
-      const boundR = contactRange ? (entry.contactRadius ?? entry.blueprint.boundingRadius) * maxScale + .1
-        : entry.blueprint.boundingRadius * maxScale + 1.2;
+      const boundR = contactRange ? contactRadius(entry, maxScale)
+        : entry.blueprint.boundingRadius * maxScale + TRACE_MARGIN;
       const distCenterSq = dx * dx + dy * dy + dz * dz;
       if (distCenterSq > (boundR + Math.max(0, bestD)) * (boundR + Math.max(0, bestD))) {
         if (contactRange) continue;
