@@ -29,7 +29,7 @@ async function openProject(page, button) {
   await expect(page.locator('#project-btn')).toBeEnabled();
 }
 
-test('launch shows both bundled covers and a fresh studio without drawing a hidden WebGL scene', async ({ page }, info) => {
+test('launch shows all three bundled covers and a fresh studio without drawing a hidden WebGL scene', async ({ page }, info) => {
   await page.addInitScript(() => {
     window.draws = 0;
     const proto = WebGL2RenderingContext.prototype, draw = proto.drawElementsInstanced;
@@ -45,10 +45,10 @@ test('launch shows both bundled covers and a fresh studio without drawing a hidd
   await expect(page.locator('#project-name')).toBeHidden();
   await expect(page.locator('#gallery-query')).not.toBeFocused();
   const covers = page.locator('#demo-list img');
-  await expect(covers).toHaveCount(2);
+  await expect(covers).toHaveCount(3);
   await expect.poll(() => covers.evaluateAll(images => images.every(image =>
     image.naturalWidth === 640 && image.naturalHeight === 400 && new URL(image.src).origin === location.origin))).toBe(true);
-  expect(await covers.evaluateAll(images => new Set(images.map(img => img.src)).size)).toBe(2);
+  expect(await covers.evaluateAll(images => new Set(images.map(img => img.src)).size)).toBe(3);
   await page.screenshot({ path: info.outputPath('galerie-accueil.png') });
   await page.keyboard.press('Escape');
   await expect(gallery(page)).toBeVisible();

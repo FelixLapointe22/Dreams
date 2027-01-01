@@ -126,7 +126,7 @@ function rosette() {
   return piece('rosette', 'Rosace de faïence', 1, [], [lines]);
 }
 
-function offerings() {
+export function offerings() {
   const collar = stroke('Collier du vase', { ...gilt, glow: .17 });
   ring(collar, [0, .541, 0], .265, .037, turquoise, 60);
   ring(collar, [0, .457, 0], .299, .024, gold, 75);
@@ -140,7 +140,7 @@ function offerings() {
   ], [collar]);
 }
 
-function coins() {
+export function coins() {
   const strokeOr = stroke('Pièces martelées', { ...gilt, glow: .32 });
   const rng = randomSequence(79);
   for (let i = 0; i < 368; i++) {

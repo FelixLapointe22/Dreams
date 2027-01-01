@@ -5,7 +5,7 @@ import { gold, piece, right, shape, type PyramidBuilder } from './kit.ts';
 
 // The long axis of a Brins dab runs from its broad base to its tip.
 // Give each leaflet its own tangent, even when seen from below.
-function blade(leaves: PaintStroke, base: Point3, tip: Point3, hex: string) {
+export function blade(leaves: PaintStroke, base: Point3, tip: Point3, hex: string) {
   const a = new Vector3(...base), v = new Vector3(...tip).sub(a);
   const tangent = new Vector3(v.z, 0, -v.x).normalize();
   const normal = new Vector3().crossVectors(tangent, v).normalize();

@@ -294,7 +294,7 @@ test('v4 stores one copy per scan, rebuilds collisions and preserves the graph a
 });
 
 test('the catalog keeps the pyramid first and the blank studio last', () => {
-  assert.deepEqual(SCENE_PRESETS.map(s => s.id), ['pyramide-du-soleil', 'foret-des-veilleuses', 'scene-vierge']);
+  assert.deepEqual(SCENE_PRESETS.map(s => s.id), ['pyramide-du-soleil', 'foret-des-veilleuses', 'pyramide-au-couchant', 'scene-vierge']);
 });
 
 test('legacy JSON migrates without inventing modern capabilities, invalid objects and broken links are rejected', () => {

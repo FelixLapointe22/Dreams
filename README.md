@@ -38,6 +38,14 @@ Dans la **Galerie**, ouvrez **La pyramide du Soleil**. Touchez **Jouer** ou appu
 
 Revenez à l’édition avec **Éditer** ou **Tab**, puis choisissez **Logique** et **Tester**. En profil **Tablette**, posez la pointe pour placer la sonde qui simule le personnage. Levez le Pencil et tournez la caméra au doigt en **Naviguer**. La sonde reste sur sa cible. En **Créer**, le doigt place aussi la sonde. À la souris, survolez le décor. Touchez à nouveau **Logique** pour consulter les signaux. **Arrêter** met fin au test.
 
+## La pyramide au couchant
+
+Dans la **Galerie**, ouvrez **La pyramide au couchant**. Des bassins miroirs bordent l’allée qui mène aux trois étages de jardins. Passez entre les sphinx et les colosses pour rejoindre la salle du pharaon. Au sommet, le pyramidion flotte entre deux anneaux gravés.
+
+[![Les jardins et les bassins au couchant](./src/assets/gallery/pyramide-au-couchant.webp)](./src/catalog/scenes/duskPyramid.ts)
+
+Les huit plans de **Caméra et gestes → Plans** donnent un point de vue sur les cascades, les statues, la vallée et le sanctuaire. Les surfaces réfléchissantes, les lampes liées aux flammes, la brume et l’éclairage indirect rendent cette scène particulièrement exigeante.
+
 ## Placer le personnage et explorer la scène
 
 Touchez les curseurs à côté de **Jouer** pour ouvrir **Réglages rapides**.
@@ -68,7 +76,7 @@ Chaque brasero réunit sa coupe et sa flamme animée. Si vous le déplacez, dép
 
 La Galerie s’ouvre au lancement de l’app et du studio web. En édition, touchez le nom du projet en haut à gauche, puis **Ouvrir la galerie**. Ce menu permet aussi de créer un projet, d’enregistrer, de créer un remix, d’importer ou d’exporter. Au clavier, utilisez **Ctrl + O** ou **⌘ + O**.
 
-- **Mes créations** montre les projets locaux du plus récent au plus ancien. Touchez **Plus récentes** pour trier par nom. La recherche porte sur les noms et les auteurs, même sans accents. Les deux démos restent accessibles sur la même page.
+- **Mes créations** montre les projets locaux du plus récent au plus ancien. Touchez **Plus récentes** pour trier par nom. La recherche porte sur les noms et les auteurs, même sans accents. Les trois démos restent accessibles sur la même page.
 - Touchez une vignette pour ouvrir le projet. La flèche de retour et la carte **Ouvert** reprennent la session courante avec son historique. Le menu **…** donne accès à la copie enregistrée, à son export JSON et à la suppression avec confirmation.
 - **Enregistrer** (**Ctrl + S** ou **⌘ + S**) ouvre le volet de sauvegarde. Nommez la scène et choisissez **Enregistrer**. La vignette et le cadrage actuel accompagnent la sauvegarde locale. **Recentrer la vue** rétablit la caméra par défaut. **Créer un remix** conserve l’original et donne un nouvel identifiant à la copie.
 - Un point près du nom signale une modification en attente. **Enregistrer** écrit dans la galerie locale de l’app ou du navigateur. L’enregistrement reste manuel. Après un échec, conservez l’onglet et exportez le projet.
@@ -197,7 +205,7 @@ Les projets enregistrés conservent leur multiplicateur. La grille plus fine peu
 
 **Tous les réglages → Points** indique le nombre de points de sculpture, de peinture et d’objets, la cadence et le temps de tri. **Afficher dans la scène** garde le compteur visible en jeu. L’indicateur affiche **Scène dense** à partir de 800 000 points, puis **Au-delà de 1 M** si vous dépassez le million. Ces avertissements laissent continuer la création et l’ouverture des projets existants. La mémoire disponible et les dimensions de texture du GPU restent des contraintes physiques. Les points du personnage et les repères d’édition sont exclus du compteur.
 
-**La forêt des veilleuses** compte 569 121 points avec ses deux détours. **La pyramide du Soleil** compte environ 665 000 points, dont 2 048 pour le sol. Les objets répétés partagent leurs modèles, mais chaque exemplaire visible ajoute des points à dessiner.
+**La forêt des veilleuses** compte 569 121 points avec ses deux détours. **La pyramide du Soleil** compte environ 665 000 points, dont 2 048 pour le sol. **La pyramide au couchant** en compte 2 527 374. Les objets répétés partagent leurs modèles, mais chaque exemplaire visible ajoute des points à dessiner.
 
 Le **Disque de sol** de l’atelier vide utilise 2 048 points, même si vous l’agrandissez. Il se déplace, se colore et se retire comme un objet. Pour en poser un autre, ouvrez **Objets → Ajouter**. Les projets déjà enregistrés gardent leur sol d’origine.
 
@@ -257,9 +265,9 @@ npm run test:browser
 
 Si Chrome est déjà installé, `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` permet de l’utiliser sous macOS ou Linux. Le serveur de test utilise le port 4174 et laisse le serveur de développement disponible.
 
-Utilisez `/?scene=foret-des-veilleuses`, `/?scene=pyramide-du-soleil` ou `/?scene=scene-vierge` pour ouvrir un projet directement. Une adresse sans identifiant ou avec un identifiant inconnu ouvre la Galerie.
+Utilisez `/?scene=foret-des-veilleuses`, `/?scene=pyramide-du-soleil`, `/?scene=pyramide-au-couchant` ou `/?scene=scene-vierge` pour ouvrir un projet directement. Une adresse sans identifiant ou avec un identifiant inconnu ouvre la Galerie.
 
-Après avoir modifié une démo, `npm run gallery:previews -- foret-des-veilleuses` régénère sa vignette avec le moteur 3D du studio. Pour exporter un projet éditable, lancez `npm run scenes:ipad -- ./mes-scenes foret-des-veilleuses` vers un dossier sans fichier de même nom. Sans identifiant, ces commandes traitent les deux démos. Pour les vignettes avec Chrome installé sur le Mac, préfixez la commande par `PLAYWRIGHT_CHANNEL=chrome`.
+Après avoir modifié une démo, `npm run gallery:previews -- foret-des-veilleuses` régénère sa vignette avec le moteur 3D du studio. Pour exporter un projet éditable, lancez `npm run scenes:ipad -- ./mes-scenes foret-des-veilleuses` vers un dossier sans fichier de même nom. Sans identifiant, ces commandes traitent les trois démos. Pour les vignettes avec Chrome installé sur le Mac, préfixez la commande par `PLAYWRIGHT_CHANNEL=chrome`.
 
 Pour l’app iPad, `npm run build:ipad` prépare les ressources locales de `ios/SplatShaper.xcodeproj`. La commande `npm run package:ipad` génère aussi un projet Xcode autonome dans `ios/build/`. Consultez le [guide d’installation](./docs/installation-ipad.md).
 
