@@ -294,6 +294,8 @@ test('v4 stores one copy per scan, rebuilds collisions and preserves the graph a
 
 test('legacy JSON and all demo scenes open, invalid objects and broken links are rejected', () => {
   for (const preset of SCENE_PRESETS) {
+    // A scene with recent finishes never existed in the third format.
+    if (preset.visuals) continue;
     const original = { ...preset, version: 3, logic: undefined, name: undefined };
     const migrated = parseScene(JSON.stringify(original));
     assert.equal(migrated.version, 4);

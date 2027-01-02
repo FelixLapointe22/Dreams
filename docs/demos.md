@@ -31,6 +31,8 @@ Les durées supposent qu’on prend le temps de regarder autour de soi. Les budg
 | [Framboise](sommet-framboise/README.md) | 30 à 60 s | 1 à 2 min | 590 000 | Comparer le métal et l’argile sur la cuillère. |
 | [Hublot](grand-hublot/README.md) | 20 à 40 s | 1 à 2 min | 710 000 | Déplacer la zone de la console et revoir les deux accès latéraux. |
 
+**Réalisé.** [Le grand hublot](grand-hublot/README.md) s’ouvre depuis la Galerie. La scène compte environ 1,5 million de points, le double de l’étude. Le volet s’ouvre en 2,4 s et la traversée de la baleine dure 17 s.
+
 **Ordre proposé.** Commencer par la forêt pour valider les lampes et les copies liées. Stabiliser ensuite les plateformes du moulin avant de reprendre le déplacement vertical pour la cuillère. Garder le hublot pour la fin, car le cadrage dépend de la trajectoire de la baleine et de l’ouverture du volet.
 
 ## Conventions de construction

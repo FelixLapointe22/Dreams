@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PerspectiveCamera } from 'three';
 import { PYRAMID } from '../src/catalog/scenes/pyramid.ts';
+import { GRAND_HUBLOT } from '../src/catalog/scenes/grandHublot.ts';
 import { BLANK_STUDIO, SCENE_PRESETS } from '../src/editor/presets.ts';
 import { PuppetController } from '../src/editor/puppetController.ts';
 import { SceneProject } from '../src/editor/sceneProject.ts';
 import { parseScene, serializeScene } from '../src/io/sceneFile.ts';
 import { LogicEngine, TICK } from '../src/logic/logicEngine.ts';
 
-test('the single demo is a standalone editable scene with five complete, disjoint branches', () => {
-  assert.deepEqual(SCENE_PRESETS.map(s => s.id), [PYRAMID.id, BLANK_STUDIO.id]);
+test('the first demo is a standalone editable scene with five complete, disjoint branches', () => {
+  assert.deepEqual(SCENE_PRESETS.map(s => s.id), [PYRAMID.id, GRAND_HUBLOT.id, BLANK_STUDIO.id]);
   const project = new SceneProject();
   project.load(PYRAMID);
   const cost = project.assembly.totalSplatCost();
