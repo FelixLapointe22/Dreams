@@ -4,7 +4,9 @@
 
 **Escalade miniature · Table de 22 × 24 m · 30 à 60 s pour la bougie · 1 à 2 min avec le tour de table**
 
-Identifiant proposé `sommet-framboise` · Plan de réalisation
+Identifiant `sommet-framboise` · [Jouable dans la Galerie](../../src/catalog/scenes/sommetFramboise.ts)
+
+> La scène livrée suit cette étude avec environ 1,55 million de points au lieu de 590 000. Certaines cotes diffèrent des tables ci-dessous : les étages sont à 1,80, 2,55 et 3,25 m, et la cuillère monte de 1,55 m en 5,6 s. La bougie déclenche en plus un coucher de soleil, des lanternes, des guirlandes, des lucioles et des feux d’artifice.
 
 À l’échelle du pantin, le service à thé devient un terrain de jeu. On peut observer la cuillère depuis un escalier de sucres, s’en servir comme ascenseur pour escalader le gâteau, puis rentrer en suivant les plis d’une grande serviette.
 
