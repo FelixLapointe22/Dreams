@@ -22,7 +22,7 @@ Les illustrations réalisées avec ImageGen développent la [planche d’ambianc
 
 ## État des quatre démos
 
-Les durées supposent qu’on prend le temps de regarder autour de soi. Les budgets de points incluent les détours. **La forêt des veilleuses est jouable** depuis la Galerie et le lien `/?scene=foret-des-veilleuses`. Elle contient 569 121 points. [Voir les captures du moteur et le guide de jeu](foret-des-veilleuses/README.md#promenade). Le moulin et le sommet framboise restent des plans de réalisation.
+Les durées supposent qu’on prend le temps de regarder autour de soi. Les budgets de points incluent les détours. **La forêt des veilleuses est jouable** depuis la Galerie et le lien `/?scene=foret-des-veilleuses`. Elle contient 569 121 points. [Voir les captures du moteur et le guide de jeu](foret-des-veilleuses/README.md#promenade). Le moulin reste un plan de réalisation.
 
 [![Le vrai sentier dans le moteur de SplatShaper](../src/assets/gallery/foret-des-veilleuses.webp)](foret-des-veilleuses/README.md)
 
@@ -34,6 +34,8 @@ Les durées supposent qu’on prend le temps de regarder autour de soi. Les budg
 | [Hublot](grand-hublot/README.md) | 20 à 40 s | 1 à 2 min | 710 000 | Déplacer la zone de la console et revoir les deux accès latéraux. |
 
 **[Le grand hublot](grand-hublot/README.md) est jouable** depuis la Galerie et le lien `/?scene=grand-hublot`. La scène compte environ 1,5 million de points, le double de l’étude. Les volets s’ouvrent en 2,4 s et la traversée de la baleine dure 17 s.
+
+**[Le sommet framboise](sommet-framboise/README.md) est jouable** depuis la Galerie et le lien `/?scene=sommet-framboise`. La scène compte environ 1,55 million de points. La cuillère monte de 1,55 m en 5,6 s. Les trois orbes allument la bougie et déclenchent la soirée, avec ses lanternes et ses feux d’artifice.
 
 **Suite proposée.** La forêt illustre les lampes et les copies liées. Stabiliser les plateformes du moulin avant de reprendre le déplacement vertical pour la cuillère.
 
