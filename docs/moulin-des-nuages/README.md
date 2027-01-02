@@ -4,7 +4,9 @@
 
 **Parcours de plateformes · 20 × 32 m · 30 à 60 s jusqu’au moulin · 1 à 2 min avec le retour**
 
-Identifiant proposé `moulin-des-nuages` · Plan de réalisation
+Identifiant `moulin-des-nuages` · [Jouable dans la Galerie](../../src/catalog/scenes/moulinNuages.ts)
+
+> La scène livrée suit cette étude avec environ 1,5 million de points au lieu de 650 000. Les îles sont plus grandes et plus espacées : certaines cotes diffèrent des tables ci-dessous. La navette fait l’aller-retour en 7 s. L’arrivée à la porte ajoute un lever de soleil, un arc-en-ciel et sept montgolfières.
 
 On quitte le hangar à farine en sautant d’île en île. À l’arrivée, un sentier traverse le blé jusqu’à une longue-vue. C’est là qu’on aperçoit le chemin du retour, un bac à voile qui ramène les sacs au hangar.
 
