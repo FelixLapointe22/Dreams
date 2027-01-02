@@ -80,19 +80,19 @@ test('the sunset pyramid survives play, a new stroke, undo, redo and a gallery r
   expect(doc.clones).toHaveLength(1166);
 });
 
-test('Le grand hublot opens from the gallery and returns from play without changing the project', async ({ page }, info) => {
+for (const [name, query] of [['Le grand hublot', 'hublot'], ['Le moulin des nuages', 'moulin']]) test(`${name} opens from the gallery and returns from play without changing the project`, async ({ page }, info) => {
   test.setTimeout(90_000);
   await page.goto('/');
-  await page.locator('#gallery-query').fill('hublot');
+  await page.locator('#gallery-query').fill(query);
   const card = page.locator('#demo-list .open-card:visible');
   await expect(card).toHaveCount(1);
-  await expect(card).toHaveAccessibleName(/Le grand hublot/);
+  await expect(card).toHaveAccessibleName(new RegExp(name));
   await openProject(page, card);
-  await expect(page.locator('#project-btn')).toHaveAccessibleName(/Le grand hublot/);
+  await expect(page.locator('#project-btn')).toHaveAccessibleName(new RegExp(name));
   const count = page.locator('#stat-splats');
   await expect(count).toHaveText(/^1\s[45]\d\d\s\d{3} splats$/, { timeout: 35_000 });
   const initial = await count.innerText();
-  await page.screenshot({ path: info.outputPath('grand-hublot.png') });
+  await page.screenshot({ path: info.outputPath(query + '.png') });
   await tap(page, '#possess-play-btn');
   await expect(page.locator('#play-score')).toHaveText('En jeu');
   await tap(page, '#unpossess-btn');
@@ -100,7 +100,7 @@ test('Le grand hublot opens from the gallery and returns from play without chang
   await expect(page.locator('#project-btn')).not.toHaveClass(/dirty/);
 });
 
-test('launch shows all four bundled covers and a fresh studio without drawing a hidden WebGL scene', async ({ page }, info) => {
+test('launch shows all five bundled covers and a fresh studio without drawing a hidden WebGL scene', async ({ page }, info) => {
   await page.addInitScript(() => {
     window.draws = 0;
     const proto = WebGL2RenderingContext.prototype, draw = proto.drawElementsInstanced;
@@ -116,10 +116,10 @@ test('launch shows all four bundled covers and a fresh studio without drawing a 
   await expect(page.locator('#project-name')).toBeHidden();
   await expect(page.locator('#gallery-query')).not.toBeFocused();
   const covers = page.locator('#demo-list img');
-  await expect(covers).toHaveCount(4);
+  await expect(covers).toHaveCount(5);
   await expect.poll(() => covers.evaluateAll(images => images.every(image =>
     image.naturalWidth === 640 && image.naturalHeight === 400 && new URL(image.src).origin === location.origin))).toBe(true);
-  expect(await covers.evaluateAll(images => new Set(images.map(img => img.src)).size)).toBe(4);
+  expect(await covers.evaluateAll(images => new Set(images.map(img => img.src)).size)).toBe(5);
   await page.screenshot({ path: info.outputPath('galerie-accueil.png') });
   await page.keyboard.press('Escape');
   await expect(gallery(page)).toBeVisible();

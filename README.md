@@ -54,6 +54,14 @@ Dans **Galerie → Démos**, ouvrez **Le grand hublot** pour visiter une station
 
 La scène compte environ 1,5 million de points. Elle réunit les rayons du soleil dans l’eau, la brume éclairée, les reflets du pont, six lampes, des matières translucides et nacrées, l’étalonnage et le halo. Ses huit plans se parcourent dans **Caméra et gestes → Plans**. Ses performances restent à mesurer sur iPad.
 
+## Le moulin des nuages
+
+Dans **Galerie → Démos**, ouvrez **Le moulin des nuages** pour livrer la farine dans le ciel. Touchez **Jouer**, sautez sur la dalle, puis sur celle qui monte. Après le fanion, une navette rejoint l’île du moulin. Arrivez devant la porte : le soleil se lève, le porche s’allume, un arc-en-ciel se déploie et sept montgolfières prennent l’air. Rentrez en bac à voile depuis le quai voisin : il part dès que vous vous placez dans le cercle turquoise.
+
+[![Le moulin aux ailes vermillon au-dessus des nuages](./src/assets/gallery/moulin-des-nuages.webp)](./src/catalog/scenes/moulinNuages.ts)
+
+La scène compte environ 1,5 million de points et propose huit plans dans **Caméra et gestes → Plans**. Ses performances restent à mesurer sur iPad.
+
 ## Placer le personnage et explorer la scène
 
 Touchez les curseurs à côté de **Jouer** pour ouvrir **Réglages rapides**.
@@ -84,7 +92,7 @@ Chaque brasero réunit sa coupe et sa flamme animée. Si vous le déplacez, dép
 
 La Galerie s’ouvre au lancement de l’app et du studio web. En édition, touchez le nom du projet en haut à gauche, puis **Ouvrir la galerie**. Ce menu permet aussi de créer un projet, d’enregistrer, de créer un remix, d’importer ou d’exporter. Au clavier, utilisez **Ctrl + O** ou **⌘ + O**.
 
-- **Mes créations** montre les projets locaux du plus récent au plus ancien. Touchez **Plus récentes** pour trier par nom. La recherche porte sur les noms et les auteurs, même sans accents. Les quatre démos restent accessibles sur la même page.
+- **Mes créations** montre les projets locaux du plus récent au plus ancien. Touchez **Plus récentes** pour trier par nom. La recherche porte sur les noms et les auteurs, même sans accents. Les cinq démos restent accessibles sur la même page.
 - Touchez une vignette pour ouvrir le projet. La flèche de retour et la carte **Ouvert** reprennent la session courante avec son historique. Le menu **…** donne accès à la copie enregistrée, à son export JSON et à la suppression avec confirmation.
 - **Enregistrer** (**Ctrl + S** ou **⌘ + S**) ouvre le volet de sauvegarde. Nommez la scène et choisissez **Enregistrer**. La vignette et le cadrage actuel accompagnent la sauvegarde locale. **Recentrer la vue** rétablit la caméra par défaut. **Créer un remix** conserve l’original et donne un nouvel identifiant à la copie.
 - Un point près du nom signale une modification en attente. **Enregistrer** écrit dans la galerie locale de l’app ou du navigateur. L’enregistrement reste manuel. Après un échec, conservez l’onglet et exportez le projet.
@@ -283,9 +291,9 @@ npm run test:browser
 
 Si Chrome est déjà installé, `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` permet de l’utiliser sous macOS ou Linux. Le serveur de test utilise le port 4174 et laisse le serveur de développement disponible.
 
-Utilisez `/?scene=foret-des-veilleuses`, `/?scene=pyramide-du-soleil`, `/?scene=pyramide-au-couchant`, `/?scene=grand-hublot` ou `/?scene=scene-vierge` pour ouvrir un projet directement. Une adresse sans identifiant ou avec un identifiant inconnu ouvre la Galerie.
+Utilisez `/?scene=foret-des-veilleuses`, `/?scene=pyramide-du-soleil`, `/?scene=pyramide-au-couchant`, `/?scene=grand-hublot`, `/?scene=moulin-des-nuages` ou `/?scene=scene-vierge` pour ouvrir un projet directement. Une adresse sans identifiant ou avec un identifiant inconnu ouvre la Galerie.
 
-Après avoir modifié une démo, `npm run gallery:previews -- foret-des-veilleuses` régénère sa vignette avec le moteur 3D du studio. Pour exporter un projet éditable, lancez `npm run scenes:ipad -- ./mes-scenes foret-des-veilleuses` vers un dossier sans fichier de même nom. Sans identifiant, ces commandes traitent les quatre démos. Pour les vignettes avec Chrome installé sur le Mac, préfixez la commande par `PLAYWRIGHT_CHANNEL=chrome`.
+Après avoir modifié une démo, `npm run gallery:previews -- foret-des-veilleuses` régénère sa vignette avec le moteur 3D du studio. Pour exporter un projet éditable, lancez `npm run scenes:ipad -- ./mes-scenes foret-des-veilleuses` vers un dossier sans fichier de même nom. Sans identifiant, ces commandes traitent les cinq démos. Pour les vignettes avec Chrome installé sur le Mac, préfixez la commande par `PLAYWRIGHT_CHANNEL=chrome`.
 
 Pour l’app iPad, `npm run build:ipad` prépare les ressources locales de `ios/SplatShaper.xcodeproj`. La commande `npm run package:ipad` génère aussi un projet Xcode autonome dans `ios/build/`. Consultez le [guide d’installation](./docs/installation-ipad.md).
 
